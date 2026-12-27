@@ -74,7 +74,7 @@ def mask(polys, grow=0):
 
 water, land, use, infra = map(table, ['water', 'land', 'land_use', 'infrastructure'])
 wg, lg, ug, ig = map(shapes, [water, land, use, infra])
-wr, lr, ur, ir = (t.select(['subtype', 'class', 'names']).to_pylist() for t in (water, land, use, infra))
+wr, lr, ur, ir = (t.select(['subtype', 'class', 'names', 'sources']).to_pylist() for t in (water, land, use, infra))
 seas = [g for g, r in zip(wg, wr) if r['class'] in ('ocean', 'dock')]
 sea = mask([g.intersection(EDGE.buffer(400)) for g in seas])
 # under the sea it goes down gently from the shore, and the land stays clear of the water
@@ -92,7 +92,7 @@ DRIVE = 11                           # kinds below this one are for cars
 seg = table('segment')
 sg = shapes(seg)
 roads, names, number = [], [''], {'': 0}
-for g, r in zip(sg, seg.select(['class', 'names', 'access_restrictions', 'road_flags', 'subclass']).to_pylist()):
+for g, r in zip(sg, seg.select(['class', 'names', 'access_restrictions', 'road_flags', 'subclass', 'sources']).to_pylist()):
     if r['class'] not in WIDE or g.geom_type != 'LineString': continue
     kind = KIND.index(r['class'])
     way = 0
@@ -106,11 +106,12 @@ for g, r in zip(sg, seg.select(['class', 'names', 'access_restrictions', 'road_f
     if n not in number:
         number[n] = len(names)
         names.append(n)
+    osm = {q['record_id'][1:].split('@')[0] for q in r['sources'] or [] if (q['record_id'] or '')[:1] == 'w'}
     wide = (ONEWAY if way else {}).get(r['class']) or WIDE[r['class']]
     for p in getattr(c := g.intersection(EDGE), 'geoms', [c]):
         if p.geom_type == 'LineString' and p.length > 2:
             q = np.asarray(p.coords)
-            roads.append(dict(p=q[::-1] if way < 0 else q, w=wide, k=kind, n=number[n], one=abs(way)))
+            roads.append(dict(p=q[::-1] if way < 0 else q, w=wide, k=kind, n=number[n], one=abs(way), osm=osm))
 print(len(roads), 'roads,', len(names), 'names,', round(sum(shapely.LineString(r['p']).length for r in roads if r['k'] < DRIVE) / 1000), 'km to drive')
 
 # The ground is made level across each road and smooth along it, so that cars do not lean on every slope
@@ -433,3 +434,10 @@ out = gzip.compress(len(h).to_bytes(4, 'little') + h + body, 9, mtime=0)
 (HERE / 'data').mkdir(exist_ok=True)
 (HERE / 'data/city.bin').write_bytes(out)
 print(f'data/city.bin {len(out) / 1e6:.2f} MB, {len(body) / 1e6:.1f} MB unpacked')
+
+# ---- the real bus routes, on these roads. Only if buses.py has been run
+
+if (RAW / 'buses.json').exists():
+    from routes import fit
+    nodes = {r['sources'][0]['record_id'][1:].split('@')[0]: g.coords[0] for g, r in zip(ig, ir) if r['class'] == 'bus_stop' and g.geom_type == 'Point'}
+    fit([r for r in roads if r['k'] < DRIVE], nodes, json.loads((RAW / 'buses.json').read_text()), HERE / 'data/buses.json', U)

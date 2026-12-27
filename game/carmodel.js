@@ -127,6 +127,94 @@ export function carModel() {
 const TINTS = ['#e8e8e6', '#1d1e20', '#8d9296', '#5d6267', '#23406b', '#7e1f1c', '#c9cbc8', '#33475a', '#4a5a48', '#b9b3a5'].map(c => new THREE.Color(c));
 const VANS = ['#eceae4', '#eceae4', '#d8d9d8', '#2f4a63'].map(c => new THREE.Color(c));
 
+// Buses: two colours, the second on the back part. The number and the last stop are lit up on the front and the back.
+// Made up from the sort of colours seen in the town, without anybody's name or logo
+const LIVERY = {
+  town: [['#0b7d86', '#8fd9d2'], ['#0b7d86', '#8fd9d2'], ['#a51c22', '#efe3c4']],
+  north: [['#1b4f9a', '#6fb3e6']],
+  coast: [['#e9eaea', '#1d5fa8']],
+};
+const SIGNS = 12;
+function busPaint(f, b) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.2, side: THREE.DoubleSide });
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 second;varying vec3 vSecond,vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSecond=second;vAt=position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vSecond,vAt;
+float between(float x,float a,float b){float w=max(fwidth(x),.004);return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x));}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float y=vAt.y,x=vAt.x,front=vAt.z-(${f.toFixed(2)}),back=(${b.toFixed(2)})-vAt.z,glassy=0.,dark=0.;
+float cut=front-6.4-(y-2.)*.9;
+diffuseColor.rgb=mix(diffuseColor.rgb,vSecond,smoothstep(-.03,.03,cut));
+if(front<.05){
+  glassy=max(between(y,1.05,2.26)*between(abs(x),-1.,1.06)*(1.-between(abs(x),-1.,.015)),between(y,2.96,3.7)*between(abs(x),-1.,1.06));
+  dark=max(between(y,2.26,2.96)*between(abs(x),-1.,1.14),between(y,.3,.5));
+}else if(back<.05){
+  glassy=between(y,2.96,3.6)*between(abs(x),-1.,.95);
+  dark=max(between(y,2.3,2.9)*between(abs(x),-1.,1.12),between(y,.75,1.5)*between(abs(x),-1.,.75)*step(.5,fract(y*9.))*.7);
+}else if(y<4.){
+  float k=step(.05,mod(front+.35,1.45));
+  glassy=max(between(y,1.2,2.16)*between(front,.3,9.4),between(y,2.86,3.62)*between(front,.12,10.6))*k;
+  dark=between(y,-1.,.42);
+  if(x<0.){float d=between(front,.55,1.75);glassy=mix(glassy,between(y,.45,2.2)*(1.-between(front,1.13,1.17)),d);}
+}
+diffuseColor.rgb=mix(mix(diffuseColor.rgb,vec3(.018),dark),vec3(.012,.018,.022),glassy);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.07,glassy);');
+  };
+  return m;
+}
+// one picture with a strip for each bus that is about
+class Signs {
+  constructor(scene, f, b, y) {
+    const c = (this.sheet = document.createElement('canvas'));
+    c.width = 512;
+    c.height = SIGNS * 128;
+    this.pen = c.getContext('2d');
+    this.map = new THREE.CanvasTexture(c);
+    this.map.colorSpace = THREE.SRGBColorSpace;
+    this.map.anisotropy = 4;
+    const g = new THREE.BufferGeometry(), w = 1.1, h = 0.275, p = [], uv = [];
+    for (const [z, s] of [[f - 0.05, -1], [b + 0.05, 1]]) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) p.push(s * (u * 2 - 1) * w, y + (v * 2 - 1) * h, z), uv.push(u, v);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('strip', (this.strip = new THREE.InstancedBufferAttribute(new Float32Array(SIGNS), 1)));
+    const m = new THREE.MeshBasicMaterial({ map: this.map, color: new THREE.Color(1.5, 1.5, 1.5) });
+    m.onBeforeCompile = s => (s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float strip;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv=vec2(uv.x,1.-(strip+1.-uv.y)/${SIGNS}.);`));
+    this.mesh = new THREE.InstancedMesh(g, m, SIGNS);
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+    this.who = Array(SIGNS).fill(null);
+  }
+  // the strip with this bus's number on it
+  of(c, all) {
+    let i = this.who.indexOf(c);
+    if (i >= 0) return i;
+    i = this.who.findIndex(q => !q || !all.includes(q));
+    if (i < 0) return -1;
+    this.who[i] = c;
+    const p = this.pen, y = i * 128, fit = (t, size, wide) => { do p.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; while (p.measureText(t).width > wide && (size -= 2) > 20); return size; };
+    p.fillStyle = '#0a0a0a';
+    p.fillRect(0, y, 512, 128);
+    p.fillStyle = '#ffb21e';
+    p.textBaseline = 'middle';
+    p.textAlign = 'left';
+    fit(c.bus.n, 122, 190);
+    p.fillText(c.bus.n, 10, y + 68);
+    const x = 26 + p.measureText(c.bus.n).width, wide = 502 - x, words = c.bus.to.split(' ');
+    // a long name goes on two lines
+    let lines = [c.bus.to], size = fit(c.bus.to, 76, wide);
+    for (let k = 1; k < words.length; k++) {
+      const two = [words.slice(0, k).join(' '), words.slice(k).join(' ')], z = Math.min(fit(two[0], 60, wide), fit(two[1], 60, wide));
+      if (z > size) (lines = two), (size = z);
+    }
+    p.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`;
+    lines.forEach((t, k) => p.fillText(t, x, y + 66 + (k - (lines.length - 1) / 2) * 59));
+    this.map.needsUpdate = true;
+    return i;
+  }
+}
+
 // Everybody else's: four sorts, each drawn all at once
 export class TrafficView {
   constructor(scene, max = 80) {
@@ -139,7 +227,7 @@ export class TrafficView {
         const w = (W / 2) * ends(z), t = top(z), l = arch(z), s = Math.min(belt, t - 0.02), k = Math.max(0, t - s), u = Math.min(1, k / 0.5) * pinch;
         return [[w * 0.97, l], [w, (l + s) / 2], [w * 0.985, s], [w * (1 - u * 0.5), s + k * 0.45], [w * (1 - u), s + k * 0.88], [w * (0.9 - u), t], [0, t + 0.02]];
       }, (z, j) => {
-        if (bus) return (j === 2 || j === 3) && z > f + 0.3 && z < b - 0.3 && ((z - f) % 1.5) > 0.1 ? 'g' : 'p';
+        if (bus) return 'p'; // its windows are painted on
         const cab = z > f + 1.15 && z < (van ? f + 2.5 : b - 0.35), pillar = !van && Math.abs(z - (f + L * 0.55)) < 0.07;
         if (j === 2 || j === 3) return cab && z > f + 1.35 && !pillar ? 'g' : 'p';
         if (j > 3) return (z > f + 1.1 && z < f + 1.85) || (!van && z > b - 0.72 && z < b - 0.16) ? 'g' : 'p';
@@ -157,18 +245,20 @@ export class TrafficView {
       for (const s of [-1, 1]) P.box(s * W * 0.35, hl, f + 0.05, W * 0.17, 0.13, 0.12, col('#fffdf2')), P.box(s * W * 0.4, tl, b - 0.04, W * 0.11, bus ? 0.4 : 0.2, 0.12, col('#b0140c'));
       P.box(0, 0.42, f + 0.02, 0.5, 0.11, 0.06, col('#efefe8'));
       P.box(0, 0.5, b - 0.01, 0.5, 0.11, 0.06, col('#e0b93a'));
-      if (bus) P.box(0, 2.95, f - 0.0, 1.7, 0.32, 0.08, col('#e8a72c'));
+      if (bus) for (const s of [-1, 1]) P.box(s * 1.42, 2.35, f + 0.1, 0.16, 0.42, 0.12, dark), P.box(s * 1.3, 2.62, f + 0.14, 0.2, 0.05, 0.05, dark);
       const extra = P.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), make = (g, m) => { const o = new THREE.InstancedMesh(g, m, max); o.frustumCulled = false; o.castShadow = true; o.count = 0; scene.add(o); return o; };
-      const body = make(g, [new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.35, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: '#0c1013', roughness: 0.06, metalness: 0.4, side: THREE.DoubleSide })]);
+      const body = make(g, [bus ? busPaint(f, b) : new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.35, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: '#0c1013', roughness: 0.06, metalness: 0.4, side: THREE.DoubleSide })]);
       body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3);
+      if (bus) g.setAttribute('second', (this.second = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3))), (this.signs = new Signs(scene, f, b, 2.6));
       return { body, extra: make(extra.geometry, extra.material), long: L };
     });
     this.o = new THREE.Object3D();
     this.o.rotation.order = 'YXZ';
-    this.busRed = new THREE.Color('#a51c22');
+    for (const k in LIVERY) LIVERY[k] = LIVERY[k].map(l => l.map(c => new THREE.Color(c)));
   }
   update(cars, city) {
     for (const s of this.sorts) s.body.count = s.extra.count = 0;
+    this.signs.mesh.count = 0;
     for (const c of cars) {
       const s = this.sorts[c.sort], i = s.body.count;
       if (i >= s.body.instanceMatrix.count) continue;
@@ -179,9 +269,15 @@ export class TrafficView {
       this.o.updateMatrix();
       s.body.setMatrixAt(i, this.o.matrix);
       s.extra.setMatrixAt(i, this.o.matrix);
-      s.body.setColorAt(i, c.sort === 3 ? this.busRed : c.sort === 2 ? VANS[(c.tint * VANS.length) | 0] : TINTS[(c.tint * TINTS.length) | 0]);
+      if (c.sort === 3) {
+        const l = LIVERY[c.bus?.kind || 'town'], [one, two] = l[(c.tint * l.length) | 0], n = this.signs.mesh.count, strip = c.bus ? this.signs.of(c, cars) : -1;
+        s.body.setColorAt(i, one);
+        two.toArray(this.second.array, i * 3);
+        if (strip >= 0) this.signs.mesh.setMatrixAt(n, this.o.matrix), this.signs.strip.setX(n, strip), (this.signs.mesh.count = n + 1);
+      } else s.body.setColorAt(i, c.sort === 2 ? VANS[(c.tint * VANS.length) | 0] : TINTS[(c.tint * TINTS.length) | 0]);
       s.body.count = s.extra.count = i + 1;
     }
+    this.second.needsUpdate = this.signs.strip.needsUpdate = this.signs.mesh.instanceMatrix.needsUpdate = true;
     for (const s of this.sorts) s.body.instanceMatrix.needsUpdate = s.extra.instanceMatrix.needsUpdate = s.body.instanceColor.needsUpdate = true;
   }
 }

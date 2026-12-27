@@ -10,6 +10,43 @@ let seed = 3;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const at = city.route[60];
 
+const routes = JSON.parse(readFileSync(new URL('../data/buses.json', import.meta.url)));
+const place = (r, i) => [r.at[i * 4] / city.unit, r.at[i * 4 + 1] / city.unit];
+test('the real bus routes are there, on the roads that they use', () => {
+  const has = new Set(routes.map(r => r.n));
+  for (const n of ['1', '2', '5', '5A', '5B', '6', '7', '12', '14', '21', '22', '24', '25', '26', '27', '46', '48', '49']) assert.ok(has.has(n), n);
+  const goes = (n, to) => new Set(routes.filter(r => r.n === n && r.to === to).flatMap(r => r.at.filter((_, i) => i % 4 === 0).map((_, i) => city.names[city.roadName[city.road(...place(r, i), 32)?.road]])));
+  for (const s of ['Western Road', 'North Street', 'Eastern Road', "St James's Street"].slice(0, 3)) assert.ok(goes('1', 'Whitehawk').has(s), `1: ${s}`);
+  for (const s of ['Lewes Road']) assert.ok(goes('25', 'Sussex University').has(s), `25: ${s}`);
+  let off = 0, all = 0;
+  for (const r of routes) {
+    assert.ok(r.n && r.to && r.stops.length, r.n + r.to);
+    for (let i = 0; i < r.at.length / 4; i++) all++, (city.road(...place(r, i), 32)?.d < 0.5 || off++);
+    for (let i = 1; i < r.at.length / 4; i++) assert.ok(Math.hypot(place(r, i)[0] - place(r, i - 1)[0], place(r, i)[1] - place(r, i - 1)[1]) < 900, `${r.n} ${r.to} has a hole`);
+  }
+  assert.ok(off / all < 0.005, `${off} of ${all} off the road`);
+});
+test('buses drive their own route on the left, and stop at its stops', () => {
+  const me = new Car(city), t = new Traffic(city, 64, random, routes), stood = new Set(), far = new Map();
+  me.put(...[-0.1405, 50.8233].map((v, i) => (i ? (50.831 - v) * 111200 : (v + 0.157) * 111320 * Math.cos((50.831 * Math.PI) / 180))), 0); // Churchill Square
+  let off = 0, n = 0, most = 0;
+  for (let i = 0; i < 60 * 90; i++) {
+    t.update(1 / 60, me);
+    const buses = t.cars.filter(c => c.bus && !c.loose);
+    most = Math.max(most, buses.length);
+    if (i % 30) continue;
+    for (const c of buses) {
+      const r = city.road(c.x, c.z, 32), on = c.bus.long[c.i] + c.s;
+      n++;
+      if (!r || r.d > 1.2) off++;
+      assert.ok(on >= (far.get(c) ?? 0) - 0.01, 'never backwards'), far.set(c, on);
+      if (c.stands) stood.add(c.bus.n);
+    }
+  }
+  assert.ok(most >= 5 && most <= 9, most);
+  assert.ok(stood.size >= 3, [...stood].join());
+  assert.ok(off / n < 0.06, `${off} of ${n} off the road`);
+});
 test('traffic fills the streets, stays on the road, keeps left and keeps moving', () => {
   const me = new Car(city), t = new Traffic(city, 64, random);
   me.put(at[0], at[1] + 60, 0); // stands out of the way

@@ -22,7 +22,7 @@ A computer has no tilt sensor, so use the keys there.
 | --- | --- |
 | `game/tilt.js` | Turns the phone's sensor readings into steering |
 | `game/car.js` | How the car drives and crashes |
-| `game/traffic.js` | The other cars, and how close each pass was |
+| `game/traffic.js` | The other cars, the buses on their routes, and how close each pass was |
 | `game/city.js` | Opens the map and answers questions about it |
 | `game/chunks.js` | Draws streets, houses and trees near the car |
 | `game/walls.js`, `game/house.js` | What each kind of building looks like: windows, shop fronts, bays, balconies and roofs |
@@ -31,10 +31,13 @@ A computer has no tilt sensor, so use the keys there.
 | `game/carmodel.js` | The shape of every car |
 | `game/main.js` | The menu, the cameras and the picture loop |
 | `tools/fetch.py`, `tools/build.py` | Download the map and pack it into `data/city.bin` |
+| `tools/buses.py`, `tools/routes.py` | Download the bus routes and lay them along the map's roads, into `data/buses.json`. Run `buses.py` between the other two |
 
 ## What is real and what is not
 
 Streets, street names, building outlines, most trees, garden walls, bus stops and the hills are real. So is which buildings are brick or plaster, for about a fifth of them, and which have a shop in them. The map does not say what a building looks like, so each gets the style that is usual for its street: Regency along the seafront and round the squares, painted terraces in the old town, brick and render further out. About 60% of the buildings have no height in the map, so theirs is a guess from the kind of building. House colours, windows, shop signs and traffic are made up. Bridges and flyovers are drawn at ground level.
+
+The bus routes, their numbers, where they go and most of their stops are real, from OpenStreetMap as it was on 21 December 2026. Numbers that the main operator no longer listed on 27 December 2026 are left out, and so are night buses. Routes 20, 37, 47, 52 and 79 and most school buses are missing, because OpenStreetMap does not have them. How often each bus comes, how long it waits and the colours are made up. Nothing is live.
 
 ## Credits
 

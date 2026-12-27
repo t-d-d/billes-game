@@ -2,17 +2,31 @@
 import { clamp } from './tilt.js';
 
 export const SORTS = [
-  { name: 'hatch', long: 4.1, wide: 1.8, often: 0.5 },
-  { name: 'suv', long: 4.6, wide: 1.92, often: 0.27 },
-  { name: 'van', long: 5.4, wide: 2.05, often: 0.16 },
-  { name: 'bus', long: 11, wide: 2.55, often: 0.07 },
+  { name: 'hatch', long: 4.1, wide: 1.8, often: 0.53 },
+  { name: 'suv', long: 4.6, wide: 1.92, often: 0.3 },
+  { name: 'van', long: 5.4, wide: 2.05, often: 0.17 },
+  { name: 'bus', long: 11, wide: 2.55, often: 0 }, // only on real routes,
 ];
 const NEAR = 130, FAR = 460;
 const WEIGHT = [1, 1, 0.8, 0.6, 0.06, 0.3]; // how busy each kind of road is
 
+const BUSES = 9, SQUARE = 64;
+
 export class Traffic {
-  constructor(city, want = 64, random = Math.random) {
-    Object.assign(this, { city, want, random, cars: [], passed: [], hit: 0 });
+  // routes: data/buses.json. Each has n, its number, to, where it goes, at, its points, and stops, in metres along it
+  constructor(city, want = 64, random = Math.random, routes = []) {
+    Object.assign(this, { city, want, random, cars: [], passed: [], hit: 0, routes, by: new Map() });
+    // which routes come by each square of the map, and at which of their points
+    routes.forEach((r, n) => {
+      const u = 1 / city.unit;
+      r.long = new Float32Array(r.at.length / 4);
+      for (let i = 0; i < r.long.length; i++) {
+        const x = r.at[i * 4] * u, z = r.at[i * 4 + 1] * u;
+        if (i) r.long[i] = r.long[i - 1] + Math.hypot(x - r.at[i * 4 - 4] * u, z - r.at[i * 4 - 3] * u);
+        const k = this.square(x, z), l = this.by.get(k) || this.by.set(k, []).get(k);
+        if (l.at(-1)?.[0] !== n && i + 1 < r.long.length) l.push([n, i]);
+      }
+    });
     // which roads meet at a point
     this.meet = new Map();
     const P = city.roadPts;
@@ -24,12 +38,14 @@ export class Traffic {
       }
     }
   }
+  square(x, z) { return Math.floor(x / SQUARE) * 4096 + Math.floor(z / SQUARE); }
   pt(i) {
     const P = this.city.roadPts, u = 1 / this.city.unit;
     return [P[i * 2] * u, P[i * 2 + 1] * u];
   }
   // the car is between point i and point i + way
   leg(c) {
+    if (c.bus) return this.busLeg(c);
     const [ax, az] = this.pt(c.i), [bx, bz] = this.pt(c.i + c.way);
     c.len = Math.hypot(bx - ax, bz - az) || 0.01;
     c.dx = (bx - ax) / c.len;
@@ -44,15 +60,58 @@ export class Traffic {
     if (c.one) c.want = -c.want;
     c.limit = (kind < 2 ? 15.5 : kind < 4 ? 13 : 9) * c.mood;
   }
+  busLeg(c) {
+    const { at, long } = c.bus, u = 1 / this.city.unit, i = c.i * 4, bend = k => { const a = Math.atan2(at[k + 4] - at[k], at[k + 5] - at[k + 1]), b = Math.atan2(at[k + 8] - at[k + 4], at[k + 9] - at[k + 5]); return Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))); };
+    c.ax = at[i] * u;
+    c.az = at[i + 1] * u;
+    c.len = long[c.i + 1] - long[c.i] || 0.01;
+    c.dx = (at[i + 4] * u - c.ax) / c.len;
+    c.dz = (at[i + 5] * u - c.az) / c.len;
+    const w = at[i + 6] / 10, one = at[i + 7];
+    c.one = one;
+    // always the lane by the kerb. Against a one-way street it has a lane of its own there
+    c.want = one === 1 ? (w > 6.8 ? 0.25 * w : 0) : one ? Math.max(0, w / 2 - 1.6) : w > 10 ? 0.375 * w : Math.min(w * 0.25, 2.2);
+    c.kerb = Math.max(c.want, w / 2 - 1.5);
+    c.limit = 12 * c.mood;
+    // slows down for the corners just ahead
+    for (let k = c.i; k + 2 < long.length && long[k + 1] - long[c.i + 1] < 12; k++) if (bend(k * 4) > 0.6) c.limit = Math.min(c.limit, 6);
+  }
+  // a bus on one of the real routes that come by here
+  spawnBus(px, pz, near = NEAR, h = null) {
+    const a = h !== null && this.random() < 0.65 ? h - Math.PI / 2 + (this.random() - 0.5) * 1.1 : this.random() * 6.283, d = near + this.random() * (FAR - 40 - near), here = this.by.get(this.square(px + Math.cos(a) * d, pz + Math.sin(a) * d));
+    if (!here) return;
+    let s = this.random() * here.reduce((n, [r]) => n + this.routes[r].often, 0);
+    const [n, i] = here.find(([r]) => (s -= this.routes[r].often) <= 0) || here[0], bus = this.routes[n];
+    // the same one does not come twice
+    if (this.cars.some(q => q.bus === bus && Math.abs(q.i - i) < 1e4 && Math.abs(bus.long[q.i] - bus.long[i]) < 700)) return;
+    const c = { sort: 3, bus, way: 1, i, s: 0, lane: 0, mood: 0.85 + this.random() * 0.25, tint: this.random(), vx: 0, vz: 0, spin: 0, loose: 0, seen: false, gap: 99, roll: 0, brake: 0, stands: 0 };
+    this.leg(c);
+    c.stop = bus.stops.findIndex(m => m > bus.long[i] + 5);
+    if (c.stop < 0) c.stop = bus.stops.length;
+    c.off = c.want;
+    c.v = c.limit;
+    c.h = Math.atan2(c.dx, -c.dz);
+    this.place(c);
+    const o = Math.hypot(c.x - px, c.z - pz);
+    if (o < near * 0.8 || o > FAR || this.cars.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 20)) return;
+    this.cars.push(c);
+  }
+  get buses() { return this.cars.reduce((n, c) => n + (c.sort === 3), 0); }
+  // everything at once, for a new place
+  fill(px, pz, near, h) {
+    for (let i = 0; i < 300 && this.buses < BUSES - 2; i++) this.spawnBus(px, pz, near, h);
+    for (let i = 0; i < 900 && this.cars.length < this.want; i++) this.spawn(px, pz, near, h);
+  }
   spawn(px, pz, near = NEAR, h = null) {
+    if (this.random() < 0.3 && this.buses < BUSES) this.spawnBus(px, pz, near, h);
+    if (this.cars.length >= this.want) return;
     // most of it is put ahead, where it will be met
     const C = this.city, a = h !== null && this.random() < 0.65 ? h - Math.PI / 2 + (this.random() - 0.5) * 1.1 : this.random() * 6.283, d = near + this.random() * (FAR - 40 - near), ids = C.roadBins.in(C.roadBins.cell(px + Math.cos(a) * d, pz + Math.sin(a) * d));
     if (!ids.length) return;
     const i = ids[(this.random() * ids.length) | 0], r = C.roadOf[i], kind = C.roadKind[r] & 31;
     if (kind > 5 || this.random() > WEIGHT[kind]) return;
     let s = this.random(), sort = 0;
-    while (sort < SORTS.length - 1 && (s -= SORTS[sort].often) > 0) sort++;
-    if (sort === 3 && kind > 3) sort = 0;
+    while (sort < 2 && (s -= SORTS[sort].often) > 0) sort++;
     const way = C.roadKind[r] & 32 || this.random() < 0.5 ? 1 : -1;
     const c = { sort, way, i: way > 0 ? i : i + 1, s: 0, lane: this.random() < 0.5 ? 0 : 1, mood: 0.85 + this.random() * 0.35, tint: this.random(), vx: 0, vz: 0, spin: 0, loose: 0, seen: false, gap: 99, roll: 0, brake: 0 };
     this.leg(c);
@@ -71,6 +130,7 @@ export class Traffic {
     c.z = c.az + c.dz * c.s - c.dx * c.off;
   }
   next(c) {
+    if (c.bus) return c.i + 2 < c.bus.long.length && (c.i++, true);
     const end = c.i + c.way, r = this.city.roadOf[end], A = this.city.roadAt;
     const goesOn = c.way > 0 ? end + 1 < A[r + 1] : end > A[r];
     if (goesOn) return (c.i = end), true;
@@ -121,6 +181,17 @@ export class Traffic {
         };
         for (const q of this.cars) if (q !== c && Math.abs(q.x - c.x) < 60 && Math.abs(q.z - c.z) < 60 && (q.loose || q.dx * c.dx + q.dz * c.dz > -0.3)) look(q.x, q.z, SORTS[q.sort].long);
         if (me.vx * c.dx + me.vz * c.dz > -3) look(me.x, me.z, 4.6);
+        let want = c.want;
+        if (c.bus) {
+          // a bus pulls in at its stops, and waits there for people to get on. At the end of its route it stays until nobody sees it go
+          const { long, stops } = c.bus, last = c.stop >= stops.length, end = (last ? long.at(-1) - 6 : stops[c.stop]) - long[c.i] - c.s;
+          if (end < 45) want = c.kerb;
+          if (end < 60) room = Math.min(room, Math.max(0, end) * 0.6 + 3);
+          if (end < 1.5) {
+            if (last) { c.done = true; if (far > 220) { c.dead = true; continue; } }
+            else if ((c.stands += dt) > 4 + c.tint * 5) c.stop++, (c.stands = 0);
+          }
+        }
         const v = Math.min(c.limit, Math.max(0, (room - 3) * 0.7)), dv = clamp(v - c.v, -9 * dt, 2.5 * dt);
         c.brake = dv < -3 * dt ? 1 : 0;
         c.v = Math.max(0, c.v + dv);
@@ -132,7 +203,7 @@ export class Traffic {
           this.leg(c);
         }
         if (lost) { c.dead = true; continue; }
-        c.off += clamp(c.want - c.off, -1.5 * dt, 1.5 * dt);
+        c.off += clamp(want - c.off, -1.5 * dt, 1.5 * dt);
         // corners are rounded off by following the line loosely
         const ox = c.x, oz = c.z;
         this.place(c);

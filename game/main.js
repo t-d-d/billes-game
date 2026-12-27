@@ -76,7 +76,8 @@ tick = landmarks(city, scene);
 world = new World(city, scene);
 simpler();
 car = new Car(city);
-traffic = new Traffic(city);
+// without the bus routes there is still a game
+traffic = new Traffic(city, 64, Math.random, await fetch('data/buses.json').then(r => (r.ok ? r.json() : [])).catch(() => []));
 view = new TrafficView(scene);
 show = carModel();
 scene.add(show.root);
@@ -84,7 +85,7 @@ scene.add(show.root);
   const [ix, iz] = city.places.i360, d = city.route.map(([x, z]) => Math.abs(Math.hypot(x - ix, z - iz) - 520) + (x > ix ? 9999 : 0)), i = d.indexOf(Math.min(...d)), [a, b] = [city.route[i], city.route[i + 1]];
   car.rescue((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], a[1] - b[1]));
 }
-for (let i = 0; i < 900 && traffic.cars.length < traffic.want; i++) traffic.spawn(car.x, car.z, 25, car.h);
+traffic.fill(car.x, car.z, 25, car.h);
 
 // ---- the maps: the whole city drawn once, then cut from
 const SC = 0.22, sheet = document.createElement('canvas');
@@ -184,7 +185,7 @@ function go(x, z, h) {
   car.street = '';
   car.rescue(clamp(x, city.x0 + 40, city.x1 - 40), clamp(z, city.z0 + 40, city.z1 - 40), h);
   traffic.cars = traffic.cars.filter(c => Math.hypot(c.x - car.x, c.z - car.z) > 25);
-  for (let i = 0; i < 900 && traffic.cars.length < traffic.want; i++) traffic.spawn(car.x, car.z, 40, car.h);
+  traffic.fill(car.x, car.z, 40, car.h);
   eye.h = car.h;
   chain = 0;
 }
