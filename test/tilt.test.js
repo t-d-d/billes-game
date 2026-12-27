@@ -31,7 +31,7 @@ for (const turn of [0, 90, 180, 270])
 test('a little tilt steers a little, and it builds up to full lock', () => {
   const rest = real(60, 0, 90), at = d => drive(real(60, d, 90), rest).steer;
   assert.ok(at(3) > 0 && at(3) < 0.1, at(3));
-  assert.ok(at(6) > 0.1 && at(6) < 0.3, at(6));
+  assert.ok(at(6) > 0.08 && at(6) < 0.3, at(6));
   assert.ok(at(10) > 0.3 && at(10) < 0.55, at(10));
   assert.equal(at(25), 1);
 });
@@ -50,7 +50,8 @@ test('leaning the phone away or back does nothing', () => {
   const rest = real(45, 0, 90);
   for (const hold of [10, 30, 60, 85]) assert.deepEqual(Object.keys(drive(real(hold, 0, 90), rest)), ['steer']), near(drive(real(hold, 0, 90), rest).steer, 0);
 });
-test('a shaking hand does not steer', () => near(drive({ roll: 0.9 }, { roll: 0 }).steer, 0));
+test('a phone held straight goes straight, even with a heavy thumb on a pedal', () => { for (const roll of [-2, -1, 0, 1, 2]) near(drive({ roll }, { roll: 0 }).steer, 0); });
+test('any way of holding it can be made straight', () => near(drive({ roll: 31 }, { roll: 30 }).steer, 0));
 test('a phone held flat steers by tipping its right side down', () => {
   const a = angles(up(0, 8, 0));
   near(a.roll, 8);

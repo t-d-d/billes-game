@@ -53,6 +53,15 @@ test('it runs straight as soon as the wheel is let go, at any speed', () => {
     assert.ok(Math.abs(car.h - h) < 0.02 && car.slip < 0.5, `${v}: ${car.h - h} ${car.slip}`);
   }
 });
+test('with the wheel straight it goes straight, on every slope of the real roads', () => {
+  for (let i = 0; i < city.route.length; i += 9) {
+    const car = new Car(city);
+    car.rescue(...city.route[i], 1.6);
+    const { h, x, z } = car;
+    for (let t = 0; t < 3 && !car.bump; t += 1 / 60) car.update(1 / 60, { gas: 1 });
+    if (!car.bump) assert.ok(Math.abs((car.x - x) * Math.cos(h) + (car.z - z) * Math.sin(h)) < 0.01 && Math.abs(car.h - h) < 1e-6);
+  }
+});
 test('the same steering turns it less the faster it goes', () => {
   const by = v => { const car = new Car(open); car.vz = -v; run(car, 1, { gas: 1, steer: 0.5 }); return car.h; };
   assert.ok(by(15) > by(35) && by(35) > by(75) && by(75) > 0.03);

@@ -8,7 +8,7 @@ import { carModel, TrafficView } from './carmodel.js';
 import { landmarks } from './landmarks.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
 import { clamp } from './tilt.js';
-import { set, save, askTilt, tiltWorks, rest, read } from './input.js';
+import { set, save, askTilt, tiltWorks, tilt, rest, read } from './input.js';
 import { startSound, engine, thump, beep, mute, quiet } from './sound.js';
 
 const $ = id => document.getElementById(id), body = document.body, state = s => (body.dataset.state = s), at = () => body.dataset.state;
@@ -211,7 +211,7 @@ function how() {
   body.dataset.way = set.way;
   press('ways', set.way);
   press('feels', set.feel);
-  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map.' : set.way === 'tilt' ? 'Tilt the phone left or right to steer, and hold it level to go straight. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
+  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map.' : set.way === 'tilt' ? 'Tilt the phone left or right to steer, and hold it level to go straight. The arrows at the top make any other way of holding it straight. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
 }
 $('ways').onclick = e => { if (e.target.dataset.v) (set.way = e.target.dataset.v), save(), how(); };
 $('feels').onclick = e => { if (e.target.dataset.v) (set.feel = e.target.dataset.v), save(), how(); };
@@ -245,21 +245,13 @@ $('drive').onclick = async () => {
   }
   play();
 };
-async function play() {
+function play() {
   const me = ++turn;
   stayAwake();
-  if (set.way === 'tilt' && tiltWorks()) {
-    // how it is held now is what counts as level
-    state('hold');
-    for (let i = 2; i; i--) {
-      say(`<big>${i}</big>Hold the phone level`);
-      beep(440);
-      await wait(700);
-      if (me !== turn) return;
-    }
-    rest();
-    beep(880, 0.4);
-    say('');
+  // held well over from the start, as when lying on a sofa
+  if (set.way === 'tilt' && tiltWorks() && Math.abs(tilt.now.roll - tilt.rest.roll) > 12) {
+    say('Hold the phone level, or tap the arrows at the top to make this straight');
+    setTimeout(() => me === turn && say(''), 3500);
   }
   state('drive');
 }
@@ -267,6 +259,7 @@ function pause() { turn++; say(''); awake?.release?.(); awake = null; state('men
 function openMap() { turn++; say(''); state('map'); Object.assign(big, { x: car.x, z: car.z, k: Math.max(0.2, big.k) }); big.at.clear(); drawBig(); }
 $('b-pause').onclick = pause;
 $('b-cam').onclick = () => (eye.mode = (eye.mode + 1) % 3);
+$('b-mid').onclick = () => { if (!tiltWorks()) return; const me = turn; rest(); beep(880, 0.2); say('Straight on is now here'); setTimeout(() => me === turn && say(''), 900); };
 $('b-back').onclick = () => go(car.x, car.z, car.h);
 $('mini').onclick = openMap;
 $('b-close').onclick = play;
@@ -277,7 +270,7 @@ addEventListener('keydown', e => {
   if (at() === 'drive') { if (k === 'c') $('b-cam').click(); if (k === 'r') $('b-back').click(); if (k === 'm') openMap(); if (k === 'escape' || k === 'p') pause(); }
   else if (at() === 'map' && (k === 'escape' || k === 'm')) play();
 });
-document.addEventListener('visibilitychange', () => { quiet(document.hidden); if (document.hidden && ['drive', 'hold'].includes(at())) pause(); });
+document.addEventListener('visibilitychange', () => { quiet(document.hidden); if (document.hidden && at() === 'drive') pause(); });
 
 // ---- every picture
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), roundTo = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -363,7 +356,12 @@ function frame(now) {
     miniAt = now + 50;
     $('mph').textContent = Math.round(Math.abs(car.along) * 2.237);
     if ($('street').textContent !== car.street) $('street').textContent = car.street;
-    if (on || at() === 'hold') drawMini();
+    if (on) drawMini();
+    if (on && set.way === 'tilt' && tiltWorks()) {
+      const r = tilt.now.roll - tilt.rest.roll;
+      $('level').firstElementChild.style.transform = `translateX(${clamp(r / 20, -1, 1) * 59}px)`;
+      $('level').classList.toggle('mid', Math.abs(r) < 2.2);
+    }
   }
   R.render(scene, cam);
 }

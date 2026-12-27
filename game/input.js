@@ -34,6 +34,7 @@ export async function askTilt() {
   return true;
 }
 export const tiltWorks = () => tilt.now && performance.now() - tilt.seen < 1500;
+// how it is held now becomes straight on
 export const rest = () => { if (tilt.now) tilt.rest = { roll: tilt.now.roll }; };
 
 const K = {};

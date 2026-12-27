@@ -25,11 +25,11 @@ const past = (x, dead, full) => Math.sign(x) * clamp((Math.abs(x) - dead) / (ful
 // degrees of tilt for full lock
 export const FEEL = { gentle: 28, normal: 19, sharp: 12 };
 
-// Tilt only steers. rest is how the phone was held at the start: { roll }. Level is straight on, a little tilt steers
-// a little, and it builds up from there
+// Tilt only steers. Straight on is really level, by gravity, unless the player has said otherwise: then rest is how the
+// phone was held at that moment. A thumb on a pedal pulls a phone over by a degree or two, so that much does nothing
 export function drive(a, rest, { feel = 'normal', flipSteer = false } = {}) {
-  const s = past(a.roll - clamp(rest.roll, -12, 12), 1, FEEL[feel] ?? FEEL.normal);
-  return { steer: (flipSteer ? -1 : 1) * Math.sign(s) * Math.abs(s) ** 1.25 };
+  const s = past(a.roll - clamp(rest.roll, -40, 40), 2.2, FEEL[feel] ?? FEEL.normal);
+  return { steer: (flipSteer ? -1 : 1) * Math.sign(s) * Math.abs(s) ** 1.15 };
 }
 
 // Takes the shake out of the hand: small wobbles are slowed down a lot, a real turn of the phone hardly at all
