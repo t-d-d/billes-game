@@ -184,7 +184,6 @@ function drawBig() {
 function go(x, z, h) {
   car.street = '';
   car.rescue(clamp(x, city.x0 + 40, city.x1 - 40), clamp(z, city.z0 + 40, city.z1 - 40), h);
-  traffic.cars = traffic.cars.filter(c => Math.hypot(c.x - car.x, c.z - car.z) > 25);
   traffic.fill(car.x, car.z, 40, car.h);
   eye.h = car.h;
   chain = 0;

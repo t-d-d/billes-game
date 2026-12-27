@@ -99,6 +99,7 @@ export class Traffic {
   get buses() { return this.cars.reduce((n, c) => n + (c.sort === 3), 0); }
   // everything at once, for a new place
   fill(px, pz, near, h) {
+    this.cars = this.cars.filter(c => { const d = Math.hypot(c.x - px, c.z - pz); return d > 25 && d < FAR; });
     for (let i = 0; i < 300 && this.buses < BUSES - 2; i++) this.spawnBus(px, pz, near, h);
     for (let i = 0; i < 900 && this.cars.length < this.want; i++) this.spawn(px, pz, near, h);
   }

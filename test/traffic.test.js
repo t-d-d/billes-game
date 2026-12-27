@@ -47,6 +47,13 @@ test('buses drive their own route on the left, and stop at its stops', () => {
   assert.ok(stood.size >= 3, [...stood].join());
   assert.ok(off / n < 0.06, `${off} of ${n} off the road`);
 });
+test('a jump to another part of town finds traffic and buses there', () => {
+  const t = new Traffic(city, 64, random, routes), near = (x, z) => t.cars.filter(c => Math.hypot(c.x - x, c.z - z) < 460);
+  t.fill(...at, 25, 0);
+  t.fill(912, 861, 40, 1.4);
+  assert.ok(near(912, 861).length > 55 && near(912, 861).length === t.cars.length);
+  assert.ok(near(912, 861).filter(c => c.bus).length >= 5);
+});
 test('traffic fills the streets, stays on the road, keeps left and keeps moving', () => {
   const me = new Car(city), t = new Traffic(city, 64, random);
   me.put(at[0], at[1] + 60, 0); // stands out of the way
