@@ -1,0 +1,179 @@
+// One building: its walls, and whatever makes its street look like Brighton: bow windows, balconies, bays, shop fronts, chimneys and roofs.
+import * as THREE from 'three';
+import { col, cols, mix } from './paint.js';
+import { STYLE, CELL, PLAIN, SHOP, SINGLE } from './walls.js';
+
+const WALLS = {
+  regency: cols('#efe6cf', '#f2ead6', '#eadfc3', '#f3eee0', '#f0e3c2', '#f1ece2'),
+  cream: cols('#e9dfc8', '#efe8d8', '#e3d6b8', '#f0ece2', '#dccfae', '#e8e0cf'),
+  // the painted streets of Hanover, the North Laine and Kemptown
+  terrace: cols('#f0eee6', '#8fc1cf', '#f2c6c0', '#f3de94', '#a9cfae', '#efe6d2', '#c9b3da', '#6fa6bf', '#f0a98f', '#ffffff', '#e8dcc0', '#7fb8a4', '#e58b86', '#dfe8ea', '#f2ead6'),
+  brick: cols('#9c5a44', '#8f4f3b', '#a5664c', '#94573f', '#b07a58'),
+  suburb: cols('#eeeae0', '#e6dfd0', '#f3f0e9', '#a4654c', '#e9e2d4', '#ddd3bf'),
+  flats: cols('#d9d3c6', '#b98f73', '#e9e6de', '#c9b49a', '#dfdcd4'),
+  works: cols('#aeb4b4', '#9aa6ac', '#b9ad9a'),
+  shed: cols('#b9ab98', '#a4735c', '#cfc8ba'),
+  hut: cols('#c8463a', '#2f7fae', '#e2b63a', '#3f9468', '#d9809b', '#f1ede2', '#7461a6', '#d8803a'),
+  church: cols('#a89d88', '#8b8478', '#9a6a52'),
+  metropole: cols('#ad5a3e'),
+  pavilion: cols('#e6d7b4'),
+  crescent: cols('#2b2a2c'), // black shiny tiles
+};
+const SLATE = cols('#5b5d63', '#676566', '#54575f', '#6e6660'), TILE = cols('#8b4a38', '#7a4334', '#955644', '#6c564e'), FLAT = cols('#8f8c86', '#a19d95', '#83858a'), LEAD = col('#8a8d90');
+const TRIM = col('#f1ece0'), IRON = col('#23272a'), COPPER = col('#5f8f86'), POT = col('#b0694a'), BRICK = col('#8d5a47');
+const FLOOR = { regency: 3.5, crescent: 3.2, pavilion: 4.6, church: 1e9 };
+const AWNING = cols('#7d2c2c', '#24483f', '#23395a', '#d9cfb8', '#c08a2c');
+
+// a wall from a to c, its outside to the right of someone looking from c to a
+function face(W, ax, az, cx, cz, y0, y1, u0, u1, v0, v1, color, low = 0.8) {
+  const dx = cx - ax, dz = cz - az, l = Math.hypot(dx, dz) || 1, x = dz / l, z = -dx / l;
+  W.v(cx, y0, cz, x, 0, z, color, low, u0, v0), W.v(ax, y0, az, x, 0, z, color, low, u1, v0), W.v(ax, y1, az, x, 0, z, color, 1, u1, v1);
+  W.v(cx, y0, cz, x, 0, z, color, low, u0, v0), W.v(ax, y1, az, x, 0, z, color, 1, u1, v1), W.v(cx, y1, cz, x, 0, z, color, 1, u0, v1);
+}
+// a shelf along a wall: a cornice, a balcony floor, a shop's fascia. t0 and t1 are how far along, o how far it stands out
+function shelf(S, a, d, n, t0, t1, y, high, o, color) {
+  const P = (t, e, h) => [a[0] + d[0] * t + n[0] * e, h, a[1] + d[1] * t + n[1] * e], q = [P(t0, 0, y), P(t1, 0, y), P(t1, o, y), P(t0, o, y)], r = q.map(v => [v[0], y + high, v[2]]);
+  S.quad(q[2], q[3], r[3], r[2], color);
+  S.quad(r[0], r[1], r[2], r[3], color);
+  S.quad(q[3], q[2], q[1], q[0], color, 0.7);
+  S.quad(q[3], q[0], r[0], r[3], color);
+  S.quad(q[1], q[2], r[2], r[1], color);
+}
+// a rail with holes in it, from the balcony part of the picture
+export function rail(F, ax, az, bx, bz, y0, y1, high, color, v0, v1, per) {
+  const l = Math.hypot(bx - ax, bz - az), x = (bz - az) / (l || 1), z = -(bx - ax) / (l || 1), u = l / per;
+  const p = [[ax, y0, az, 0, v0], [bx, y1, bz, u, v0], [bx, y1 + high, bz, u, v1], [ax, y0, az, 0, v0], [bx, y1 + high, bz, u, v1], [ax, y0 + high, az, 0, v1]];
+  for (const q of p) F.v(q[0], q[1], q[2], x * 0.8, 0.6, z * 0.8, color, 1, q[3], q[4]);
+}
+const BALCONY = [0.012, 0.245];
+
+export function house({ W, S, F }, { b, p, side, lo, hi, look, shop, tall }) {
+  const N = p.length, color = WALLS[look][mix(b * 31 + 7, WALLS[look].length)], seed = mix(b, 251), base = lo - 0.2, top = Math.max(lo + tall, hi + (look === 'hut' ? 1.7 : 1.8));
+  let area = 0;
+  const L = p.map((a, i) => { const q = p[(i + 1) % N]; area += (a[0] * q[1] - q[0] * a[1]) / 2; return Math.hypot(q[0] - a[0], q[1] - a[1]); });
+  const each = FLOOR[look] || 2.95, floors = Math.max(1, Math.round((top - base) / each)), high = (top - base) / floors;
+  const front = STYLE[look === 'cream' ? 'terrace' : look === 'crescent' || look === 'metropole' ? 'regency' : look] ?? STYLE.back;
+  const single = look === 'hut' ? CELL.hut : look === 'church' ? CELL.church : look === 'shed' ? CELL.blank : null, all = look === 'flats' || look === 'works' || look === 'pavilion' || look === 'metropole';
+  // the longest wall on a street: the front
+  let main = -1;
+  for (let i = 0; i < N; i++) if (side[i] === 1 && (main < 0 || L[i] > L[main])) main = i;
+  for (let i = 0; i < N; i++) {
+    if (side[i] === 2) continue; // next door's wall is right against it
+    const a = p[i], q = p[(i + 1) % N], l = L[i], d = [(q[0] - a[0]) / l, (q[1] - a[1]) / l], n = [d[1], -d[0]], faces = side[i] === 1;
+    const bays = l < 1.7 ? 0 : Math.max(1, Math.round(l / (look === 'regency' ? 2.9 : look === 'flats' ? 4.2 : 3)));
+    if (single) {
+      W.tag = [...(look === 'hut' && i !== longest(L, 1) ? CELL.blank : single), seed, SINGLE];
+      const u = look === 'church' ? Math.max(1, Math.round(l / 4)) : 1;
+      face(W, ...a, ...q, base, top, 0, l < 1.4 && look !== 'hut' ? 0.02 : u, 0, look === 'church' ? Math.max(1, Math.round(tall / 9)) : 1, color);
+      continue;
+    }
+    W.tag = [faces || all ? front : STYLE.back, floors, seed, faces && shop ? SHOP : PLAIN];
+    if (!bays) W.tag = [...CELL.blank, seed, SINGLE];
+    face(W, ...a, ...q, base, top, 0, bays, 0, floors, color);
+    if (!faces || l < 3) continue;
+    if (shop) {
+      shelf(S, a, d, n, 0, l, base + high * 0.98, 0.18, 0.35, TRIM);
+      for (let t = 0.3, k = 0; t + 2.6 < l; t += 6, k++)
+        if (mix(b + k * 7, 5) < 2) { // an awning, let down over the pavement
+          const c = AWNING[mix(b + k, AWNING.length)], w = Math.min(4.6, l - t - 0.3), P = (s, o, y) => [a[0] + d[0] * s + n[0] * o, y, a[1] + d[1] * s + n[1] * o], y = base + high * 0.76;
+          for (const f of [[P(t + w, 1.5, y - 0.55), P(t, 1.5, y - 0.55), P(t, 0.05, y), P(t + w, 0.05, y)], [P(t, 0.05, y), P(t, 1.5, y - 0.55), P(t + w, 1.5, y - 0.55), P(t + w, 0.05, y)], [P(t + w, 1.5, y - 0.8), P(t, 1.5, y - 0.8), P(t, 1.5, y - 0.55), P(t + w, 1.5, y - 0.55)]]) S.quad(...f, c);
+        }
+    }
+    const from = shop ? 1 : 0;
+    if (look === 'regency' || look === 'crescent' || look === 'metropole') {
+      shelf(S, a, d, n, 0, l, top - 0.75, 0.32, 0.5, look === 'crescent' ? TRIM : color === undefined ? TRIM : color);
+      // bows, one to a house, all the way up
+      const count = Math.max(1, Math.round(l / 6.4)), step = l / count, w = Math.min(3.9, step * 0.62), bow = l > 4.4 && floors > 2 && (look !== 'regency' || mix(b * 3 + 1, 5) < 4);
+      if (bow)
+        for (let k = 0; k < count; k++) {
+          const m = step * (k + 0.5) + (step - w) * 0.18, y1 = base + high * (floors - 1), O = [0, 0.75, 1.02, 0.75, 0], pt = O.map((o, j) => { const t = m - w / 2 + w * [0, 0.2, 0.5, 0.8, 1][j]; return [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o]; });
+          W.tag = [...CELL.bow, seed, SINGLE];
+          for (let j = 0; j < 4; j++) face(W, ...pt[j], ...pt[j + 1], base + from * high, y1, 0, 1, from, floors - 1, color);
+          for (let j = 1; j < 3; j++) S.tri([pt[0][0], y1, pt[0][1]], [pt[4][0], y1, pt[4][1]], [pt[j][0], y1, pt[j][1]], LEAD), S.tri([pt[4][0], y1, pt[4][1]], [pt[j + 1][0], y1, pt[j + 1][1]], [pt[j][0], y1, pt[j][1]], LEAD);
+        }
+      // the first floor balcony, with a hood over some
+      const y = base + high, o = bow ? 1.75 : 1.15, A = [a[0] + d[0] * 0.15, a[1] + d[1] * 0.15], B = [q[0] - d[0] * 0.15, q[1] - d[1] * 0.15], out = v => [v[0] + n[0] * o, v[1] + n[1] * o];
+      shelf(S, a, d, n, 0.15, l - 0.15, y - 0.16, 0.16, o, TRIM);
+      rail(F, ...out(A), ...out(B), y, y, 1.02, IRON, ...BALCONY, 3.2);
+      rail(F, ...A, ...out(A), y, y, 1.02, IRON, ...BALCONY, 3.2), rail(F, ...B, ...out(B), y, y, 1.02, IRON, ...BALCONY, 3.2);
+      if (floors > 2 && mix(b * 5, 3) === 0) {
+        const P = (v, h) => [v[0], h, v[1]], y2 = y + high * 0.9, c = [COPPER, IRON, TRIM][mix(b * 11, 3)], f = [P(out(B), y2 - 0.3), P(out(A), y2 - 0.3), P(A, y2 + 0.15), P(B, y2 + 0.15)];
+        S.quad(...f, c), S.quad(...f.reverse(), c, 0.6);
+        for (let t = 0.2; t <= l; t += Math.max(2.8, (l - 0.4) / Math.max(1, Math.round(l / 3.2)))) S.box(a[0] + d[0] * t + n[0] * (o - 0.06), y, a[1] + d[1] * t + n[1] * (o - 0.06), 0.07, high * 0.8, 0.07, c);
+      }
+      if (look === 'metropole') for (let f = 2; f < floors - 1; f++) shelf(S, a, d, n, 0.15, l - 0.15, base + f * high - 0.12, 0.12, 0.9, TRIM), rail(F, ...[A, B].flatMap(v => [v[0] + n[0] * 0.9, v[1] + n[1] * 0.9]), base + f * high, base + f * high, 0.95, IRON, ...BALCONY, 3.2);
+    } else if ((look === 'terrace' || look === 'cream' || look === 'brick' || look === 'suburb') && i === main && l < 40 && (!shop || floors > 1)) {
+      // bay windows, one to a house
+      const count = Math.max(1, Math.round(l / 5.6)), step = l / count, w = Math.min(look === 'suburb' ? 3.1 : 2.7, step * 0.6), tallBay = mix(b * 3, 4) > 0 || look === 'suburb' ? Math.min(2, floors) : 1;
+      if (l > 3.8 && mix(b * 7 + 2, 8) > 0 && tallBay > from)
+        for (let k = 0; k < count; k++) {
+          const m = step * (k + (seed % 2 ? 0.36 : 0.64)), y0 = base + from * high, y1 = base + tallBay * high - 0.1, o = 0.8, pt = [[0, 0], [0.24, o], [0.76, o], [1, 0]].map(([t, e]) => [a[0] + d[0] * (m - w / 2 + w * t) + n[0] * e, a[1] + d[1] * (m - w / 2 + w * t) + n[1] * e]);
+          W.tag = [look === 'suburb' ? 4 : look === 'brick' ? 3 : 2, 6, seed, SINGLE];
+          for (let j = 0; j < 3; j++) face(W, ...pt[j], ...pt[j + 1], y0, y1, j === 1 ? 0 : 0.2, j === 1 ? 1 : 0.8, from, tallBay, color);
+          const e = pt.map(v => [v[0], y1, v[1]]), c = [a[0] + d[0] * m, y1 + 0.55, a[1] + d[1] * m], rc = look === 'suburb' ? TILE[0] : SLATE[0];
+          for (let j = 0; j < 3; j++) S.tri(e[j + 1], e[j], c, rc);
+        }
+    } else if (look === 'flats' && floors > 3) for (let f = 1; f < floors; f += 1) if (mix(b, 2)) shelf(S, a, d, n, 0.4, l - 0.4, base + f * high - 0.1, 0.14, 0.9, TRIM);
+  }
+  roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N });
+}
+const longest = (L, short) => L.reduce((m, l, i) => (short ? l < L[m] : l > L[m]) ? i : m, 0);
+
+function roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N }) {
+  const pitched = ['terrace', 'cream', 'brick', 'suburb', 'hut', 'church', 'shed'].includes(look), tiles = look === 'suburb' || look === 'brick' ? TILE : SLATE, roof = pitched ? tiles[mix(b * 13 + 5, tiles.length)] : FLAT[mix(b, FLAT.length)];
+  const slope = (...q) => { // a sloping side, with rows of tiles on it
+    W.tag = [...CELL.tiles, seed, SINGLE];
+    const u = Math.hypot(q[1][0] - q[0][0], q[1][2] - q[0][2]) / 4, v = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1], q[2][2] - q[1][2]) / 4, a = q[0], c = q[1], e = q[2];
+    const x = (c[1] - a[1]) * (e[2] - a[2]) - (c[2] - a[2]) * (e[1] - a[1]), y = (c[2] - a[2]) * (e[0] - a[0]) - (c[0] - a[0]) * (e[2] - a[2]), z = (c[0] - a[0]) * (e[1] - a[1]) - (c[1] - a[1]) * (e[0] - a[0]), l = Math.hypot(x, y, z) || 1, T = [[0, 0], [u, 0], [u, v], [0, v]];
+    for (const i of [0, 1, 2, 0, 2, 3]) W.v(...q[i], x / l, y / l, z / l, roof, 1, ...T[i]);
+  };
+  const gable = (a, c, m) => {
+    W.tag = [...(look === 'brick' ? CELL.brickwork : CELL.blank), seed, SINGLE];
+    const x = c[2] - a[2], z = a[0] - c[0], l = -Math.hypot(x, z) || 1;
+    for (const q of [a, c, m]) W.v(...q, x / l, 0, z / l, color, 1, 0.3, 0.3);
+  };
+  const flat = y => {
+    const t = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []);
+    for (const [a, q, r] of t) {
+      const f = (p[q][0] - p[a][0]) * (p[r][1] - p[a][1]) - (p[r][0] - p[a][0]) * (p[q][1] - p[a][1]) > 0;
+      for (const i of f ? [a, r, q] : [a, q, r]) S.v(p[i][0], y, p[i][1], 0, 1, 0, FLAT[mix(b, FLAT.length)]);
+    }
+  };
+  const chimney = (x, z, y) => {
+    S.box(x, y - 1.6, z, 0.75, 3, 1.3, look === 'regency' ? color : BRICK);
+    S.box(x, y + 1.4, z, 0.26, 0.5, 0.95, POT);
+  };
+  const P = (q, y) => [q[0], y, q[1]];
+  if (pitched && N === 4 && area < 900) {
+    // terraces have the ridge along the street; anything else along its longer way
+    const o = main >= 0 && look !== 'church' && L[main] > 3 ? main % 2 : L[0] + L[2] > L[1] + L[3] ? 0 : 1, at = i => p[(i + o) % 4], short = (L[(1 + o) % 4] + L[(3 + o) % 4]) / 2;
+    const y = top + (look === 'church' ? Math.min(9, short * 0.75) : look === 'shed' ? short * 0.2 : Math.min(3.6, short * 0.36)), mid = (a, c) => [(a[0] + c[0]) / 2, y, (a[1] + c[1]) / 2];
+    const A = P(at(0), top), B = P(at(1), top), D = P(at(2), top), E = P(at(3), top), m1 = mid(at(1), at(2)), m0 = mid(at(3), at(0));
+    slope(B, A, m0, m1);
+    slope(E, D, m1, m0);
+    gable(D, B, m1);
+    gable(A, E, m0);
+    if (look !== 'hut' && look !== 'church' && look !== 'shed') chimney(m1[0] * 0.93 + m0[0] * 0.07, m1[2] * 0.93 + m0[2] * 0.07, y);
+    if (look === 'church' && area > 160) { // a tower with a spire at one end
+      const t = Math.min(6, short * 0.5), h = top + 7, c = m0, q = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(v => [c[0] + (v[0] * t) / 2, h, c[2] + (v[1] * t) / 2]);
+      S.box(c[0], top - 9, c[2], t, 16, t, color);
+      for (let i = 0; i < 4; i++) S.tri(q[i], q[(i + 1) % 4], [c[0], h + t * 2.4, c[2]], SLATE[0]);
+    }
+    return;
+  }
+  flat(top);
+  if (!pitched) {
+    if (look === 'regency' || look === 'crescent') { const i = main < 0 ? 0 : main, a = p[i], q = p[(i + 1) % N], n = [(q[1] - a[1]) / L[i], -(q[0] - a[0]) / L[i]]; chimney(a[0] - n[0] * 4, a[1] - n[1] * 4, top + 0.6); }
+    return;
+  }
+  // a house with an extension behind: a pitched roof over the part along the street
+  const i = main < 0 ? longest(L) : main, a = p[i], q = p[(i + 1) % N], l = L[i];
+  if (l < 3 || area < 30) return;
+  const n = [-(q[1] - a[1]) / l, (q[0] - a[0]) / l], deep = Math.min(8.5, (0.85 * area) / l), y = top + Math.min(3.2, deep * 0.36), In = (v, d, h) => [v[0] + n[0] * d, h, v[1] + n[1] * d];
+  const A = P(a, top), B = P(q, top), m0 = In(a, deep / 2, y), m1 = In(q, deep / 2, y), D = In(q, deep, top), E = In(a, deep, top);
+  slope(B, A, m0, m1);
+  slope(E, D, m1, m0);
+  gable(D, B, m1);
+  gable(A, E, m0);
+  chimney(m1[0], m1[2], y);
+}

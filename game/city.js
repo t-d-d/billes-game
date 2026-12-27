@@ -127,6 +127,23 @@ export class City {
     this.lampChunks = bins(CHUNK);
     for (let i = 0; i < this.lamps.length; i += 2) this.lampChunks.add(i, this.lamps[i] * u, this.lamps[i + 1] * u, this.lamps[i] * u, this.lamps[i + 1] * u);
     this.lampChunks.done();
+    // lines that stand up: railings, walls, hedges. Piece by piece, like the roads
+    this.lineAt = starts(this.lineLen);
+    this.lineOf = new Uint16Array(this.linePts.length / 2);
+    this.lineChunks = bins(CHUNK);
+    const L = this.linePts;
+    for (let l = 0; l < this.lineLen.length; l++)
+      for (let i = this.lineAt[l]; i < this.lineAt[l + 1]; i++) {
+        this.lineOf[i] = l;
+        if (i + 1 < this.lineAt[l + 1]) this.lineChunks.add(i, Math.min(L[i * 2], L[i * 2 + 2]) * u, Math.min(L[i * 2 + 1], L[i * 2 + 3]) * u, Math.max(L[i * 2], L[i * 2 + 2]) * u, Math.max(L[i * 2 + 1], L[i * 2 + 3]) * u);
+      }
+    this.lineChunks.done();
+    this.thingChunks = bins(CHUNK);
+    for (let i = 0; i < this.thingKind.length; i++) this.thingChunks.add(i, this.things[i * 2] * u, this.things[i * 2 + 1] * u, this.things[i * 2] * u, this.things[i * 2 + 1] * u);
+    this.thingChunks.done();
+    // the viaduct is as high as the higher of its two ends
+    const v = this.lineKind.indexOf(5);
+    this.viaductHigh = v < 0 ? 0 : Math.max(...[this.lineAt[v], this.lineAt[v + 1] - 1].map(i => this.floor(L[i * 2] * u, L[i * 2 + 1] * u))) + 1;
     // the pier is a deck above the sea
     const p = this.pier;
     this.pierBox = [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))];

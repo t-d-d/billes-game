@@ -6,7 +6,7 @@ Only the parts of its files that cover the box below are read. Heights of the gr
     pip install pyarrow requests numpy shapely pillow
     python tools/fetch.py        writes raw/, which git ignores. Then run tools/build.py
 """
-import concurrent.futures as cf, io, math, pathlib, re, requests
+import concurrent.futures as cf, io, math, pathlib, re, sys, requests
 import pyarrow as pa, pyarrow.parquet as pq, pyarrow.compute as pc
 from PIL import Image
 
@@ -15,7 +15,7 @@ BUCKET = 'https://overturemaps-us-west-2.s3.amazonaws.com'
 W, S, E, N = -0.232, 50.796, -0.082, 50.866
 RAW = pathlib.Path(__file__).parent.parent / 'raw'
 KINDS = ['buildings/type=building', 'transportation/type=segment', 'base/type=water', 'base/type=land',
-         'base/type=land_use', 'base/type=infrastructure']
+         'base/type=land_use', 'base/type=infrastructure', 'places/type=place']
 web = requests.Session()
 
 
@@ -84,7 +84,7 @@ def ground(z=14):
 if __name__ == '__main__':
     RAW.mkdir(exist_ok=True)
     ground()
-    for kind in KINDS:
+    for kind in sys.argv[1:] or KINDS:
         with cf.ThreadPoolExecutor(12) as p:
             got = [t for t in p.map(lambda a: part(*a), files(kind)) if t is not None and len(t)]
         t = pa.concat_tables(got, promote_options='default')

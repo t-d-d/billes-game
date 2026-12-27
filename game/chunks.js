@@ -1,37 +1,13 @@
 // Turns the map into things to look at, one square of 256 m at a time, near the car. The rest of the city is a rough shape far away.
 import * as THREE from 'three';
 import { CHUNK } from './city.js';
+import { col, cols, mix, paint } from './paint.js';
+import { wallMaterial } from './walls.js';
+import { house } from './house.js';
+import { street } from './street.js';
 
-const col = h => { const c = new THREE.Color(h); return [c.r * 255, c.g * 255, c.b * 255]; };
-const cols = (...a) => a.map(col);
-const WALLS = {
-  house: cols('#ddd3bf', '#e6e1d6', '#d3c7ab', '#9a6049', '#8b5341', '#d9c19c', '#b4c3c8', '#cda99f', '#c4bfb2', '#d8cd98', '#a9bbae', '#efece6', '#94604c', '#dcd5c6'),
-  flats: cols('#d9cfbd', '#c3a68a', '#e6e1d6', '#b98d70', '#cfd2d2'),
-  shop: cols('#e9dfc9', '#d5c4a8', '#c98f6e', '#dfe3e2', '#efe9da'),
-  works: cols('#b9bdbd', '#a9b3b8', '#c6b8a4'),
-  shed: cols('#a98f74', '#b9b2a6', '#8f8a80'),
-  hut: cols('#b8483b', '#3b83a6', '#d3aa3a', '#4b8d66', '#c97a93', '#e4e0d5', '#72619f', '#c97b3a'),
-  grand: cols('#ece5d2', '#e8dfc6', '#f1eee6', '#e2d7ba', '#eae0c8'),
-  church: cols('#a99f8b', '#8f877a', '#b8a88c'),
-  metropole: cols('#b9553a'),
-};
-const ROOF = { house: cols('#6b5a55', '#7d4b3c', '#8a5140', '#5c5b60', '#66646a'), other: cols('#8b8a88', '#9a9791', '#7b7c80'), hut: cols('#4c5a66', '#e9e4d8') };
-const GROUND = cols('#83875f', '#a39d92', '#7c8a55', '#56663b', '#b59a74', '#8f915a');
+const GROUND = cols('#83875f', '#a39d92', '#7c8a55', '#56663b', '#a99c86', '#8f915a');
 const ASPHALT = col('#78787a'), PAVE = col('#a39d93'), PATH = col('#b5a88f'), WHITE = col('#dcdad2'), YELLOW = col('#c9a338');
-const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
-
-// a picture painted by the game
-function paint(w, h, f, repeat = true) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  f(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
 const grain = (lo, n) => paint(128, 128, (g, w, h) => {
   const d = g.createImageData(w, h);
   let r = 7;
@@ -50,76 +26,39 @@ const grain = (lo, n) => paint(128, 128, (g, w, h) => {
     g.fill();
   }
 });
-// 4 windows wide and 8 floors high; the bottom floor has doors. White is where the wall's own colour shows.
-// shine: the same again, as how rough it is: glass is smooth, so that the sky is seen in it
-const windows = shine => {
-  const t = paint(1024, 2048, (g, w, h) => {
-    g.scale(2, 2);
-    w /= 2;
-    h /= 2;
-    let r = 11;
-    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, F = (c, x, y, a, b) => { g.fillStyle = shine ? '#f4f4f4' : c; g.fillRect(x, y, a, b); };
-    F('#f3f1ec', 0, 0, w, h);
-    if (!shine) {
-      // weather: streaks and stains
-      for (let i = 0; i < 260; i++) (g.fillStyle = `rgba(${rnd() < 0.6 ? '60,50,40' : '255,255,255'},${rnd() * 0.05})`), g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 16, 20 + rnd() * 120);
-      for (let y = 0; y < h; y += 4) (g.fillStyle = 'rgba(40,30,20,.05)'), g.fillRect(0, y, w, 0.6);
+// what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
+const leaves = () => paint(1024, 1024, (g, w, h) => {
+  let r = 5;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 2; k++)
+    for (let i = 0; i < 2600; i++) {
+      const a = rnd() * 6.283, d = Math.sqrt(rnd()), wob = 0.8 + 0.2 * Math.sin(a * (3 + k * 2) + k), x = 256 + 512 * k + Math.cos(a) * d * 226 * wob, y = 252 + Math.sin(a) * d * 226 * wob * (k ? 0.98 : 0.88), l = 70 + (1 - y / 512) * 90 + rnd() * 80 - (1 - d) * 20;
+      g.fillStyle = `rgb(${l * 0.86},${l},${l * 0.55})`;
+      g.beginPath();
+      g.ellipse(x, y, 5 + rnd() * 9, 3 + rnd() * 5, rnd() * 3, 0, 7);
+      g.fill();
     }
-    for (let f = 0; f < 8; f++)
-      for (let i = 0; i < 4; i++) {
-        const x = i * 128, y = h - (f + 1) * 128, door = f === 0 && i % 2 === 0;
-        F('rgba(60,50,40,.16)', x, y + 125, 128, 3);
-        F('rgba(255,255,255,.5)', x, y + 122, 128, 3);
-        if (door) {
-          F('#ddd8cc', x + 36, y + 20, 56, 108);
-          F(['#26393d', '#5b2422'][i >> 1], x + 42, y + 42, 44, 86);
-          F('rgba(0,0,0,.25)', x + 47, y + 50, 15, 30), F('rgba(0,0,0,.25)', x + 66, y + 50, 15, 30), F('rgba(0,0,0,.25)', x + 47, y + 88, 15, 32), F('rgba(0,0,0,.25)', x + 66, y + 88, 15, 32);
-        } else {
-          F('rgba(0,0,0,.28)', x + 31, y + 19, 66, 6);
-          F('#e4e0d6', x + 32, y + 23, 64, 80);
-        }
-        const [gx, gy, gw, gh] = door ? [x + 42, y + 26, 44, 13] : [x + 37, y + 28, 54, 70];
-        if (shine) (g.fillStyle = '#1c1c1c'), g.fillRect(gx, gy, gw, gh);
-        else {
-          const s = g.createLinearGradient(0, gy, 0, gy + gh), k = rnd();
-          s.addColorStop(0, '#3f4d57');
-          s.addColorStop(1, '#14191d');
-          g.fillStyle = s;
-          g.fillRect(gx, gy, gw, gh);
-          // curtains and blinds
-          if (!door && k < 0.35) (g.fillStyle = 'rgba(225,215,195,.5)'), g.fillRect(gx, gy, 10, gh), g.fillRect(gx + gw - 10, gy, 10, gh);
-          else if (!door && k < 0.6) (g.fillStyle = 'rgba(230,225,212,.6)'), g.fillRect(gx, gy, gw, gh * (0.2 + k * 0.4));
-        }
-        if (door) continue;
-        F('#ece8de', x + 37, y + 61, 54, 4);
-        F('#ece8de', x + 62.5, y + 28, 3, 70);
-        F('#cfc9bb', x + 28, y + 102, 72, 5);
-        F('rgba(0,0,0,.3)', x + 28, y + 107, 72, 4);
-      }
-  });
-  if (shine) t.colorSpace = THREE.NoColorSpace;
-  return t;
-};
-// two tree tops side by side
-const leaves = () => {
-  const t = paint(512, 256, (g, w, h) => {
-    let r = 5;
-    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-    for (let k = 0; k < 2; k++)
-      for (let i = 0; i < 1500; i++) {
-        const a = rnd() * 6.283, d = Math.sqrt(rnd()), wob = 0.8 + 0.2 * Math.sin(a * (3 + k * 2) + k), x = 128 + 256 * k + Math.cos(a) * d * 112 * wob, y = 126 + Math.sin(a) * d * 112 * wob * (k ? 0.98 : 0.88), l = 70 + (1 - y / h) * 90 + rnd() * 80 - (1 - d) * 20;
-        g.fillStyle = `rgb(${l * 0.86},${l},${l * 0.55})`;
-        g.beginPath();
-        g.ellipse(x, y, 3 + rnd() * 5, 2 + rnd() * 3, rnd() * 3, 0, 7);
-        g.fill();
-      }
-  }, false);
-  return t;
-};
+  g.fillStyle = g.strokeStyle = '#fff';
+  // seafront: posts, two thick rails and uprights
+  for (const y of [530, 590, 740]) g.fillRect(0, y, w, 14);
+  for (let i = 0; i < 4; i++) g.fillRect(i * 256, 520, 26, 246);
+  for (let i = 0; i < 24; i++) g.fillRect(i * 42.67 + 14, 590, 11, 160);
+  // balcony: arches and rings
+  g.fillRect(0, 776, w, 16);
+  g.fillRect(0, 990, w, 18);
+  g.lineWidth = 11;
+  for (let i = 0; i < 12; i++) {
+    const x = i * 85.33 + 42.67;
+    g.fillRect(x - 47, 780, 10, 220);
+    g.beginPath(), g.arc(x, 838, 26, 0, 7), g.stroke();
+    g.beginPath(), g.moveTo(x - 38, 990), g.quadraticCurveTo(x - 30, 880, x, 868), g.quadraticCurveTo(x + 30, 880, x + 38, 990), g.stroke();
+  }
+});
 
 // numbers for one mesh, growing as needed
 class Pen {
-  constructor(uv) {
+  constructor(uv, tag = false) {
+    this.tag = tag && [0, 0, 0, 0];
     this.n = 0;
     this.room = 0;
     this.uvs = uv;
@@ -131,6 +70,7 @@ class Pen {
     this.m = g(this.m, Int8Array, 3);
     this.c = g(this.c, Uint8Array, 3);
     if (this.uvs) this.t = g(this.t, Float32Array, 2);
+    if (this.tag) this.a = g(this.a, Uint8Array, 4);
     this.room = n;
   }
   v(x, y, z, nx, ny, nz, c, k = 1, s = 0, t = 0) {
@@ -140,6 +80,7 @@ class Pen {
     this.m[i] = nx * 127; this.m[i + 1] = ny * 127; this.m[i + 2] = nz * 127;
     this.c[i] = Math.min(255, c[0] * k); this.c[i + 1] = Math.min(255, c[1] * k); this.c[i + 2] = Math.min(255, c[2] * k);
     if (this.uvs) (this.t[(i / 3) * 2] = s), (this.t[(i / 3) * 2 + 1] = t);
+    if (this.tag) this.a.set(this.tag, (i / 3) * 4);
   }
   tri(a, b, c, color, k = 1) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -166,6 +107,7 @@ class Pen {
     a('normal', this.m, 3, true);
     a('color', this.c, 3, true);
     if (this.uvs) a('uv', this.t, 2);
+    if (this.tag) a('cell', this.a, 4);
     if (index) g.setIndex(index);
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat);
@@ -185,7 +127,7 @@ export class World {
     this.mats = {
       ground: L({ map: grain(38, 60), polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3 }),
       road: L({ map: grain(46, 30) }),
-      wall: new THREE.MeshStandardMaterial({ vertexColors: true, map: windows(false), roughnessMap: windows(true), roughness: 1, metalness: 0, envMapIntensity: 1 }),
+      wall: wallMaterial(),
       leaf: L({ map: leaves(), alphaTest: 0.45, side: THREE.DoubleSide }),
       solid: L({}),
     };
@@ -296,73 +238,40 @@ export class World {
       if (last && here(bx, bz)) disc(bx, bz, w / 2, lift, color), walk && disc(bx, bz, w / 2 + 2.2, 0.06, PAVE);
       if (++c % 12 === 0) yield;
     }
-    add(R, this.mats.road);
     yield;
     // buildings
-    const W = new Pen(true), S = new Pen(false), Q = C.buildPts;
+    const W = new Pen(true, true), S = new Pen(false), F = new Pen(true), Q = C.buildPts, pens = { W, S, F };
     c = 0;
     for (const b of C.buildChunks.in(k)) {
-      const s = C.buildAt[b], e = C.buildAt[b + 1], look = C.looks[C.buildLook[b] & 15], tall = C.buildTall[b] / 2, p = [];
-      let lo = 1e9, hi = -1e9, area = 0;
+      const s = C.buildAt[b], e = C.buildAt[b + 1], p = [];
+      let lo = 1e9, hi = -1e9;
       for (let i = s; i < e; i++) {
         const x = Q[i * 2] * u, z = Q[i * 2 + 1] * u, y = C.surface(x, z);
         lo = Math.min(lo, y);
         hi = Math.max(hi, y);
         p.push([x - x0, z - z0]);
       }
-      for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; area += (p[i][0] * q[1] - q[0] * p[i][1]) / 2; }
-      const base = lo - 0.2, top = Math.max(lo + tall, hi + 1.8), color = WALLS[look][mix(b * 31 + 7, WALLS[look].length)];
-      const floors = Math.max(1, Math.round((top - base) / 3.1)) / 8, blank = look === 'shed' || look === 'hut' || look === 'church', N = p.length;
-      for (let i = 0; i < N; i++) {
-        const a = p[i], q = p[(i + 1) % N], dx = q[0] - a[0], dz = q[1] - a[1], l = Math.hypot(dx, dz), nx = dz / l, nz = -dx / l;
-        const bays = blank || l < 2 ? 0 : Math.max(1, Math.round(l / 3.2)) / 4, o = bays ? mix(b, 4) / 4 : 0;
-        const v = (x, z, y, s, t, k) => W.v(x, y, z, nx, 0, nz, color, k, s + o, t);
-        v(q[0], q[1], base, 0, 0, 0.78), v(a[0], a[1], base, bays, 0, 0.78), v(a[0], a[1], top, bays, floors, 1);
-        v(q[0], q[1], base, 0, 0, 0.78), v(a[0], a[1], top, bays, floors, 1), v(q[0], q[1], top, 0, floors, 1);
-      }
-      const homely = look === 'house' || look === 'hut' || look === 'church' || look === 'shed', rc = ROOF[look === 'hut' ? 'hut' : homely ? 'house' : 'other'], roof = rc[mix(b * 13 + 5, rc.length)];
-      if (N === 4 && homely && area < 700) {
-        // a pitched roof along the longer way
-        const len = i => Math.hypot(p[(i + 1) % 4][0] - p[i][0], p[(i + 1) % 4][1] - p[i][1]), o = len(0) + len(2) > len(1) + len(3) ? 0 : 1, at = i => p[(i + o) % 4];
-        const short = Math.min(len(0) + len(2), len(1) + len(3)) / 2, rise = Math.min(look === 'church' ? 9 : 3.2, short * (look === 'church' ? 0.7 : 0.42)), y = top + rise;
-        const mid = (a, c) => [(a[0] + c[0]) / 2, y, (a[1] + c[1]) / 2], A = [at(0)[0], top, at(0)[1]], B = [at(1)[0], top, at(1)[1]], D = [at(2)[0], top, at(2)[1]], E = [at(3)[0], top, at(3)[1]], m1 = mid(at(1), at(2)), m0 = mid(at(3), at(0));
-        S.quad(B, A, m0, m1, roof);
-        S.quad(E, D, m1, m0, roof);
-        for (const f of [[D, B, m1], [A, E, m0]]) {
-          const x = f[1][2] - f[0][2], z = f[0][0] - f[1][0], l = -Math.hypot(x, z) || 1;
-          for (const q of f) W.v(q[0], q[1], q[2], x / l, 0, z / l, color, 1, 0.01, 0.07);
-        }
-      } else {
-        const t = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []);
-        for (const [a, q, r] of t) {
-          const f = (p[q][0] - p[a][0]) * (p[r][1] - p[a][1]) - (p[r][0] - p[a][0]) * (p[q][1] - p[a][1]) > 0;
-          for (const i of f ? [a, r, q] : [a, q, r]) S.v(p[i][0], top, p[i][1], 0, 1, 0, roof);
-        }
-      }
-      if (++c % 8 === 0) yield;
+      house(pens, { b, p, side: C.wallSide.subarray(s, e), lo, hi, look: C.looks[C.buildLook[b] & 15], shop: !!(C.buildLook[b] & 32), tall: C.buildTall[b] / 2, x: p[0][0] + x0, z: p[0][1] + z0 });
+      if (++c % 2 === 0) yield;
     }
-    add(W, this.mats.wall, null, true);
     yield;
     // trees: a trunk, and pictures of leaves standing across each other
     c = 0;
-    const T = C.trees, F = new Pen(true), bark = col('#5b4c3e'), green = cols('#8b9a5c', '#7c8f55', '#97a062', '#6f8650');
+    const T = C.trees, bark = col('#5b4c3e'), green = cols('#8b9a5c', '#7c8f55', '#97a062', '#6f8650');
     for (const i of C.treeChunks.in(k)) {
       const x = T[i] * u - x0, z = T[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = 0.75 + mix(i, 100) / 130, g = green[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
       S.box(x, y - 0.3, z, 0.34 * s, 3.6 * s, 0.34 * s, bark);
       for (let q = 0; q < 3; q++) {
         const a = mix(i + 9, 100) / 30 + (q * Math.PI) / 3, dx = Math.cos(a) * 3.5 * s, dz = Math.sin(a) * 3.5 * s, lo = y + 1.5 * s, hi = y + 8.6 * s;
-        const v = (e, h) => F.v(x + dx * e, h ? hi : lo, z + dz * e, (dx * e) / (9 * s), h ? 0.85 : 0.35, (dz * e) / (9 * s), g, h ? 1.08 : 0.62, kind + (e + 1) / 4, h);
+        const v = (e, h) => F.v(x + dx * e, h ? hi : lo, z + dz * e, (dx * e) / (9 * s), h ? 0.85 : 0.35, (dz * e) / (9 * s), g, h ? 1.08 : 0.62, kind + (e + 1) / 4, 0.5 + h / 2);
         v(-1, 0), v(1, 0), v(1, 1), v(-1, 0), v(1, 1), v(-1, 1);
       }
       if (++c % 20 === 0) yield;
     }
+    yield* street(C, k, x0, z0, pens, R);
+    add(W, this.mats.wall, null, true);
+    add(R, this.mats.road);
     add(F, this.mats.leaf, null, true);
-    const iron = col('#2f7f7a'), glow = col('#fff3c8');
-    for (const i of C.lampChunks.in(k)) {
-      const x = C.lamps[i] * u, z = C.lamps[i + 1] * u, y = C.surface(x, z);
-      S.box(x - x0, y - 0.2, z - z0, 0.16, 6.2, 0.16, iron);
-      S.box(x - x0, y + 6, z - z0, 0.55, 0.45, 0.55, glow);
-    }
     add(S, this.mats.solid, null, true);
     group.traverse(o => o.updateMatrix());
     return group;
@@ -394,4 +303,4 @@ export class World {
     this.far.geometry.setIndex(new THREE.BufferAttribute(ix.slice(0, n), 1));
   }
 }
-export { Pen, col, cols, paint };
+export { Pen };

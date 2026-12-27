@@ -33,7 +33,8 @@ sun.shadow.normalBias = 0.35;
 scene.add(sun, sun.target, new THREE.HemisphereLight('#bcd2ea', '#8d8472', 1.15));
 
 // ---- the size of the picture. A phone that cannot keep up gets fewer dots, then simpler shadows, then a shorter view
-let level = +(new URLSearchParams(location.search).get('level') ?? 0), fixed = new URLSearchParams(location.search).has('level');
+// it starts one step better than where it ended last time
+let level = +(new URLSearchParams(location.search).get('level') ?? Math.max(0, (+store('bg-level') || 0) - 1)), fixed = new URLSearchParams(location.search).has('level');
 const DOTS = [2, 1.6, 1.3, 1.1, 1, 0.8];
 function resize() {
   R.setPixelRatio(Math.min(devicePixelRatio, DOTS[Math.min(level, DOTS.length - 1)]));
@@ -51,11 +52,15 @@ function pace(ms) {
   const mean = slow / frames;
   slow = frames = 0;
   if (mean < 25 || level > 7) return;
-  level++;
-  if (level === 3) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-  if (level === 6) world.reach = 2.5;
-  if (level === 7) sun.castShadow = false;
+  level += mean > 45 ? 2 : 1;
+  store('bg-level', level);
+  simpler();
   resize();
+}
+function simpler() {
+  if (level >= 3 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  if (level >= 5) world.reach = 2.5;
+  if (level >= 7) sun.castShadow = false;
 }
 
 let city, world, car, traffic, view, show, tick;
@@ -69,6 +74,7 @@ try {
 }
 tick = landmarks(city, scene);
 world = new World(city, scene);
+simpler();
 car = new Car(city);
 traffic = new Traffic(city);
 view = new TrafficView(scene);

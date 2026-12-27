@@ -15,6 +15,14 @@ test('the map has the real city in it', () => {
   const along = new Set(city.route.map(([x, z]) => city.names[city.roadName[city.road(x, z, 32).road]]));
   for (const n of ['Kingsway', "King's Road", 'Marine Parade']) assert.ok(along.has(n), [...along].join());
 });
+test('the town is made of the right kinds of building', () => {
+  const near = (lon, lat, far) => { const [x, z] = at(lon, lat), n = {}; for (let b = 0; b < city.buildLen.length; b++) { const i = city.buildAt[b] * 2; if (Math.hypot(city.buildPts[i] / 5 - x, city.buildPts[i + 1] / 5 - z) < far) { const l = city.looks[city.buildLook[b] & 15]; n[l] = (n[l] || 0) + 1; if (city.buildLook[b] & 32) n.shop = (n.shop || 0) + 1; } } return n; };
+  assert.ok(near(-0.1585, 50.8237, 110).regency > 20, 'Brunswick Square');
+  assert.ok(near(-0.1392, 50.8265, 120).shop > 15, 'North Laine');
+  assert.ok(near(-0.185, 50.845, 500).suburb > 50, 'Hangleton side');
+  assert.equal(city.wallSide.length, city.buildPts.length / 2);
+  assert.ok(city.viaductHigh > 35 && city.lineKind.includes(0));
+});
 test('hills are inland and the sea is wet', () => {
   assert.ok(city.floor(...at(-0.15, 50.812)) < -2);
   assert.ok(city.floor(...at(-0.1137, 50.8285)) > 80); // the racecourse

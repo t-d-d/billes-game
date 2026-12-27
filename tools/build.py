@@ -167,7 +167,20 @@ G[(sea > .3) & (G == 0)] = 4
 
 B = table('building')
 bg = shapes(B)
-LOOK = ['house', 'flats', 'shop', 'works', 'shed', 'hut', 'grand', 'church', 'metropole']
+LOOK = ['terrace', 'cream', 'brick', 'suburb', 'regency', 'flats', 'works', 'shed', 'hut', 'church', 'metropole', 'pavilion', 'crescent']
+# the squares and terraces of the 1820s to 1850s: tall, cream, with bow windows and iron balconies
+REGENCY = {"King's Road", 'Kingsway', 'Marine Parade', 'Brunswick Square', 'Brunswick Terrace', 'Brunswick Place', 'Adelaide Crescent',
+           'Palmeira Square', 'Regency Square', 'Sussex Square', 'Lewes Crescent', 'Arundel Terrace', 'Chichester Terrace', 'Eastern Terrace',
+           'Marine Square', 'Portland Place', 'Montpelier Crescent', 'Park Crescent', 'Oriental Place', 'Bedford Square', 'Russell Square',
+           'Norfolk Square', 'Norfolk Terrace', 'Cavendish Place', 'Old Steine', 'New Steine', 'Percival Terrace', 'Belgrave Place', 'Eaton Place',
+           'Clarendon Terrace', 'Waterloo Street', 'Lansdowne Place', 'Holland Road', 'First Avenue', 'Second Avenue', 'Third Avenue',
+           'Fourth Avenue', 'Grand Avenue', 'Powis Square', 'Clifton Terrace', 'Montpelier Road', 'Vernon Terrace', 'Grand Junction Road',
+           'Wykeham Terrace', 'Hove Street', 'Medina Terrace', 'Victoria Terrace', 'Courtenay Terrace', 'Royal Crescent', 'Upper Rock Gardens',
+           'Lower Rock Gardens', 'Madeira Place', 'Charlotte Street', 'Grand Parade', "St George's Place", 'Pavilion Parade', 'Gloucester Place'}
+SHOPS = {'Western Road', 'North Street', 'London Road', "St James's Street", 'Church Road', 'George Street', 'Sydney Street', 'Gardner Street',
+         'Bond Street', 'Kensington Gardens', 'Trafalgar Street', 'Ship Street', 'East Street', 'Preston Street', 'Lewes Road', 'West Street',
+         "Queen's Road", 'Blatchington Road', 'Duke Street', 'Meeting House Lane', 'Market Street', 'Prince Albert Street', 'Middle Street',
+         "St George's Road", 'Baker Street', 'Church Street', 'North Road', 'Portland Road', 'Boundary Road', 'Brighton Square', 'Castle Square'}
 TALL = dict(house=6, semidetached_house=6, detached=6, terrace=7, bungalow=3.4, garage=2.6, garages=2.6, shed=2.3, greenhouse=2.4,
             beach_hut=2.4, shelter=2.8, apartments=12, retail=7.5, commercial=9, church=11, industrial=7, warehouse=8, hotel=14,
             school=7, university=12, office=13, hospital=14, service=3, roof=4, hut=2.6, outbuilding=2.8, stable=3, pavilion=4)
@@ -175,20 +188,68 @@ lines = shapely.STRtree([shapely.LineString(r['p']) for r in roads if r['k'] < 8
 deck = max(pick(ig, ir, 'pier'), key=lambda g: g.area if g.geom_type == 'Polygon' else 0)
 west = next(g for g, r in zip(ig, ir) if name(r) == 'West Pier')
 deck = next(g for g, r in zip(ig, ir) if name(r) == 'Brighton Pier' and g.geom_type == 'Polygon')
-rows = B.select(['height', 'num_floors', 'class', 'names', 'is_underground', 'min_height']).to_pylist()
+rows = B.select(['height', 'num_floors', 'class', 'names', 'is_underground', 'min_height', 'facade_material', 'facade_color']).to_pylist()
+# which walls face a street, and which are shared with next door: 1 street, 2 shared
+walls_of = shapely.STRtree([g.buffer(0) for g in bg])
+tall_of = np.array([r['height'] or (r['num_floors'] or 0) * 3.1 or TALL.get(r['class'], 7.5) for r in rows])
+streets = [r for r in roads if r['k'] < 8]
+street_lines = shapely.STRtree([shapely.LineString(r['p']) for r in streets])
+# a building with a shop, cafe or pub in it. Only that there is one is kept, not whose it is
+trade = table('place')
+sells = re.compile('store|shop|restaurant|bar|cafe|eatery|pub|coffee|bakery|beauty|real_estate|food|market|barber|pharmacy|laundry')
+open_shops = shapely.STRtree([g for g, c in zip(shapes(trade), trade['basic_category'].to_pylist()) if sells.search(c or '')])
+
+
+def sides(q, me, h):
+    """for each wall: what it faces, and the name of the street in front of the longest one"""
+    a, b = q / U, np.roll(q, -1, 0) / U
+    d = b - a
+    l = np.hypot(d[:, 0], d[:, 1])
+    n = np.c_[d[:, 1], -d[:, 0]] / l[:, None]
+    flags = np.zeros(len(q), np.uint8)
+    shared = np.ones(len(q), bool)
+    for t in (.15, .5, .85):
+        p = shapely.points(a + d * t + n * .45)
+        i, j = walls_of.query(p, 'within')
+        ok = np.zeros(len(q), bool)
+        ok[i[(j != me) & (tall_of[j] > h - 1.2)]] = True
+        shared &= ok
+    flags[shared] = 2
+    m = a + d / 2
+    ray = shapely.linestrings(np.stack([m + n * .6, m + n * 21], 1))
+    i, j = street_lines.query(ray, 'intersects')
+    k, o = walls_of.query(ray, 'intersects')
+    where, best = '', 0
+    for e in np.unique(i):
+        if shared[e] or l[e] < 1.6: continue
+        g = min((shapely.LineString(streets[x]['p']) for x in j[i == e]), key=lambda c: c.distance(shapely.Point(m[e])))
+        reach = g.distance(shapely.Point(m[e])) - .5
+        if any(x != me and walls_of.geometries[x].distance(shapely.Point(m[e])) < reach and walls_of.geometries[x].intersects(shapely.LineString([m[e] + n[e] * .6, m[e] + n[e] * reach])) for x in o[k == e]): continue
+        flags[e] = 1
+        if l[e] > best:
+            x = min(j[i == e], key=lambda c: street_lines.geometries[c].distance(shapely.Point(m[e])))
+            best, where = l[e], names[streets[x]['n']]
+    return flags, where
+
+
+
 places, builds, guessed = {}, [], 0
 front = shapely.union_all(seas).buffer(260)
 shapely.prepare(front)
-for g, r in zip(bg, rows):
+for me, (g, r) in enumerate(zip(bg, rows)):
     n, c = name(r), r['class']
     if n == 'Brighton i360': places['i360'] = g.centroid.coords[0]
     if g.area < 60 and g.distance(shapely.Point(at(-0.14345, 50.82392))) < 30:
         places['clock'] = g.centroid.coords[0]  # the Clock Tower, which the game draws itself
         continue
-    if n == 'Royal Pavilion': places['pavilion'] = g.centroid.coords[0]
+    if n == 'Royal Pavilion':
+        m = np.asarray(g.minimum_rotated_rectangle.exterior.coords)[:3]
+        a, b = sorted([m[1] - m[0], m[2] - m[1]], key=lambda v: -np.hypot(*v))
+        places['pavilion'] = [*g.centroid.coords[0], a[0] / np.hypot(*a), a[1] / np.hypot(*a), np.hypot(*a), np.hypot(*b)]
+    if n == 'The Brighton Dome': places['dome'] = g.centroid.coords[0]
     if n in ('Brighton i360', 'Brighton Pier') or r['is_underground'] or (r['min_height'] or 0) > 2: continue
     for p in polygons(g):
-        if not EDGE.contains(p) or p.area < 5: continue
+        if not EDGE.contains(p) or p.area < (2.5 if c == 'beach_hut' else 5): continue
         s = shapely.simplify(p, .35).exterior
         q = np.round(np.asarray(s.coords)[:-1] * U).astype(int)
         q = q[np.any(q != np.roll(q, 1, 0), 1)]
@@ -202,16 +263,30 @@ for g, r in zip(bg, rows):
             h = TALL.get(c) or (2.5 if big < 18 else 3 if big < 30 else 7 if big < 160 else 9 if big < 900 else 8)
             if by_sea and 60 < big < 900 and c in (None, 'house', 'terrace', 'residential', 'apartments'): h = max(h, 11.5)
             h *= rng.uniform(.93, 1.07)
-        look = ('hut' if c == 'beach_hut' else 'shed' if big < 30 or c in ('garage', 'garages', 'shed', 'greenhouse', 'shelter', 'roof') else
+        small = big < 26 or c in ('garage', 'garages', 'shed', 'greenhouse', 'shelter', 'roof')
+        flags, street = (np.zeros(len(q), np.uint8), '') if small else sides(q, me, h)
+        x, y = p.centroid.coords[0]
+        lon, lat = LON + x / MX, LAT - y / MZ
+        brick, plaster = r['facade_material'] == 'brick', r['facade_material'] == 'plaster'
+        dwelling = c in (None, 'house', 'terrace', 'residential', 'apartments', 'hotel', 'semidetached_house', 'commercial', 'retail')
+        old = .115 < -lon < .185 and lat < 50.842  # the town before 1914
+        look = ('hut' if c == 'beach_hut' else 'shed' if small else 'pavilion' if n == 'Royal Pavilion' or 'Brighton Dome' in n else
                 'church' if c in ('church', 'chapel', 'cathedral') else 'metropole' if 'Metropole' in n else
+                'crescent' if street == 'Royal Crescent' and big < 400 else
+                'regency' if 'Grand Hotel' in n or (street in REGENCY and dwelling and not brick and 45 < big < 1500 and h < 24) else
                 'works' if c in ('industrial', 'warehouse', 'train_station') or (big > 2500 and h < 12) else
-                'shop' if c in ('retail', 'commercial', 'office', 'supermarket') else
-                'flats' if c in ('apartments', 'dormitory', 'hospital', 'university', 'school', 'parking') or h > 19 else
-                'grand' if by_sea and h > 8 else 'house')
-        if 'Grand Hotel' in n: look = 'grand'
+                'flats' if h > 17 or c in ('dormitory', 'hospital', 'university', 'school', 'parking', 'office') or (c == 'apartments' and not (old and big < 350)) or big > 1200 else
+                'brick' if brick else 'suburb' if not old or c in ('detached', 'bungalow') else
+                'cream' if plaster or lon < -.158 else 'terrace')
+        if look == 'regency' and not r['height'] and h < 13.5: h = 13.5 + (me % 5) * .3
+        shop = look not in ('hut', 'shed', 'church', 'pavilion', 'works') and flags.any() and h > 4.5 and (
+            c == 'retail' or (street in SHOPS and c not in ('detached', 'semidetached_house')) and len(open_shops.query(p.buffer(6), 'intersects')) > 0 or
+            (big < 700 and look != 'suburb' and len(open_shops.query(p, 'intersects')) > 1))
         # a road that goes through a building goes under it: that one does not stop a car
         open_ = len(lines.query(p.buffer(-.5), 'intersects')) > 0
-        builds.append((q, min(250, round(h * 2)), LOOK.index(look) + (16 if open_ else 0)))
+        builds.append((q, min(250, round(h * 2)), LOOK.index(look) + (16 if open_ else 0) + (32 if shop else 0), flags))
+import collections
+print(collections.Counter(LOOK[b[2] & 15] for b in builds), sum(b[2] > 31 for b in builds), 'shops')
 print(len(builds), 'buildings,', guessed, 'with a guessed height')
 
 far_ = np.zeros_like(H)
@@ -272,6 +347,60 @@ rl = shapely.LineString(route)
 print('seafront', round(rl.length), 'm')
 gates = [[round(c, 1) for c in rl.interpolate(d).coords[0]] for d in np.linspace(40, rl.length, 13)]
 
+# ---- the edge of the promenade: its railings, and the lamps along the front with lights strung between them
+
+EAST = [(-0.2050, 50.8272), (-0.1960, 50.8262), (-0.1735, 50.8250), (-0.1570, 50.8229), (-0.1450, 50.8213), (-0.1368, 50.8196), (-0.1285, 50.8186), (-0.1130, 50.8148), (-0.1050, 50.8138)]
+kerb = [near_main for near_main in (min(main, key=lambda k: math.dist(spot[k], at(*v))) for v in EAST)]
+front_line = [kerb[0]]
+for a, b in zip(kerb, kerb[1:]): front_line += way(a, b)[1:]
+fl = shapely.LineString([spot[k] for k in front_line]).simplify(1.5)
+solid = shapely.STRtree([shapely.LineString(r['p']).buffer(r['w'] / 2 + .6) for r in roads if r['k'] < 8])
+ground_at = lambda x, y: float(sample(H, np.array([(x - X0) / CELL]), np.array([(y - Z0) / CELL]))[0])
+cover_at = lambda x, y: G[int(round((y - Z0) / CELL)), int(round((x - X0) / CELL))]
+rails, festoon, run = [], [], []
+last = -99
+for d in np.arange(0, fl.length, 3.):
+    p, q = np.array(fl.interpolate(d).coords[0]), np.array(fl.interpolate(d + 6).coords[0])
+    t = (q - p) / max(np.hypot(*(q - p)), 1e-6)
+    s = np.array([-t[1], t[0]])  # to the right of someone driving east: the sea
+    off = next((o for o in np.arange(3, 45, 1.) if not len(solid.query(shapely.LineString([p + s * o, p + s * (o + 3)]), 'intersects'))), None)
+    edge = None
+    if off is not None:
+        if d - last > 34:
+            last = d
+            festoon.append(p + s * (off + .8))
+        h0 = ground_at(*(p + s * off))
+        edge = next((o for o in np.arange(off + 3, 95, 1.) if ground_at(*(p + s * o)) < h0 - 1.6 or cover_at(*(p + s * o)) == 4), None)
+    if edge is None or (run and np.hypot(*(p + s * (edge - 1) - run[-1])) > 9):
+        if len(run) > 4: rails.append(run)
+        run = []
+    if edge is not None: run.append(p + s * (edge - 1))
+if len(run) > 4: rails.append(run)
+free = lambda l: [g for g in [l.difference(shapely.union_all([solid.geometries[i] for i in solid.query(l, 'intersects')]))] for g in getattr(g, 'geoms', [g]) if g.geom_type == 'LineString' and g.length > 2]
+print(len(festoon), 'seafront lamps,', round(sum(shapely.LineString(r).length for r in rails)), 'm of railings')
+
+# ---- lines: 0 railings, 1 garden wall, 2 fence, 3 hedge, 4 groyne, 5 railway viaduct
+
+lines_ = []
+for q in rails: lines_ += [(0, g) for g in free(shapely.LineString(q).simplify(.4))]
+SORT = dict(wall=1, retaining_wall=1, fence=2, guard_rail=2, hedge=3, breakwater=4)
+view = shapely.box(X0 + 60, Z0 + 60, -X0 - 60, -Z0 - 60)
+for g, r in zip(ig, ir):
+    if g.geom_type != 'LineString': continue
+    k = SORT.get(r['class'])
+    if r['class'] == 'pier' and 25 < g.length < 260 and any(cover_at(*np.clip(c, [X0, Z0], [-X0, -Z0])) == 4 for c in g.coords) and -0.22 < LON + g.centroid.x / MX < -0.11: k = 4
+    if r['class'] == 'viaduct' and name(r) == 'East Coastway Line' and g.length > 250: k = 5
+    if k is None or not view.contains(g) or g.length < 1.5: continue
+    if k == 5 and any(x == 5 for x, _ in lines_): continue
+    lines_ += [(k, c) for c in ([g] if k == 5 else free(g.simplify(.3)))]
+print({k: sum(x == k for x, _ in lines_) for k in range(6)}, 'lines')
+# ---- things that stand on a spot: 0 lamp with lights, 1 bus shelter, 2 traffic light, 3 crossing, 4 post box, 5 bench
+THING = dict(bus_stop=1, traffic_signals=2, crossing=3, post_box=4, bench=5)
+things = [(0, tuple(p)) for p in festoon]
+for g, r in zip(ig, ir):
+    k = THING.get(r['class'])
+    if k and g.geom_type == 'Point' and view.contains(g) and (k == 3 or not len(solid.query(g, 'intersects')) or k == 2): things.append((k, g.coords[0]))
+
 # ---- write it down
 
 flat = lambda ls: np.concatenate([np.round(np.asarray(l) * U) for l in ls]).astype('<i2')
@@ -285,7 +414,9 @@ arrays = dict(
     roadWide=np.array([round(r['w'] * 10) for r in roads], 'u1'), roadName=np.array([r['n'] for r in roads], '<u2'),
     buildLen=count([b[0] for b in builds]), buildPts=np.concatenate([b[0] for b in builds]).astype('<i2'),
     buildTall=np.array([b[1] for b in builds], 'u1'), buildLook=np.array([b[2] for b in builds], 'u1'),
-    trees=flat([trees]), lamps=flat([lamps]))
+    trees=flat([trees]), lamps=flat([lamps]), wallSide=np.concatenate([b[3] for b in builds]).astype('u1'),
+    lineLen=count([l.coords for _, l in lines_]), linePts=flat([np.asarray(l.coords) for _, l in lines_]), lineKind=np.array([k for k, _ in lines_], 'u1'),
+    things=flat([[p for _, p in things]]), thingKind=np.array([k for k, _ in things], 'u1'))
 head = dict(cell=CELL, nx=NX, nz=NZ, x0=X0, z0=Z0, unit=U, drive=DRIVE, kinds=KIND, looks=LOOK, names=names,
             pier=ring(deck), westPier=ring(west), places={k: [round(c, 1) for c in v] for k, v in places.items()},
             route=[[round(x, 1), round(y, 1)] for x, y in route], gates=gates, arrays=[])

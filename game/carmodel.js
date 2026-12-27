@@ -1,6 +1,7 @@
 // What the cars look like. All of it is made here from numbers. They point north, along -z.
 import * as THREE from 'three';
-import { Pen, col } from './chunks.js';
+import { Pen } from './chunks.js';
+import { col } from './paint.js';
 import { SORTS } from './traffic.js';
 
 // a smooth curve through [place, value] pairs
