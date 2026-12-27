@@ -2,9 +2,9 @@
 
 Drive a fast car through traffic in the real Brighton and Hove, by tilting a phone.
 
-- **Steer:** turn the phone like a steering wheel.
-- **Go and stop:** lean it away from you to go, towards you to stop. Keep it back to reverse.
-- **No tilt?** Choose Thumbs in the menu, or use the arrow keys on a computer. C changes the view, R puts you back on the road, M opens the map.
+- **Steer:** nudge the phone left or right.
+- **Go and stop:** Go is under the right thumb, Stop under the left. Hold Stop to reverse.
+- **No tilt?** Choose Thumbs in the menu to steer by sliding a thumb, or use the arrow keys on a computer. C changes the view, R puts you back on the road, M opens the map.
 - Tap the round map to go to any street.
 
 It is a plain web page with no build step. GitHub Pages can serve the main branch as it is. On an iPhone, tilt works only over https and after the player allows it.
@@ -20,7 +20,7 @@ A computer has no tilt sensor, so use the keys there.
 
 | File | What it does |
 | --- | --- |
-| `game/tilt.js` | Turns the phone's sensor readings into steering and pedals |
+| `game/tilt.js` | Turns the phone's sensor readings into steering |
 | `game/car.js` | How the car drives and crashes |
 | `game/traffic.js` | The other cars, and how close each pass was |
 | `game/city.js` | Opens the map and answers questions about it |

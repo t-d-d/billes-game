@@ -205,14 +205,12 @@ function how() {
   body.dataset.way = set.way;
   press('ways', set.way);
   press('feels', set.feel);
-  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map.' : set.way === 'tilt' ? 'Turn the phone like a steering wheel. Lean it away from you to go, towards you to stop.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
+  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map.' : set.way === 'tilt' ? 'Nudge the phone left or right to steer. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
 }
 $('ways').onclick = e => { if (e.target.dataset.v) (set.way = e.target.dataset.v), save(), how(); };
 $('feels').onclick = e => { if (e.target.dataset.v) (set.feel = e.target.dataset.v), save(), how(); };
 $('f-steer').checked = set.flipSteer;
-$('f-go').checked = set.flipGo;
 $('f-steer').onchange = e => ((set.flipSteer = e.target.checked), save());
-$('f-go').onchange = e => ((set.flipGo = e.target.checked), save());
 $('f-sound').checked = store('bg-sound') !== 'off';
 mute(!$('f-sound').checked);
 $('f-sound').onchange = e => (mute(!e.target.checked), store('bg-sound', e.target.checked ? 'on' : 'off'));
@@ -247,10 +245,10 @@ async function play() {
   if (set.way === 'tilt' && tiltWorks()) {
     // how it is held now is what counts as level
     state('hold');
-    for (let i = 3; i; i--) {
-      say(`<big>${i}</big>Hold the phone how you like it`);
+    for (let i = 2; i; i--) {
+      say(`<big>${i}</big>Hold the phone level`);
       beep(440);
-      await wait(800);
+      await wait(700);
       if (me !== turn) return;
     }
     rest();

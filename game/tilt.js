@@ -22,16 +22,11 @@ export function angles(u) {
 }
 
 const past = (x, dead, full) => Math.sign(x) * clamp((Math.abs(x) - dead) / (full - dead));
-export const FEEL = { gentle: 1.35, normal: 1, sharp: 0.72 };
+// degrees of tilt for full lock: a nudge is enough
+export const FEEL = { gentle: 15, normal: 9, sharp: 6 };
 
-// rest is how the phone was held at the start: { roll, pitch }
-export function drive(a, rest, { feel = 'normal', flipSteer = false, flipGo = false } = {}) {
-  const f = FEEL[feel] ?? 1,
-    s = past(a.roll - clamp(rest.roll, -12, 12), 1.5, 27 * f);
-  let p = rest.pitch - a.pitch;
-  if (p > 180) p -= 360;
-  if (p < -180) p += 360;
-  let go = a.sure ? past(p, 2.5, 17 * f) : 0;
-  if (flipGo) go = -go;
-  return { steer: (flipSteer ? -1 : 1) * Math.sign(s) * Math.abs(s) ** 1.25, gas: Math.max(0, go), brake: Math.max(0, -go) };
+// Tilt only steers. rest is how the phone was held at the start: { roll }
+export function drive(a, rest, { feel = 'normal', flipSteer = false } = {}) {
+  const s = past(a.roll - clamp(rest.roll, -12, 12), 0.7, FEEL[feel] ?? FEEL.normal);
+  return { steer: (flipSteer ? -1 : 1) * Math.sign(s) * Math.abs(s) ** 1.15 };
 }

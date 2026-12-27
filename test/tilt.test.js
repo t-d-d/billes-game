@@ -18,29 +18,28 @@ function real(raise, wheel, turn) {
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
 
 for (const turn of [0, 90, 180, 270])
-  test(`picture turned ${turn}: wheel right steers right, leaning away goes, leaning back stops`, () => {
+  test(`picture turned ${turn}: a nudge to the right steers right, to the left steers left`, () => {
     for (const hold of [20, 45, 70]) {
       const rest = real(hold, 0, turn);
       near(rest.pitch, hold);
       near(rest.roll, 0);
-      const still = drive(real(hold, 0, turn), rest);
-      near(still.steer, 0), near(still.gas, 0), near(still.brake, 0);
-      assert.ok(drive(real(hold, 50, turn), rest).steer > 0.2);
-      assert.ok(drive(real(hold, -50, turn), rest).steer < -0.2);
-      assert.equal(drive(real(hold - 17, 0, turn), rest).gas > 0.95, true);
-      assert.equal(drive(real(hold + 17, 0, turn), rest).brake > 0.95, true);
+      near(drive(real(hold, 0, turn), rest).steer, 0);
+      assert.ok(drive(real(hold, 15, turn), rest).steer > 0.3);
+      assert.ok(drive(real(hold, -15, turn), rest).steer < -0.3);
     }
   });
+test('five degrees is a real turn and ten is all of it', () => {
+  const rest = real(60, 0, 90);
+  assert.ok(drive(real(60, 5, 90), rest).steer > 0.35);
+  assert.equal(drive(real(60, 11, 90), rest).steer, 1);
+});
+test('leaning the phone away or back does nothing', () => {
+  const rest = real(45, 0, 90);
+  for (const hold of [10, 30, 60, 85]) assert.deepEqual(Object.keys(drive(real(hold, 0, 90), rest)), ['steer']), near(drive(real(hold, 0, 90), rest).steer, 0);
+});
+test('a shaking hand does not steer', () => near(drive({ roll: 0.6 }, { roll: 0 }).steer, 0));
 test('a phone held flat steers by tipping its right side down', () => {
-  const a = angles(up(0, 20, 0));
-  near(a.roll, 20);
-  assert.ok(drive(a, { roll: 0, pitch: 0 }).steer > 0.5);
-});
-test('steering does not press a pedal', () => {
-  const rest = real(45, 0, 90), d = drive(real(45, 25, 90), rest);
-  assert.ok(d.gas < 0.25 && d.brake < 0.25);
-});
-test('passing upright does not jump', () => {
-  const rest = real(85, 0, 90);
-  assert.ok(drive(real(100, 0, 90), rest).brake > 0.7);
+  const a = angles(up(0, 8, 0));
+  near(a.roll, 8);
+  assert.ok(drive(a, { roll: 0 }).steer > 0.5);
 });

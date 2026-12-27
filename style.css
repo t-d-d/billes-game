@@ -12,14 +12,17 @@ body:not([data-state=drive]):not([data-state=hold]) :is(#hud, #pads) { display: 
 #speed { position: absolute; right: calc(20px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); text-align: right; text-shadow: 0 2px 8px #000a; font-variant-numeric: tabular-nums; }
 #speed b { font-size: 58px; line-height: .9; font-weight: 800; font-style: italic; letter-spacing: -.03em; }
 #speed span { margin-left: 6px; font-weight: 600; opacity: .9; }
-body[data-way=touch] #speed { right: auto; left: 50%; transform: translateX(-50%); }
+@media (pointer: coarse) { #speed { right: auto; left: 50%; transform: translateX(-50%); } }
 #gap { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .35s; text-shadow: 0 2px 10px #000b; white-space: nowrap; }
 #gap.on { opacity: 1; transition: none; }
 #gap b { display: block; font-size: 32px; font-weight: 800; font-style: italic; color: var(--lamp); line-height: 1.1; }
 nav { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: flex; gap: 6px; }
 nav button { width: 46px; height: 46px; border-radius: 50%; background: #101a2099; pointer-events: auto; padding: 11px; }
 svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
-body:not([data-way=touch]) #pads { display: none; }
+body[data-way=tilt] #steer { display: none; }
+body[data-way=tilt] #stop { right: auto; left: calc(20px + env(safe-area-inset-left)); width: 104px; height: 104px; }
+body[data-way=tilt] #go { width: 104px; height: 124px; }
+@media (hover: hover) and (pointer: fine) { #pads { display: none; } }
 #steer { position: absolute; left: calc(20px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 190px; height: 92px; border-radius: 46px; background: #101a2077; box-shadow: inset 0 0 0 2px #f3f1ea66; pointer-events: auto; touch-action: none; }
 #knob { position: absolute; left: 59px; top: 10px; width: 72px; height: 72px; border-radius: 50%; background: #f3f1eacc; }
 #pads button { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom)); border-radius: 18px; pointer-events: auto; touch-action: none; font-weight: 700; background: #101a2099; box-shadow: inset 0 0 0 2px #f3f1ea66; }
@@ -57,6 +60,6 @@ body[data-state=map] #map { display: block; }
   #menu > div { margin: auto auto 0; }
   #street { top: calc(66px + env(safe-area-inset-top)); left: auto; right: 14px; transform: none; }
   #steer { width: 160px; } #knob { left: 44px; }
-  body[data-way=touch] #speed { bottom: calc(160px + env(safe-area-inset-bottom)); }
+  #speed { bottom: calc(160px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { #gap { transition: none; } }
