@@ -211,7 +211,7 @@ function how() {
   body.dataset.way = set.way;
   press('ways', set.way);
   press('feels', set.feel);
-  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map.' : set.way === 'tilt' ? 'Nudge the phone left or right to steer. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
+  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map.' : set.way === 'tilt' ? 'Tilt the phone left or right to steer, and hold it level to go straight. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
 }
 $('ways').onclick = e => { if (e.target.dataset.v) (set.way = e.target.dataset.v), save(), how(); };
 $('feels').onclick = e => { if (e.target.dataset.v) (set.feel = e.target.dataset.v), save(), how(); };

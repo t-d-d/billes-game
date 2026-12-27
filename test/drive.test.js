@@ -42,6 +42,30 @@ test('steer right turns to the right', () => {
   run(car, 1, { gas: 0.5, steer: 1 });
   assert.ok(car.h > 0.3 && car.x > 0 && car.z < 0);
 });
+test('it runs straight as soon as the wheel is let go, at any speed', () => {
+  for (const v of [15, 40, 75]) {
+    const car = new Car(open);
+    car.vz = -v;
+    run(car, 1, { gas: 1, steer: 1 });
+    run(car, 0.4, { gas: 1 });
+    const h = car.h;
+    run(car, 1, { gas: 1 });
+    assert.ok(Math.abs(car.h - h) < 0.02 && car.slip < 0.5, `${v}: ${car.h - h} ${car.slip}`);
+  }
+});
+test('the same steering turns it less the faster it goes', () => {
+  const by = v => { const car = new Car(open); car.vz = -v; run(car, 1, { gas: 1, steer: 0.5 }); return car.h; };
+  assert.ok(by(15) > by(35) && by(35) > by(75) && by(75) > 0.03);
+});
+test('braking hard in a bend slides, and letting go catches it', () => {
+  const car = new Car(open);
+  car.vz = -40;
+  let most = 0;
+  for (let t = 0; t < 0.9; t += 1 / 60) car.update(1 / 60, { brake: 1, steer: 1 }), (most = Math.max(most, car.slip));
+  assert.ok(most > 2, most);
+  run(car, 1, { gas: 1 });
+  assert.ok(car.slip < 0.6 && car.along > 5, car.slip);
+});
 test('no speed takes it through a building', () => {
   let tried = 0;
   for (let k = 0; k < 300; k++) {

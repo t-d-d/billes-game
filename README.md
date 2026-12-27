@@ -2,7 +2,7 @@
 
 Drive a fast car through traffic in the real Brighton and Hove, by tilting a phone.
 
-- **Steer:** nudge the phone left or right.
+- **Steer:** tilt the phone left or right, like a steering wheel. A little tilt steers a little, and level is straight on. Tilt settings in the menu has a gentler and a sharper choice.
 - **Go and stop:** Go is under the right thumb, Stop under the left. Hold Stop to reverse.
 - **No tilt?** Choose Thumbs in the menu to steer by sliding a thumb, or use the arrow keys on a computer. C changes the view, R puts you back on the road, M opens the map.
 - Tap the round map to go to any street.

@@ -22,11 +22,15 @@ export function angles(u) {
 }
 
 const past = (x, dead, full) => Math.sign(x) * clamp((Math.abs(x) - dead) / (full - dead));
-// degrees of tilt for full lock: a nudge is enough
-export const FEEL = { gentle: 15, normal: 9, sharp: 6 };
+// degrees of tilt for full lock
+export const FEEL = { gentle: 28, normal: 19, sharp: 12 };
 
-// Tilt only steers. rest is how the phone was held at the start: { roll }
+// Tilt only steers. rest is how the phone was held at the start: { roll }. Level is straight on, a little tilt steers
+// a little, and it builds up from there
 export function drive(a, rest, { feel = 'normal', flipSteer = false } = {}) {
-  const s = past(a.roll - clamp(rest.roll, -12, 12), 0.7, FEEL[feel] ?? FEEL.normal);
-  return { steer: (flipSteer ? -1 : 1) * Math.sign(s) * Math.abs(s) ** 1.15 };
+  const s = past(a.roll - clamp(rest.roll, -12, 12), 1, FEEL[feel] ?? FEEL.normal);
+  return { steer: (flipSteer ? -1 : 1) * Math.sign(s) * Math.abs(s) ** 1.25 };
 }
+
+// Takes the shake out of the hand: small wobbles are slowed down a lot, a real turn of the phone hardly at all
+export const steady = (was, now, dt) => was + (now - was) * (1 - Math.exp(-dt / (0.03 + 0.09 / (1 + (now - was) ** 2 / 6))));

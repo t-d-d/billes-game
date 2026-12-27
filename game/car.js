@@ -21,7 +21,7 @@ export class Car {
     this.put(0, 0, 0);
   }
   put(x, z, h) {
-    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, still: 0, slip: 0, bump: 0, wet: 0, air: 0, left: 0, on: 'road', along: 0, side: 0, gas: 0 });
+    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, yaw: 0, hold: 1, still: 0, slip: 0, bump: 0, wet: 0, air: 0, left: 0, on: 'road', along: 0, side: 0, gas: 0 });
     this.y = this.city.surface(x, z);
     this.street ??= '';
     this.safe = { x, z, h };
@@ -49,7 +49,9 @@ export class Car {
   step(dt, { steer = 0, gas = 0, brake = 0 }) {
     const c = this.city;
     this.gas = gas;
-    this.steer += clamp(steer - this.steer, -5 * dt, 5 * dt);
+    // the wheel goes back to the middle faster than it leaves it
+    const turnIn = (Math.abs(steer) < Math.abs(this.steer) || steer * this.steer < 0 ? 7 : 4) * dt;
+    this.steer += clamp(steer - this.steer, -turnIn, turnIn);
     const fx = Math.sin(this.h), fz = -Math.cos(this.h), rx = -fz, rz = fx;
     let v = this.vx * fx + this.vz * fz,
       s = this.vx * rx + this.vz * rz;
@@ -85,11 +87,17 @@ export class Car {
         } else if ((this.still += dt) > 0.5) v = Math.max(-BACK * brake, v - brake * 7 * dt);
         else v = Math.min(v, 0);
       } else this.still = 0;
-      // turning: tight when slow, and no more than the tyres can hold when fast
-      const most = Math.min(Math.abs(v) / 5.5, (g.grip * 2.6) / Math.max(4, Math.abs(v)) + 0.12);
-      this.h += this.steer * most * Math.sign(v) * dt;
-      const loose = brake > 0.4 && Math.abs(this.steer) > 0.5 && v > 14 ? 0.4 : 1;
-      s *= Math.exp(-g.grip * loose * dt);
+      // turning: tight when slow, and calmer the faster it goes, so that the same tilt never throws it off the road
+      const fast = Math.abs(v),
+        most = Math.min(fast / 6, (g.grip * 2.3) / Math.max(4, fast) + 0.02),
+        // braking hard in a bend lets the back slide out; the grip comes back bit by bit, so it can be caught
+        slide = brake > 0.4 && Math.abs(this.steer) > 0.45 && v > 12;
+      this.hold += clamp((slide ? 0.3 : 1) - this.hold, -4 * dt, 1.6 * dt);
+      this.yaw += (this.steer * most * Math.sign(v) * (slide ? 1.35 : 1) - this.yaw) * (1 - Math.exp(-11 * dt));
+      this.h += this.yaw * dt;
+      s *= Math.exp(-g.grip * this.hold * dt);
+      // never so far round that it spins
+      s = clamp(s, -0.6 * fast - 1, 0.6 * fast + 1);
       // the speed that a slide takes away mostly comes back forwards
       this.slip = Math.abs(s);
       const nx = Math.sin(this.h), nz = -Math.cos(this.h);
