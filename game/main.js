@@ -6,6 +6,8 @@ import { Car, RIDES } from './car.js';
 import { Traffic } from './traffic.js';
 import { carModel, TrafficView } from './carmodel.js';
 import { scooterModel, dirtModel } from './bikes.js';
+import { People } from './people.js';
+import { PeopleView } from './peopleview.js';
 import { landmarks } from './landmarks.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
 import { clamp } from './tilt.js';
@@ -58,13 +60,16 @@ function pace(ms) {
   simpler();
   resize();
 }
+// fewer people for a slower phone
+const CROWD = () => (level >= 6 ? 25 : level >= 4 ? 50 : level >= 2 ? 75 : 100);
 function simpler() {
+  if (people) (people.want = CROWD()), (crowd.mesh.castShadow = level < 3);
   if (level >= 3 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   if (level >= 5) world.reach = 2.5;
   if (level >= 7) sun.castShadow = false;
 }
 
-let city, world, car, traffic, view, show, tick;
+let city, world, car, traffic, view, show, tick, people, crowd;
 const eye = { mode: 0, h: 0, x: 0, y: 0, z: 0, shake: 0, lean: 0, dive: 0, tilt: 0, nose: 0 };
 state('load');
 try {
@@ -80,12 +85,15 @@ car = new Car(city);
 // without the bus routes there is still a game
 traffic = new Traffic(city, 64, Math.random, await fetch('data/buses.json').then(r => (r.ok ? r.json() : [])).catch(() => []));
 view = new TrafficView(scene);
+people = new People(city, CROWD());
+crowd = new PeopleView(scene);
 const garage = {}, MODELS = { car: carModel, scooter: scooterModel, dirt: dirtModel };
 { // it begins on the seafront, with the i360 and then the pier ahead
   const [ix, iz] = city.places.i360, d = city.route.map(([x, z]) => Math.abs(Math.hypot(x - ix, z - iz) - 520) + (x > ix ? 9999 : 0)), i = d.indexOf(Math.min(...d)), [a, b] = [city.route[i], city.route[i + 1]];
   car.rescue((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], a[1] - b[1]));
 }
 traffic.fill(car.x, car.z, 25, car.h);
+people.fill(car.x, car.z, 8, car.h);
 
 // ---- the maps: the whole city drawn once, then cut from
 const SC = 0.22, sheet = document.createElement('canvas');
@@ -185,6 +193,7 @@ function go(x, z, h) {
   car.street = '';
   car.rescue(clamp(x, city.x0 + 40, city.x1 - 40), clamp(z, city.z0 + 40, city.z1 - 40), h);
   traffic.fill(car.x, car.z, 40, car.h);
+  people.fill(car.x, car.z, 8, car.h);
   eye.h = car.h;
   chain = 0;
 }
@@ -348,7 +357,8 @@ function frame(now) {
     const i = game.hands ? game.hands() : read(dt);
     car.braking = i.brake;
     car.update(dt, i);
-    traffic.update(dt, car);
+    traffic.update(dt, car, people.all);
+    people.update(dt, car, traffic.cars);
     if (traffic.hit > 2 || car.bump > 3) {
       const h = Math.max(traffic.hit, car.bump);
       thump(h);
@@ -367,6 +377,7 @@ function frame(now) {
   tick(t);
   waves(t);
   view.update(traffic.cars, city);
+  crowd.update(people.all);
   world.update(car.x, car.z, 4, Math.sin(car.h) * Math.min(1, car.along / 20), -Math.cos(car.h) * Math.min(1, car.along / 20));
   // the shadows' light follows the car in whole steps of its own dots, so that edges do not crawl
   const step = 150 / sun.shadow.mapSize.x, ahead = on ? 38 : 0;
@@ -387,7 +398,7 @@ function frame(now) {
   }
   R.render(scene, cam);
 }
-export const game = (window.game = { car, city, world, traffic, eye, go, cam, R, hands: null, get level() { return level; } });
+export const game = (window.game = { car, city, world, traffic, people, eye, go, cam, R, hands: null, get level() { return level; } });
 // the streets round the start are made before the menu shows
 for (let i = 0; i < 400 && world.update(car.x, car.z, 30); i++) if (i % 4 === 0) await wait(0);
 $('load').firstElementChild.style.width = '100%';

@@ -154,7 +154,7 @@ export class Traffic {
     return true;
   }
   // me: the player's car
-  update(dt, me) {
+  update(dt, me, people = []) {
     dt = Math.min(dt, 0.1);
     this.passed.length = 0;
     this.hit = 0;
@@ -181,6 +181,7 @@ export class Traffic {
           if (a > 0 && a < 60 && b < 1.9) room = Math.min(room, a - (l + size.long) / 2);
         };
         for (const q of this.cars) if (q !== c && Math.abs(q.x - c.x) < 60 && Math.abs(q.z - c.z) < 60 && (q.loose || q.dx * c.dx + q.dz * c.dz > -0.3)) look(q.x, q.z, SORTS[q.sort].long);
+        for (const p of people) if (p.onRoad && Math.abs(p.x - c.x) < 40 && Math.abs(p.z - c.z) < 40) look(p.x, p.z, 1);
         if (me.vx * c.dx + me.vz * c.dz > -3) look(me.x, me.z, 4.6);
         let want = c.want;
         if (c.bus) {
