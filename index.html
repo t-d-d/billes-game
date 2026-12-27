@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bille's Game</title>
+<meta name="description" content="Drive through the traffic of the real Brighton and Hove by tilting your phone.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#101a20">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body data-state="load" data-way="tilt">
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div id="street"></div>
+  <canvas id="mini" width="260" height="260" aria-label="Open the map" role="button"></canvas>
+  <div id="speed"><b id="mph">0</b><span>mph</span></div>
+  <div id="gap"><b></b><span></span></div>
+  <nav>
+    <button id="b-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="b-cam" aria-label="Change the view"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button id="b-back" aria-label="Back on the road"><svg viewBox="0 0 24 24"><path d="M5 5v5h5M5.5 10a7.5 7.5 0 1 1-1 5"/></svg></button>
+  </nav>
+</div>
+<div id="pads">
+  <div id="steer"><i id="knob"></i></div>
+  <button id="stop">Stop</button><button id="go">Go</button>
+</div>
+<div id="say" role="status"></div>
+
+<section id="menu">
+  <div>
+    <h1>Bille's Game</h1>
+    <p id="tag">The real Brighton and Hove. Find the gaps.</p>
+    <div id="load"><i></i></div>
+    <div id="ready">
+      <button id="drive">Drive</button>
+      <div class="row" id="ways"><button data-v="tilt">Tilt</button><button data-v="touch">Thumbs</button></div>
+      <div class="row" id="paints" aria-label="Colour of the car"></div>
+      <p id="how"></p>
+      <details><summary>Tilt settings</summary>
+        <div class="row" id="feels"><button data-v="gentle">Gentle</button><button data-v="normal">Normal</button><button data-v="sharp">Sharp</button></div>
+        <label><input type="checkbox" id="f-steer"> Swap left and right</label>
+        <label><input type="checkbox" id="f-go"> Swap go and stop</label>
+      </details>
+      <label><input type="checkbox" id="f-sound" checked> Sound</label>
+    </div>
+    <small>Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://overturemaps.org">Overture Maps Foundation</a>, Microsoft. Heights: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">AWS Terrain Tiles</a>. Traffic is made up.</small>
+  </div>
+</section>
+<section id="map"><canvas id="big"></canvas><p>Tap a street to go there</p><button id="b-close">Close</button></section>
+<script type="module" src="game/main.js"></script>
+</body>
+</html>

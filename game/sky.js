@@ -1,0 +1,62 @@
+// Late afternoon light: the sky with its clouds is painted once into a box, which is also what shiny things reflect.
+import * as THREE from 'three';
+
+export const SUN = new THREE.Vector3(-0.62, 0.52, 0.6).normalize(); // south-west, over the sea
+export const HAZE = new THREE.Color('#c3ccd2');
+
+export function sky(renderer, scene) {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    toneMapped: false,
+    uniforms: { sun: { value: SUN }, haze: { value: HAZE } },
+    vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 d; uniform vec3 sun, haze;
+float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 6; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return s; }
+void main() {
+  vec3 v = normalize(d); float y = max(v.y, 0.), s = max(dot(v, sun), 0.);
+  vec3 c = mix(haze, vec3(.16, .34, .66), 1. - exp(-y * 3.4));
+  c += vec3(1., .72, .42) * (pow(s, 6.) * .16 + pow(s, 60.) * .5);
+  if (v.y > .015) {
+    vec2 p = v.xz / (v.y + .12) * 1.15 + 3.;
+    float k = fbm(p), l = fbm(p + sun.xz * .22), a = smoothstep(.47, .78, k) * smoothstep(.015, .16, v.y);
+    vec3 w = mix(vec3(.55, .6, .68), vec3(1.25, 1.16, 1.04), clamp(.55 + (k - l) * 3.2, 0., 1.)) + vec3(1., .8, .5) * pow(s, 10.) * .35;
+    c = mix(c, w, a * .9);
+  }
+  c += vec3(1., .9, .7) * smoothstep(.9994, .9998, s) * 25.;
+  gl_FragColor = vec4(c, 1.);
+}`,
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), mat), one = new THREE.Scene();
+  one.add(dome);
+  const box = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  new THREE.CubeCamera(1, 100, box).update(renderer, one);
+  scene.background = box.texture;
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromCubemap(box.texture).texture;
+  scene.environmentIntensity = 0.75;
+  pm.dispose();
+}
+
+// the sea: one sheet, with small waves that move
+export function sea(scene) {
+  const n = 256, d = new Uint8Array(n * n * 4), H = (x, y) => { let s = 0; for (const [a, b, p, k] of [[3, 1, 0, 1], [-2, 4, 1, 0.8], [5, 5, 2, 0.5], [9, -4, 3, 0.35], [-7, 11, 4, 0.3], [17, 6, 5, 0.2], [-13, 19, 1, 0.16], [29, -23, 2, 0.1]]) s += k * Math.sin(((a * x + b * y) / n) * 6.2832 + p + Math.sin((y / n) * 6.2832 + p)); return s; };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const a = (H(x - 1, y) - H(x + 1, y)) * 2.2, b = (H(x, y - 1) - H(x, y + 1)) * 2.2, l = Math.hypot(a, b, 1);
+    d.set([128 + (127 * a) / l, 128 + (127 * b) / l, 128 + 127 / l, 255], (y * n + x) * 4);
+  }
+  const t = new THREE.DataTexture(d, n, n);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.repeat.set(270, 270);
+  t.needsUpdate = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#31504f', roughness: 0.22, metalness: 0, normalMap: t, normalScale: new THREE.Vector2(0.3, 0.3) }));
+  m.receiveShadow = false;
+  scene.add(m);
+  return s => t.offset.set(s * 0.012, s * 0.02);
+}
