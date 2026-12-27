@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { City, unpack } from '../game/city.js';
-import { Car, TOP } from '../game/car.js';
+import { Car, TOP, RIDES } from '../game/car.js';
 import { pilot } from './pilot.js';
 
 const city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))])));
@@ -61,6 +61,41 @@ test('with the wheel straight it goes straight, on every slope of the real roads
     for (let t = 0; t < 3 && !car.bump; t += 1 / 60) car.update(1 / 60, { gas: 1 });
     if (!car.bump) assert.ok(Math.abs((car.x - x) * Math.cos(h) + (car.z - z) * Math.sin(h)) < 0.01 && Math.abs(car.h - h) < 1e-6);
   }
+});
+for (const [ride, mph, low] of [['scooter', 85, 20], ['dirt', 59, 20]]) {
+  test(`the ${ride} tops out near ${mph} mph, turns tighter than the car, and stops`, () => {
+    const car = new Car(open), big = new Car(open);
+    car.become(ride);
+    run(car, 40, { gas: 1 });
+    assert.ok(Math.abs(car.along * 2.237 - mph) < 4, car.along * 2.237);
+    run(car, 4, { brake: 1 });
+    assert.ok(car.along <= 0);
+    for (const c of [car, big]) c.put(0, 0, 0), (c.vz = -6), run(c, 1, { gas: 0.4, steer: 1 });
+    assert.ok(car.h > big.h * 1.15, `${car.h} ${big.h}`);
+  });
+  test(`the ${ride} cannot go through a building, and can be ridden along the seafront`, () => {
+    let tried = 0;
+    for (let k = 0; k < 150; k++) {
+      const b = (k * 577) % city.buildLen.length, i = city.buildAt[b] * 2, x = city.buildPts[i] / 5, z = city.buildPts[i + 1] / 5, r = city.road(x, z, 32);
+      if (!r || city.indoors(r.x, r.z)) continue;
+      const car = new Car(city);
+      car.become(ride);
+      car.put(r.x, r.z, Math.atan2(x - r.x, -(z - r.z)));
+      car.vx = Math.sin(car.h) * car.ride.top, car.vz = -Math.cos(car.h) * car.ride.top;
+      for (let t = 0; t < 90; t++) car.update(1 / 60, { gas: 1 }), assert.ok(!city.indoors(car.x, car.z), `building ${b}`);
+      tried++;
+    }
+    assert.ok(tried > 100);
+    const car = new Car(city);
+    car.become(ride);
+    const p = pilot(city, car);
+    for (let t = 0; t < 500 && !p.done; t += 1 / 60) car.update(1 / 60, p.input());
+    assert.ok(p.done, 'gate ' + p.gate);
+  });
+}
+test('the dirt bike is the one for grass', () => {
+  const by = ride => { const car = new Car({ ...open, road: () => null, kindAt: () => 2 }); car.become(ride); run(car, 15, { gas: 1 }); return car.along / RIDES[ride].top; };
+  assert.ok(by('dirt') > 0.75 && by('scooter') < 0.45, `${by('dirt')} ${by('scooter')}`);
 });
 test('the same steering turns it less the faster it goes', () => {
   const by = v => { const car = new Car(open); car.vz = -v; run(car, 1, { gas: 1, steer: 0.5 }); return car.h; };

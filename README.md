@@ -1,6 +1,6 @@
 # Bille's Game
 
-Drive a fast car through traffic in the real Brighton and Hove, by tilting a phone.
+Drive a fast car, a big scooter or an electric trail bike through traffic in the real Brighton and Hove, by tilting a phone. The menu has all three. The bikes are slower, lean into bends, turn in less space and fit through narrower gaps, and the electric one is good on grass.
 
 - **Steer:** tilt the phone left or right, like a steering wheel. A little tilt steers a little, and level is straight on. The arrows at the top make any other way of holding it straight. Tilt settings in the menu has a gentler and a sharper choice.
 - **Go and stop:** Go is under the right thumb, Stop under the left. Hold Stop to reverse.
@@ -26,6 +26,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/city.js` | Opens the map and answers questions about it |
 | `game/chunks.js` | Draws streets, houses and trees near the car |
 | `game/walls.js`, `game/house.js` | What each kind of building looks like: windows, shop fronts, bays, balconies and roofs |
+| `game/bikes.js` | The scooter, the trail bike and their rider |
 | `game/street.js` | Railings, garden walls, lamps, bus shelters, traffic lights and the viaduct |
 | `game/landmarks.js` | The pier, the i360, the Royal Pavilion, the Clock Tower and the West Pier |
 | `game/carmodel.js` | The shape of every car |

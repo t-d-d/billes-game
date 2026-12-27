@@ -49,9 +49,17 @@ export function engine(car, dt) {
   while (gear < 5 && v > LIM[gear + 1]) gear++;
   while (gear > 0 && v < LIM[gear] - 2.5) gear--;
   const rev = clamp((v - LIM[gear] * 0.55) / (LIM[gear + 1] - LIM[gear] * 0.55)), hz = 62 + rev * 300 + car.gas * 8 /* a flat six turns fast */;
+  if (car.ride?.bike) {
+    // the scooter's one cylinder drones at much the same speed; the electric motor sings higher the faster it goes
+    const hum = car.ride.top < 30, on = clamp(v / car.ride.top), f = hum ? 90 + v * 26 : 34 + car.gas * 34 + on * 46;
+    (hum ? [1, 1.5, 2] : [1, 0.5, 2]).forEach((m, i) => eng.osc[i].frequency.setTargetAtTime(f * m, t, hum ? 0.05 : 0.12));
+    eng.low.frequency.setTargetAtTime(hum ? 500 + v * 30 : 500 + 900 * car.gas + 500 * on, t, 0.08);
+    eng.g.gain.setTargetAtTime(hum ? clamp(v / 8) * (0.025 + 0.045 * car.gas) : 0.09 + 0.09 * car.gas, t, 0.08);
+  } else {
   [1, 0.5, 2.01].forEach((m, i) => eng.osc[i].frequency.setTargetAtTime(hz * m, t, 0.05));
   eng.low.frequency.setTargetAtTime(420 + 2100 * car.gas * (0.4 + rev) + 900 * rev, t, 0.08);
   eng.g.gain.setTargetAtTime(0.1 + 0.12 * car.gas, t, 0.08);
+  }
   wind.g.gain.setTargetAtTime(clamp(v / 75) ** 2 * 0.35, t, 0.2);
   wind.b.frequency.setTargetAtTime(350 + v * 14, t, 0.2);
   tyre.g.gain.setTargetAtTime(car.air ? 0 : car.on === 'shingle' ? clamp(v / 15) * 0.5 : clamp((car.slip - 2.5) / 7) * 0.3, t, 0.05);

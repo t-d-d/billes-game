@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { fetchCity, CHUNK } from './city.js';
 import { World } from './chunks.js';
-import { Car, TOP } from './car.js';
+import { Car, RIDES } from './car.js';
 import { Traffic } from './traffic.js';
 import { carModel, TrafficView } from './carmodel.js';
+import { scooterModel, dirtModel } from './bikes.js';
 import { landmarks } from './landmarks.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
 import { clamp } from './tilt.js';
@@ -79,8 +80,7 @@ car = new Car(city);
 // without the bus routes there is still a game
 traffic = new Traffic(city, 64, Math.random, await fetch('data/buses.json').then(r => (r.ok ? r.json() : [])).catch(() => []));
 view = new TrafficView(scene);
-show = carModel();
-scene.add(show.root);
+const garage = {}, MODELS = { car: carModel, scooter: scooterModel, dirt: dirtModel };
 { // it begins on the seafront, with the i360 and then the pier ahead
   const [ix, iz] = city.places.i360, d = city.route.map(([x, z]) => Math.abs(Math.hypot(x - ix, z - iz) - 520) + (x > ix ? 9999 : 0)), i = d.indexOf(Math.min(...d)), [a, b] = [city.route[i], city.route[i + 1]];
   car.rescue((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], a[1] - b[1]));
@@ -220,6 +220,21 @@ $('f-steer').onchange = e => ((set.flipSteer = e.target.checked), save());
 $('f-sound').checked = store('bg-sound') !== 'off';
 mute(!$('f-sound').checked);
 $('f-sound').onchange = e => (mute(!e.target.checked), store('bg-sound', e.target.checked ? 'on' : 'off'));
+// another vehicle, where the last one stood. Each is made the first time that it is wanted
+const mount = k => {
+  if (!RIDES[k]) k = 'car';
+  car.become(k);
+  const paint = show?.paint.color;
+  if (show) show.root.visible = false;
+  if (!garage[k]) scene.add((garage[k] = MODELS[k]()).root);
+  show = garage[k];
+  if (paint) show.paint.color.copy(paint);
+  show.root.visible = true;
+  store('bg-ride', k);
+  press('rides', k);
+};
+$('rides').onclick = e => { if (e.target.dataset.v) mount(e.target.dataset.v); };
+mount(store('bg-ride'));
 const dye = c => { show.paint.color.set(c); store('bg-paint', c); press('paints', c); };
 PAINTS.forEach((c, i) => { const b = document.createElement('button'); b.dataset.v = c; b.style.setProperty('--c', c); b.setAttribute('aria-label', ['Blue', 'Silver', 'Green', 'Red', 'Yellow', 'Black'][i]); b.onclick = () => dye(c); $('paints').append(b); });
 dye(PAINTS.includes(store('bg-paint')) ? store('bg-paint') : PAINTS[0]);
@@ -281,22 +296,29 @@ function pose(dt) {
   eye.nose = damp(eye.nose, nose, 14, dt);
   eye.tilt = damp(eye.tilt, lean, 14, dt);
   eye.dive = damp(eye.dive, clamp((car.gas * 0.6 - (car.braking || 0)) * 0.022, -0.03, 0.02), 7, dt);
-  eye.lean = damp(eye.lean, car.steer * clamp(car.along / 30) * 0.035, 7, dt);
+  eye.lean = damp(eye.lean, show.bike ? (car.wet || car.air ? 0 : clamp(Math.atan((car.along * car.yaw) / 12) + car.steer * clamp(car.along / 6) * 0.1, -0.72, 0.72)) : car.steer * clamp(car.along / 30) * 0.035, 7, dt);
   show.root.position.set(car.x, car.y + (car.wet ? 0 : 0.14), car.z);
-  show.root.rotation.set(eye.nose, -car.h, -eye.tilt, 'YXZ');
-  show.body.rotation.set(eye.dive, 0, eye.lean);
-  spin += (car.along / 0.35) * dt;
+  if (show.bike) {
+    // it leans into the bend, and the rider keeps looking where it goes
+    show.root.rotation.set(eye.nose, -car.h, -eye.lean, 'YXZ');
+    show.body.rotation.set(eye.dive * 1.3, 0, 0);
+    show.head.rotation.set(0, -car.steer * 0.3, eye.lean * 0.6);
+  } else {
+    show.root.rotation.set(eye.nose, -car.h, -eye.tilt, 'YXZ');
+    show.body.rotation.set(eye.dive, 0, eye.lean);
+  }
+  spin += (car.along / show.r) * dt;
   for (const w of show.wheels) { w.spin.rotation.x = -spin; if (w.front) w.turn.rotation.y = -car.steer * (0.5 - 0.34 * clamp(car.along / 40)); }
   show.rear.emissiveIntensity = car.braking > 0.1 ? 3 : 0.5;
 }
 function look(dt) {
-  const v = Math.max(0, car.along), k = clamp(v / TOP), m = eye.mode;
+  const v = Math.max(0, car.along), k = clamp(v / 82) + (show.bike ? clamp(v / car.ride.top) * 0.3 : 0), near = show.bike ? 0.72 : 1, m = eye.mode;
   show.root.visible = m !== 2;
   if (at() === 'menu' || at() === 'load') {
-    const a = car.h + 2.5 + Math.sin(t * 0.12) * 0.5, side = innerWidth > innerHeight ? -1.6 : 0, d = innerWidth > innerHeight ? 6 : 8;
+    const a = car.h + 2.5 + Math.sin(t * 0.12) * 0.5, side = innerWidth > innerHeight ? -1.6 : 0, d = (innerWidth > innerHeight ? 6 : 8) * (show.bike ? (innerWidth > innerHeight ? 0.72 : 0.95) : 1);
     cam.fov = 45;
     cam.position.set(car.x + Math.sin(a) * d, car.y + 1.5, car.z - Math.cos(a) * d);
-    cam.lookAt(car.x + Math.cos(a) * side * -1, car.y + (side ? 0.8 : -0.9), car.z + Math.sin(a) * side * -1);
+    cam.lookAt(car.x + Math.cos(a) * side * -1, car.y + (side ? 0.8 : show.bike ? -0.95 : -0.9), car.z + Math.sin(a) * side * -1);
     cam.updateProjectionMatrix();
     eye.h = car.h;
     return;
@@ -304,12 +326,12 @@ function look(dt) {
   const going = v > 4 ? Math.atan2(car.vx, -car.vz) : car.h;
   eye.h = m === 2 ? car.h : damp(eye.h, roundTo(eye.h, going * 0.4 + roundTo(going, car.h) * 0.6), 5.5 + 3 * k, dt);
   eye.shake = damp(eye.shake, 0, 5, dt);
-  const s = Math.sin(eye.h), c = -Math.cos(eye.h), [back, high, aim] = [[5.6 + k * 1.1, 1.85, 1.05], [9.5 + k * 1.5, 3.6, 1], [-0.75, 1.12, 1]][m], j = () => (Math.random() - 0.5) * (eye.shake + k * k * 0.035);
+  const s = Math.sin(eye.h), c = -Math.cos(eye.h), [back, high, aim] = [[(5.6 + k * 1.1) * near, show.bike ? 2.05 : 1.85, 1.05], [(9.5 + k * 1.5) * near, 3.6, 1], [show.bike ? 0.1 : -0.75, show.bike ? 1.62 : 1.12, show.bike ? 1.45 : 1]][m], j = () => (Math.random() - 0.5) * (eye.shake + k * k * 0.035);
   const x = car.x - s * back, z = car.z - c * back, y = m === 2 ? car.y + high : Math.max(car.y + high - Math.sin(eye.nose) * back * 0.75, city.surface(x, z, car.y + 3) + 0.9);
   eye.y = m === 2 || Math.abs(eye.y - y) > 8 ? y : damp(eye.y, y, 12, dt);
   cam.position.set(x + j(), eye.y + j(), z + j());
   cam.lookAt(car.x + s * 14, car.y + aim + Math.sin(eye.nose) * 14 * 0.8, car.z + c * 14);
-  if (m === 2) cam.rotateZ(eye.lean * 0.6);
+  if (m === 2) cam.rotateZ(show.bike ? -eye.lean * 0.55 : eye.lean * 0.6);
   cam.fov = (innerWidth < innerHeight ? 76 : 56) + 26 * k;
   cam.updateProjectionMatrix();
 }

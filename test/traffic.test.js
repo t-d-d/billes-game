@@ -72,8 +72,9 @@ test('traffic fills the streets, stays on the road, keeps left and keeps moving'
   assert.ok(moving > t.cars.length * 0.6, `${moving} moving`);
   assert.ok(pairs <= 4, `${pairs} inside each other`);
 });
-const setUp = (side, sort = 0) => {
+const setUp = (side, sort = 0, ride = 'car') => {
   const me = new Car(city), t = new Traffic(city, 0, random), h = 0.7;
+  me.become(ride);
   me.put(at[0], at[1], h);
   const X = d => at[0] + Math.sin(h) * d + Math.cos(h) * side, Z = d => at[1] - Math.cos(h) * d + Math.sin(h) * side;
   const c = { sort, x: X(9), z: Z(9), h, dx: Math.sin(h), dz: -Math.cos(h), v: 0, vx: 0, vz: 0, loose: 0.01, spin: 0, gap: 99, roll: 0 };
@@ -96,4 +97,9 @@ test('a crash slows the player and moves the other car, and does not count', () 
   assert.ok(hit > 20, hit);
   assert.equal(passed.length, 0);
   assert.ok(Math.hypot(me.vx, me.vz) < 26 && Math.hypot(c.vx, c.vz) > 3, JSON.stringify([me.vx, me.vz, c.vx, c.vz, hit]));
+});
+test('a bike fits where the car does not', () => {
+  const side = SORTS[0].wide / 2 + 0.65;
+  assert.ok(setUp(side).hit > 0);
+  for (const ride of ['scooter', 'dirt']) assert.equal(setUp(side, 0, ride).hit, 0), assert.equal(setUp(side, 0, ride).passed.length, 1);
 });

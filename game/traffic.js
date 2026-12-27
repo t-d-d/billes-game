@@ -222,20 +222,20 @@ export class Traffic {
   }
   // crash into it, or go by: a pass counts when the player leaves it behind, with how close it was
   meetPlayer(c, size, me, mx, mz) {
-    const s = Math.sin(c.h), n = -Math.cos(c.h), half = size.long / 2 - size.wide / 2, r = size.wide / 2 + 0.92;
+    const s = Math.sin(c.h), n = -Math.cos(c.h), half = size.long / 2 - size.wide / 2, own = me.ride?.half ?? 0.92, light = me.ride?.weight ?? 1, r = size.wide / 2 + own;
     let least = 99;
-    for (const o of [1.25, 0, -1.25]) {
+    for (const o of me.ride?.bike ? [0.7, 0, -0.7] : [1.25, 0, -1.25]) {
       const px = me.x + mx * o, pz = me.z + mz * o, a = clamp((px - c.x) * s + (pz - c.z) * n, -half, half), dx = px - (c.x + s * a), dz = pz - (c.z + n * a), d = Math.hypot(dx, dz) || 0.01;
       least = Math.min(least, d - r);
       if (d >= r) continue;
-      const nx = dx / d, nz = dz / d, rel = (me.vx - c.vx) * nx + (me.vz - c.vz) * nz, heavy = c.sort === 3 ? 0.12 : c.sort === 2 ? 0.35 : 0.45;
+      const nx = dx / d, nz = dz / d, rel = (me.vx - c.vx) * nx + (me.vz - c.vz) * nz, heavy = (c.sort === 3 ? 0.12 : c.sort === 2 ? 0.35 : 0.45) * light;
       me.x += nx * (r - d);
       me.z += nz * (r - d);
       if (rel >= 0) continue;
       me.vx -= nx * rel * 1.25 * (1 - heavy);
       me.vz -= nz * rel * 1.25 * (1 - heavy);
       this.hit = Math.max(this.hit, -rel);
-      if (-rel > 2.5) {
+      if (-rel * light > 2.5) {
         c.vx += nx * rel * 1.25 * heavy;
         c.vz += nz * rel * 1.25 * heavy;
         c.spin = clamp(a * (nx * n - nz * s) * rel * 0.05 * heavy, -3, 3);

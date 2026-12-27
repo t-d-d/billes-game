@@ -5,7 +5,7 @@ import { col } from './paint.js';
 import { SORTS } from './traffic.js';
 
 // a smooth curve through [place, value] pairs
-const curve = pts => z => {
+export const curve = pts => z => {
   let i = 0;
   while (i < pts.length - 2 && z > pts[i + 1][0]) i++;
   const [a, b] = [pts[i], pts[i + 1]], t = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0]))), m = k => (k <= 0 || k >= pts.length - 1 ? 0 : (pts[k + 1][1] - pts[k - 1][1]) / (pts[k + 1][0] - pts[k - 1][0]));
@@ -13,7 +13,7 @@ const curve = pts => z => {
   return (2 * t3 - 3 * t2 + 1) * a[1] + (t3 - 2 * t2 + t) * d * m(i) + (-2 * t3 + 3 * t2) * b[1] + (t3 - t2) * d * m(i + 1);
 };
 // a skin over ribs: rib(z) gives the right half from the bottom to the middle of the top; part(z, j) says which material
-function skin(zs, rib, part, parts) {
+export function skin(zs, rib, part, parts) {
   const p = [], ix = parts.map(() => []), n = rib(zs[0]).length, m = n * 2 - 1;
   for (const z of zs) {
     const r = rib(z);
@@ -36,7 +36,7 @@ function skin(zs, rib, part, parts) {
   ix.forEach((x, i) => { g.addGroup(at, x.length, i); at += x.length; });
   return g;
 }
-const range = (a, b, d) => Array.from({ length: Math.round((b - a) / d) + 1 }, (_, i) => a + ((b - a) * i) / Math.round((b - a) / d));
+export const range = (a, b, d) => Array.from({ length: Math.round((b - a) / d) + 1 }, (_, i) => a + ((b - a) * i) / Math.round((b - a) / d));
 
 // The player's: a rear-engined track car with wide hips, a sloping back and a very large wing
 export function carModel() {
@@ -121,7 +121,7 @@ export function carModel() {
     return { turn, spin, r, front: z < 0 };
   });
   put(box(1.36, 0.3, 3.8), carbon, 0, 0.36, 0); // dark inside the wheel arches
-  return { root, body, wheels, paint, rear };
+  return { root, body, wheels, paint, rear, r: 0.35 };
 }
 
 const TINTS = ['#e8e8e6', '#1d1e20', '#8d9296', '#5d6267', '#23406b', '#7e1f1c', '#c9cbc8', '#33475a', '#4a5a48', '#b9b3a5'].map(c => new THREE.Color(c));

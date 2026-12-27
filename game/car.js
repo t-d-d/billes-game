@@ -2,10 +2,7 @@
 import { clamp } from './tilt.js';
 
 export const TOP = 82; // metres a second: 183 miles an hour
-const GO = 13,
-  STOP = 27,
-  BACK = 10,
-  STEP = 1 / 120;
+const STEP = 1 / 120;
 //                 road  paving grass wood shingle  sea
 const GROUND = {
   road: { grip: 8, drag: 0, top: 1 },
@@ -13,11 +10,21 @@ const GROUND = {
   grass: { grip: 3.6, drag: 1.8, top: 0.42 },
   shingle: { grip: 3, drag: 3.2, top: 0.28 },
 };
+// What can be driven. top is where the pull runs out, in metres a second; half is half its width, ends where its two ends
+// touch things; tight is how small a circle it turns when slow, hold how hard it corners when fast, slide how loose the back
+// gets under hard braking. The two bikes reach about 85 and 59 miles an hour, as the real sorts do
+const MUD = { road: { grip: 8, drag: 0, top: 1 }, paving: { grip: 7.5, drag: 0.1, top: 1 }, grass: { grip: 6.6, drag: 0.4, top: 0.94 }, shingle: { grip: 5, drag: 1.2, top: 0.7 } };
+export const RIDES = {
+  car: { top: TOP, go: 13, stop: 27, back: 10, half: 0.92, wall: 1, ends: [1.3, -1.2], tight: 6, hold: 2.3, slide: 0.3, quick: 1, ground: GROUND, weight: 1 },
+  scooter: { bike: true, top: 40.5, go: 8.5, stop: 19, back: 2.5, half: 0.4, wall: 0.42, ends: [0.72, -0.72], tight: 4.4, hold: 2.5, slide: 0.65, quick: 1.15, ground: GROUND, weight: 0.3 },
+  dirt: { bike: true, top: 27.7, go: 11.5, stop: 18, back: 2.5, half: 0.36, wall: 0.4, ends: [0.68, -0.68], tight: 3.5, hold: 2.7, slide: 0.35, quick: 1.35, ground: MUD, weight: 0.2 },
+};
 const NAMES = ['grass', 'paving', 'grass', 'grass', 'shingle', 'grass'];
 
 export class Car {
   constructor(city) {
     this.city = city;
+    this.ride = RIDES.car;
     this.put(0, 0, 0);
   }
   put(x, z, h) {
@@ -26,6 +33,8 @@ export class Car {
     this.street ??= '';
     this.safe = { x, z, h };
   }
+  // change to another vehicle, on the spot
+  become(name) { this.ride = RIDES[name] || RIDES.car; }
   // on the nearest road, on the left as in Britain, pointing the way it was going
   rescue(x = this.safe.x, z = this.safe.z, h = this.safe.h) {
     let r = null;
@@ -47,10 +56,10 @@ export class Car {
     }
   }
   step(dt, { steer = 0, gas = 0, brake = 0 }) {
-    const c = this.city;
+    const c = this.city, I = this.ride;
     this.gas = gas;
     // the wheel goes back to the middle faster than it leaves it
-    const turnIn = (Math.abs(steer) < Math.abs(this.steer) || steer * this.steer < 0 ? 7 : 4) * dt;
+    const turnIn = (Math.abs(steer) < Math.abs(this.steer) || steer * this.steer < 0 ? 7 : 4) * I.quick * dt;
     this.steer += clamp(steer - this.steer, -turnIn, turnIn);
     const fx = Math.sin(this.h), fz = -Math.cos(this.h), rx = -fz, rz = fx;
     let v = this.vx * fx + this.vz * fz,
@@ -61,7 +70,7 @@ export class Car {
     this.on = onRoad ? 'road' : deck ? 'paving' : NAMES[c.kindAt(this.x, this.z)];
     if (road && road.d < 8 && c.roadName[road.road]) this.street = c.names[c.roadName[road.road]];
     if (deck) this.street = 'Brighton Palace Pier';
-    const g = GROUND[this.on];
+    const g = I.ground[this.on];
     if (this.wet) {
       // in the sea
       this.wet += dt;
@@ -73,26 +82,26 @@ export class Car {
       return;
     }
     if (!this.air) {
-      const top = TOP * g.top,
+      const top = I.top * g.top,
         slope = (c.surface(this.x + fx * 2, this.z + fz * 2, this.y + 1) - c.surface(this.x - fx * 2, this.z - fz * 2, this.y + 1)) / 4;
       // speeding up fades towards the top speed; over it, on slower ground, it is held back
-      if (gas) v += gas * GO * (v < 0 ? 1.6 : Math.max(-0.6, 1 - (v / top) ** 2)) * dt;
+      if (gas) v += gas * I.go * (v < 0 ? 1.6 : Math.max(-0.6, 1 - (v / top) ** 2)) * dt;
       v -= clamp(slope, -0.4, 0.4) * 5 * dt;
       const roll = (0.5 + 0.012 * Math.abs(v) + g.drag * Math.min(1, Math.abs(v) / 8) + (gas || brake ? 0 : 1.2)) * dt;
       v = Math.abs(v) < roll && !gas ? 0 : v - Math.sign(v) * roll;
       if (brake) {
         if (v > 0.3) {
-          v = Math.max(0, v - brake * STOP * Math.min(1, g.grip / 5) * dt);
+          v = Math.max(0, v - brake * I.stop * Math.min(1, g.grip / 5) * dt);
           this.still = 0;
-        } else if ((this.still += dt) > 0.5) v = Math.max(-BACK * brake, v - brake * 7 * dt);
+        } else if ((this.still += dt) > 0.5) v = Math.max(-I.back * brake, v - brake * 7 * dt);
         else v = Math.min(v, 0);
       } else this.still = 0;
       // turning: tight when slow, and calmer the faster it goes, so that the same tilt never throws it off the road
       const fast = Math.abs(v),
-        most = Math.min(fast / 6, (g.grip * 2.3) / Math.max(4, fast) + 0.02),
+        most = Math.min(fast / I.tight, (g.grip * I.hold) / Math.max(4, fast) + 0.02),
         // braking hard in a bend lets the back slide out; the grip comes back bit by bit, so it can be caught
         slide = brake > 0.4 && Math.abs(this.steer) > 0.45 && v > 12;
-      this.hold += clamp((slide ? 0.3 : 1) - this.hold, -4 * dt, 1.6 * dt);
+      this.hold += clamp((slide ? I.slide : 1) - this.hold, -4 * dt, 1.6 * dt);
       this.yaw += (this.steer * most * Math.sign(v) * (slide ? 1.35 : 1) - this.yaw) * (1 - Math.exp(-11 * dt));
       this.h += this.yaw * dt;
       s *= Math.exp(-g.grip * this.hold * dt);
@@ -116,7 +125,7 @@ export class Car {
     const was = [this.x, this.z, c.indoors(this.x, this.z)];
     this.x += this.vx * dt;
     this.z += this.vz * dt;
-    for (const o of [1.3, -1.2]) this.touch(o);
+    for (const o of I.ends) this.touch(o);
     // squeezed between two walls it could be pushed into one: then it stays where it was
     if (!was[2] && c.indoors(this.x, this.z)) {
       [this.x, this.z] = was;
@@ -152,7 +161,7 @@ export class Car {
     const c = this.city,
       px = Math.sin(this.h) * o,
       pz = -Math.cos(this.h) * o;
-    c.solid(this.x + px, this.z + pz, 1, (nx, nz, deep) => {
+    c.solid(this.x + px, this.z + pz, this.ride.wall, (nx, nz, deep) => {
       this.x += nx * deep;
       this.z += nz * deep;
       // the end that hits is pushed round, so that it slides along a wall
