@@ -1,0 +1,236 @@
+// The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
+export const CHUNK = 256;
+const BIN = 32; // metres: the squares in which walls and roads are looked up
+
+export async function fetchCity(url, progress = () => {}) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('The map did not download (' + r.status + ')');
+  const all = +r.headers.get('content-length') || 0,
+    parts = [];
+  let got = 0;
+  for (const rd = r.body.getReader(); ; ) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    parts.push(value);
+    progress(all ? Math.min(1, (got += value.length) / all) : 0.5);
+  }
+  return new City(await unpack(new Blob(parts)));
+}
+export async function unpack(blob) {
+  const two = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  if (two[0] !== 31 || two[1] !== 139) return blob.arrayBuffer(); // the server has already unpacked it
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+const TYPES = { i2: Int16Array, u2: Uint16Array, u1: Uint8Array };
+const starts = len => {
+  const o = new Uint32Array(len.length + 1);
+  for (let i = 0; i < len.length; i++) o[i + 1] = o[i] + len[i];
+  return o;
+};
+// many small lists in two flat arrays: which things touch which square
+class Bins {
+  constructor(size, x0, z0, w, h) {
+    Object.assign(this, { size, x0, z0, nx: Math.ceil(w / size), nz: Math.ceil(h / size) });
+    this.a = [];
+    this.b = [];
+  }
+  cell(x, z) {
+    const i = Math.floor((x - this.x0) / this.size),
+      j = Math.floor((z - this.z0) / this.size);
+    return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? -1 : j * this.nx + i;
+  }
+  add(id, x0, z0, x1, z1) {
+    const f = (v, o, n) => Math.min(n - 1, Math.max(0, Math.floor((v - o) / this.size)));
+    for (let j = f(z0, this.z0, this.nz), je = f(z1, this.z0, this.nz); j <= je; j++)
+      for (let i = f(x0, this.x0, this.nx), ie = f(x1, this.x0, this.nx); i <= ie; i++) this.a.push(j * this.nx + i), this.b.push(id);
+  }
+  done() {
+    const n = this.nx * this.nz,
+      c = new Uint32Array(n + 1);
+    for (const k of this.a) c[k + 1]++;
+    for (let i = 0; i < n; i++) c[i + 1] += c[i];
+    const at = c.slice(),
+      ids = new Uint32Array(this.b.length);
+    this.a.forEach((k, i) => (ids[at[k]++] = this.b[i]));
+    this.start = c;
+    this.ids = ids;
+    this.a = this.b = null;
+    return this;
+  }
+  in(k) {
+    return k < 0 ? [] : this.ids.subarray(this.start[k], this.start[k + 1]);
+  }
+}
+
+export class City {
+  constructor(buf) {
+    const n = new DataView(buf).getUint32(0, true),
+      h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+    for (const [k, t, off, size] of h.arrays) this[k] = new TYPES[t](buf, 4 + n + off, size);
+    Object.assign(this, h);
+    const { nx, nz, cell } = h,
+      g = (this.high = new Float32Array(nx * nz));
+    for (let j = 0, i = 0; j < nz; j++) for (let k = 0, s = 0; k < nx; k++, i++) g[i] = (s += this.ground[i]) / 10;
+    this.x1 = this.x0 + (nx - 1) * cell;
+    this.z1 = this.z0 + (nz - 1) * cell;
+    this.roadAt = starts(this.roadLen);
+    this.buildAt = starts(this.buildLen);
+    const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),
+      u = 1 / this.unit;
+    // roads, piece by piece: a piece is the number of its first point
+    this.roadOf = new Uint16Array(this.roadPts.length / 2);
+    this.roadBins = bins(BIN);
+    this.roadChunks = bins(CHUNK);
+    const P = this.roadPts;
+    for (let r = 0; r < this.roadLen.length; r++) {
+      const w = this.roadWide[r] / 20;
+      for (let i = this.roadAt[r]; i < this.roadAt[r + 1]; i++) {
+        this.roadOf[i] = r;
+        if (i + 1 === this.roadAt[r + 1]) continue;
+        const a = P[i * 2] * u, b = P[i * 2 + 1] * u, c = P[i * 2 + 2] * u, d = P[i * 2 + 3] * u;
+        const box = [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
+        this.roadChunks.add(i, ...box);
+        if (this.car(r)) this.roadBins.add(i, box[0] - w, box[1] - w, box[2] + w, box[3] + w);
+      }
+    }
+    this.roadBins.done();
+    this.roadChunks.done();
+    this.wallBins = bins(BIN);
+    this.buildChunks = bins(CHUNK);
+    const Q = this.buildPts;
+    for (let b = 0; b < this.buildLen.length; b++) {
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (let i = this.buildAt[b] * 2; i < this.buildAt[b + 1] * 2; i += 2) {
+        x0 = Math.min(x0, Q[i]);
+        x1 = Math.max(x1, Q[i]);
+        z0 = Math.min(z0, Q[i + 1]);
+        z1 = Math.max(z1, Q[i + 1]);
+      }
+      const mx = ((x0 + x1) / 2) * u,
+        mz = ((z0 + z1) / 2) * u;
+      this.buildChunks.add(b, mx, mz, mx, mz);
+      if (this.buildLook[b] < 16) this.wallBins.add(b, x0 * u, z0 * u, x1 * u, z1 * u);
+    }
+    this.wallBins.done();
+    this.buildChunks.done();
+    // things that stand on one spot and stop a car: trees, and what landmarks add
+    this.posts = [];
+    this.postBins = new Map();
+    this.treeChunks = bins(CHUNK);
+    for (let i = 0; i < this.trees.length; i += 2) {
+      const x = this.trees[i] * u, z = this.trees[i + 1] * u;
+      this.treeChunks.add(i, x, z, x, z);
+      this.post(x, z, 0.35);
+    }
+    this.treeChunks.done();
+    this.lampChunks = bins(CHUNK);
+    for (let i = 0; i < this.lamps.length; i += 2) this.lampChunks.add(i, this.lamps[i] * u, this.lamps[i + 1] * u, this.lamps[i] * u, this.lamps[i + 1] * u);
+    this.lampChunks.done();
+    // the pier is a deck above the sea
+    const p = this.pier;
+    this.pierBox = [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))];
+    const land = p.reduce((a, b) => (b[1] < a[1] ? b : a));
+    this.pierHigh = Math.max(4, this.floor(land[0], land[1])) + 0.15;
+  }
+  car(r) {
+    return (this.roadKind[r] & 31) < this.drive;
+  }
+  post(x, z, r) {
+    const k = this.roadBins.cell(x, z),
+      l = this.postBins.get(k);
+    this.posts.push([x, z, r]);
+    l ? l.push(this.posts.length - 1) : this.postBins.set(k, [this.posts.length - 1]);
+  }
+  // the ground as it is drawn: two flat triangles in each square
+  floor(x, z) {
+    const a = Math.min(this.nx - 1.001, Math.max(0, (x - this.x0) / this.cell)),
+      b = Math.min(this.nz - 1.001, Math.max(0, (z - this.z0) / this.cell)),
+      i = a | 0,
+      j = b | 0,
+      u = a - i,
+      v = b - j,
+      k = j * this.nx + i,
+      g = this.high,
+      p = g[k + 1],
+      q = g[k + this.nx];
+    return u + v < 1 ? g[k] + (p - g[k]) * u + (q - g[k]) * v : g[k + this.nx + 1] + (q - g[k + this.nx + 1]) * (1 - u) + (p - g[k + this.nx + 1]) * (1 - v);
+  }
+  onPier(x, z) {
+    const [a, b, c, d] = this.pierBox;
+    return x > a && x < c && z > b && z < d && inside(this.pier, x, z);
+  }
+  // what a car stands on. from: how high it is, so that it can also be below the pier
+  surface(x, z, from = 1e9) {
+    const f = this.floor(x, z);
+    return from > this.pierHigh - 1.5 && this.onPier(x, z) ? Math.max(f, this.pierHigh) : f;
+  }
+  kindAt(x, z) {
+    const i = Math.round((x - this.x0) / this.cell),
+      j = Math.round((z - this.z0) / this.cell);
+    return this.cover[Math.min(this.nz - 1, Math.max(0, j)) * this.nx + Math.min(this.nx - 1, Math.max(0, i))];
+  }
+  // the nearest road for cars: { d, road, x, z, dx, dz } with d the distance from its edge, less than 0 on it
+  road(x, z, far = 0) {
+    const n = Math.ceil(far / BIN),
+      u = 1 / this.unit,
+      P = this.roadPts;
+    let best = null;
+    for (let j = -n; j <= n; j++)
+      for (let i = -n; i <= n; i++)
+        for (const k of this.roadBins.in(this.roadBins.cell(x + i * BIN, z + j * BIN))) {
+          const a = P[k * 2] * u, b = P[k * 2 + 1] * u, dx = P[k * 2 + 2] * u - a, dz = P[k * 2 + 3] * u - b, l = dx * dx + dz * dz || 1e-9,
+            t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / l)),
+            px = a + dx * t, pz = b + dz * t, r = this.roadOf[k],
+            d = Math.hypot(x - px, z - pz) - this.roadWide[r] / 20;
+          if (!best || d < best.d) best = { d, road: r, x: px, z: pz, dx: dx / Math.sqrt(l), dz: dz / Math.sqrt(l) };
+        }
+    return best;
+  }
+  // everything solid within r of a spot: calls hit(nx, nz, depth), pointing away from the thing
+  solid(x, z, r, hit) {
+    const u = 1 / this.unit,
+      Q = this.buildPts,
+      seen = new Set(),
+      ks = new Set([this.wallBins.cell(x - r, z - r), this.wallBins.cell(x + r, z - r), this.wallBins.cell(x - r, z + r), this.wallBins.cell(x + r, z + r)]);
+    for (const k of ks) {
+      for (const b of this.wallBins.in(k)) {
+        if (seen.has(b)) continue;
+        seen.add(b);
+        const s = this.buildAt[b],
+          e = this.buildAt[b + 1];
+        for (let i = s; i < e; i++) {
+          const j = i + 1 < e ? i + 1 : s,
+            ax = Q[i * 2] * u, az = Q[i * 2 + 1] * u, dx = Q[j * 2] * u - ax, dz = Q[j * 2 + 1] * u - az,
+            t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))),
+            nx = x - ax - dx * t, nz = z - az - dz * t, d = Math.hypot(nx, nz);
+          if (d < r && d > 1e-6) hit(nx / d, nz / d, r - d);
+        }
+      }
+      for (const p of this.postBins.get(k) || []) {
+        const [px, pz, pr] = this.posts[p],
+          d = Math.hypot(x - px, z - pz);
+        if (d < r + pr && d > 1e-6) hit((x - px) / d, (z - pz) / d, r + pr - d);
+      }
+    }
+  }
+  indoors(x, z) {
+    const u = this.unit,
+      Q = this.buildPts;
+    for (const b of this.wallBins.in(this.wallBins.cell(x, z))) {
+      let c = false;
+      for (let s = this.buildAt[b], e = this.buildAt[b + 1], i = s, j = e - 1; i < e; j = i++) {
+        const a = Q[i * 2 + 1], d = Q[j * 2 + 1];
+        if (a > z * u !== d > z * u && x * u < ((Q[j * 2] - Q[i * 2]) * (z * u - a)) / (d - a) + Q[i * 2]) c = !c;
+      }
+      if (c) return true;
+    }
+    return false;
+  }
+}
+export function inside(ring, x, z) {
+  let c = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+    if (ring[i][1] > z !== ring[j][1] > z && x < ((ring[j][0] - ring[i][0]) * (z - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) c = !c;
+  return c;
+}

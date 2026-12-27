@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { City, unpack } from '../game/city.js';
+import { Car, TOP } from '../game/car.js';
+import { pilot } from './pilot.js';
+
+const city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))])));
+const LON = -0.157, LAT = 50.831, at = (lon, lat) => [(lon - LON) * 111320 * Math.cos((LAT * Math.PI) / 180), (LAT - lat) * 111200];
+const run = (car, s, inp) => { for (let t = 0; t < s; t += 1 / 60) car.update(1 / 60, inp); };
+
+test('the map has the real city in it', () => {
+  assert.ok(city.buildLen.length > 80000);
+  for (const n of ["King's Road", 'Marine Parade', 'Kingsway', 'London Road', 'Western Road', 'Old Steine', 'Madeira Drive', 'Church Road']) assert.ok(city.names.includes(n), n);
+  const along = new Set(city.route.map(([x, z]) => city.names[city.roadName[city.road(x, z, 32).road]]));
+  for (const n of ['Kingsway', "King's Road", 'Marine Parade']) assert.ok(along.has(n), [...along].join());
+});
+test('hills are inland and the sea is wet', () => {
+  assert.ok(city.floor(...at(-0.15, 50.812)) < -2);
+  assert.ok(city.floor(...at(-0.1137, 50.8285)) > 80); // the racecourse
+});
+test('it speeds up to its top speed, stops, and then goes back', () => {
+  const flat = { ...open, __proto__: null }, car = new Car(flat);
+  run(car, 25, { gas: 1 });
+  assert.ok(car.along > TOP * 0.9 && car.along <= TOP, car.along);
+  run(car, 4, { brake: 1 });
+  assert.ok(car.along <= 0);
+  run(car, 2, { brake: 1 });
+  assert.ok(car.along < -5);
+});
+test('steer right turns to the right', () => {
+  const car = new Car(open);
+  run(car, 1, { gas: 1 });
+  run(car, 1, { gas: 0.5, steer: 1 });
+  assert.ok(car.h > 0.3 && car.x > 0 && car.z < 0);
+});
+test('no speed takes it through a building', () => {
+  let tried = 0;
+  for (let k = 0; k < 300; k++) {
+    const b = (k * 271) % city.buildLen.length, i = city.buildAt[b] * 2, x = city.buildPts[i] / 5, z = city.buildPts[i + 1] / 5, r = city.road(x, z, 32);
+    if (!r || city.indoors(r.x, r.z)) continue;
+    const car = new Car(city);
+    car.put(r.x, r.z, Math.atan2(x - r.x, -(z - r.z)));
+    car.vx = Math.sin(car.h) * TOP, car.vz = -Math.cos(car.h) * TOP;
+    for (let t = 0; t < 90; t++) {
+      car.update(1 / 60, { gas: 1 });
+      assert.ok(!city.indoors(car.x, car.z), `building ${b}`);
+    }
+    tried++;
+  }
+  assert.ok(tried > 200);
+});
+test('driving into the sea is noticed, and it can be put back on a road', () => {
+  const car = new Car(city);
+  car.put(...at(-0.16, 50.8175), Math.PI);
+  run(car, 3, { gas: 1 });
+  assert.ok(car.wet);
+  car.rescue();
+  assert.ok(!car.wet && city.road(car.x, car.z).d < 0);
+});
+test('the pier can be driven on', () => {
+  const car = new Car(city), [x0, z0, x1, z1] = city.pierBox, xs = [];
+  const z = (z0 + z1) / 2;
+  for (let x = x0; x < x1; x++) if (city.onPier(x, z)) xs.push(x);
+  car.put(xs[xs.length >> 1], z, 0);
+  run(car, 0.5, {});
+  assert.equal(car.y, city.pierHigh);
+});
+test('the whole seafront race can be driven, by the real roads', () => {
+  const car = new Car(city), p = pilot(city, car);
+  let t = 0, slow = 0;
+  for (; t < 400 && !p.done; t += 1 / 60) {
+    car.update(1 / 60, p.input());
+    slow = Math.abs(car.along) < 1 && t > 3 ? slow + 1 / 60 : 0;
+    assert.ok(slow < 5, `stuck at gate ${p.gate}, ${car.street}, ${car.x.toFixed()} ${car.z.toFixed()}`);
+    assert.ok(!car.wet);
+  }
+  assert.ok(p.done, 'gate ' + p.gate);
+  console.log(`race driven in ${t.toFixed(0)} s`);
+});
+
+// a flat road without end
+const open = { x0: -1e6, x1: 1e6, z0: -1e6, z1: 1e6, pierHigh: 99, names: [''], roadName: [0], roadKind: [0], roadWide: [100], indoors: () => false, surface: () => 1, floor: () => 1, onPier: () => false, kindAt: () => 1, solid() {}, road: () => ({ d: -5, road: 0, x: 0, z: 0, dx: 0, dz: -1 }) };

@@ -1,0 +1,162 @@
+// How the car drives. Numbers only: metres, seconds, and h, the compass direction it points in (0 north, to the right is more).
+import { clamp } from './tilt.js';
+
+export const TOP = 82; // metres a second: 183 miles an hour
+const GO = 13,
+  STOP = 27,
+  BACK = 10,
+  STEP = 1 / 120;
+//                 road  paving grass wood shingle  sea
+const GROUND = {
+  road: { grip: 8, drag: 0, top: 1 },
+  paving: { grip: 6.5, drag: 0.4, top: 0.9 },
+  grass: { grip: 3.6, drag: 1.8, top: 0.42 },
+  shingle: { grip: 3, drag: 3.2, top: 0.28 },
+};
+const NAMES = ['grass', 'paving', 'grass', 'grass', 'shingle', 'grass'];
+
+export class Car {
+  constructor(city) {
+    this.city = city;
+    this.put(0, 0, 0);
+  }
+  put(x, z, h) {
+    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, still: 0, slip: 0, bump: 0, wet: 0, air: 0, left: 0, on: 'road', along: 0, side: 0, gas: 0 });
+    this.y = this.city.surface(x, z);
+    this.street ??= '';
+    this.safe = { x, z, h };
+  }
+  // on the nearest road, on the left as in Britain, pointing the way it was going
+  rescue(x = this.safe.x, z = this.safe.z, h = this.safe.h) {
+    let r = null;
+    for (const far of [0, 32, 128, 512, 2048]) if ((r = this.city.road(x, z, far))) break;
+    if (!r) return;
+    const one = this.city.roadKind[r.road] & 32,
+      same = Math.sin(h) * r.dx - Math.cos(h) * r.dz >= 0 || one ? 1 : -1,
+      dx = r.dx * same,
+      dz = r.dz * same,
+      off = one ? 0 : this.city.roadWide[r.road] / 40;
+    this.put(r.x + dz * off, r.z - dx * off, Math.atan2(dx, -dz));
+  }
+  update(dt, inp) {
+    this.bump = 0;
+    this.left += Math.min(dt, 0.1);
+    while (this.left >= STEP) {
+      this.left -= STEP;
+      this.step(STEP, inp);
+    }
+  }
+  step(dt, { steer = 0, gas = 0, brake = 0 }) {
+    const c = this.city;
+    this.gas = gas;
+    this.steer += clamp(steer - this.steer, -5 * dt, 5 * dt);
+    const fx = Math.sin(this.h), fz = -Math.cos(this.h), rx = -fz, rz = fx;
+    let v = this.vx * fx + this.vz * fz,
+      s = this.vx * rx + this.vz * rz;
+    const road = c.road(this.x, this.z),
+      onRoad = road && road.d < 0.6,
+      deck = this.y > c.pierHigh - 1 && c.onPier(this.x, this.z);
+    this.on = onRoad ? 'road' : deck ? 'paving' : NAMES[c.kindAt(this.x, this.z)];
+    if (road && road.d < 8 && c.roadName[road.road]) this.street = c.names[c.roadName[road.road]];
+    if (deck) this.street = 'Brighton Palace Pier';
+    const g = GROUND[this.on];
+    if (this.wet) {
+      // in the sea
+      this.wet += dt;
+      this.vx *= 1 - 2.5 * dt;
+      this.vz *= 1 - 2.5 * dt;
+      this.y = Math.max(this.y - 0.9 * dt, -1.6);
+      this.x += this.vx * dt;
+      this.z += this.vz * dt;
+      return;
+    }
+    if (!this.air) {
+      const top = TOP * g.top,
+        slope = (c.surface(this.x + fx * 2, this.z + fz * 2, this.y + 1) - c.surface(this.x - fx * 2, this.z - fz * 2, this.y + 1)) / 4;
+      // speeding up fades towards the top speed; over it, on slower ground, it is held back
+      if (gas) v += gas * GO * (v < 0 ? 1.6 : Math.max(-0.6, 1 - (v / top) ** 2)) * dt;
+      v -= clamp(slope, -0.4, 0.4) * 5 * dt;
+      const roll = (0.5 + 0.012 * Math.abs(v) + g.drag * Math.min(1, Math.abs(v) / 8) + (gas || brake ? 0 : 1.2)) * dt;
+      v = Math.abs(v) < roll && !gas ? 0 : v - Math.sign(v) * roll;
+      if (brake) {
+        if (v > 0.3) {
+          v = Math.max(0, v - brake * STOP * Math.min(1, g.grip / 5) * dt);
+          this.still = 0;
+        } else if ((this.still += dt) > 0.5) v = Math.max(-BACK * brake, v - brake * 7 * dt);
+        else v = Math.min(v, 0);
+      } else this.still = 0;
+      // turning: tight when slow, and no more than the tyres can hold when fast
+      const most = Math.min(Math.abs(v) / 5.5, (g.grip * 2.6) / Math.max(4, Math.abs(v)) + 0.12);
+      this.h += this.steer * most * Math.sign(v) * dt;
+      const loose = brake > 0.4 && Math.abs(this.steer) > 0.5 && v > 14 ? 0.4 : 1;
+      s *= Math.exp(-g.grip * loose * dt);
+      // the speed that a slide takes away mostly comes back forwards
+      this.slip = Math.abs(s);
+      const nx = Math.sin(this.h), nz = -Math.cos(this.h);
+      this.vx = fx * v + rx * s;
+      this.vz = fz * v + rz * s;
+      const v2 = this.vx * nx + this.vz * nz,
+        kept = Math.sign(v2) * Math.sqrt(Math.max(0, v2 * v2 + (Math.abs(v) > Math.abs(v2) ? 0.85 * (v * v - v2 * v2) : 0)));
+      const s2 = this.vx * -nz + this.vz * nx;
+      this.vx = nx * kept - nz * s2;
+      this.vz = nz * kept + nx * s2;
+      v = kept;
+      s = s2;
+    } else this.slip = 0;
+    this.along = v;
+    this.side = s;
+    const was = [this.x, this.z, c.indoors(this.x, this.z)];
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    for (const o of [1.3, -1.2]) this.touch(o);
+    // squeezed between two walls it could be pushed into one: then it stays where it was
+    if (!was[2] && c.indoors(this.x, this.z)) {
+      [this.x, this.z] = was;
+      this.bump = Math.max(this.bump, Math.abs(v));
+      this.vx *= -0.2;
+      this.vz *= -0.2;
+    }
+    const m = 30;
+    if (this.x < c.x0 + m || this.x > c.x1 - m || this.z < c.z0 + m || this.z > c.z1 - m) {
+      this.x = clamp(this.x, c.x0 + m, c.x1 - m);
+      this.z = clamp(this.z, c.z0 + m, c.z1 - m);
+      this.vx *= 0.9;
+      this.vz *= 0.9;
+      this.edge = true;
+    } else this.edge = false;
+    // up and down: it follows the ground, and leaves it where the ground drops away faster than it falls
+    const f = c.surface(this.x, this.z, this.y + 1);
+    this.vy -= 14 * dt;
+    const y = this.y + this.vy * dt;
+    if (y <= f + (this.air ? 0 : 0.06)) {
+      if (this.air > 0.25) this.bump = Math.max(this.bump, -this.vy * 0.6);
+      this.vy = this.air ? 0 : clamp((f - this.y) / dt, -30, 9);
+      this.y = f;
+      this.air = 0;
+    } else {
+      this.y = y;
+      this.air += dt;
+    }
+    if (this.y < -0.15 && c.floor(this.x, this.z) < -0.1) this.wet = dt;
+    if (onRoad && !this.air && this.y > 0.5) this.safe = { x: this.x, z: this.z, h: this.h };
+  }
+  touch(o) {
+    const c = this.city,
+      px = Math.sin(this.h) * o,
+      pz = -Math.cos(this.h) * o;
+    c.solid(this.x + px, this.z + pz, 1, (nx, nz, deep) => {
+      this.x += nx * deep;
+      this.z += nz * deep;
+      // the end that hits is pushed round, so that it slides along a wall
+      this.h += clamp((px * nz - pz * nx) * deep * 0.35, -0.05, 0.05);
+      const n = this.vx * nx + this.vz * nz;
+      if (n >= 0) return;
+      this.vx -= nx * n * 1.25;
+      this.vz -= nz * n * 1.25;
+      const rub = 1 - Math.min(0.5, -n * 0.012);
+      this.vx *= rub;
+      this.vz *= rub;
+      this.bump = Math.max(this.bump, -n);
+    });
+  }
+}

@@ -1,0 +1,371 @@
+// Puts it together: the menu, the pictures, the cameras and what happens in each one.
+import * as THREE from 'three';
+import { fetchCity, CHUNK } from './city.js';
+import { World } from './chunks.js';
+import { Car, TOP } from './car.js';
+import { Traffic } from './traffic.js';
+import { carModel, TrafficView } from './carmodel.js';
+import { landmarks } from './landmarks.js';
+import { sky, sea, SUN, HAZE } from './sky.js';
+import { clamp } from './tilt.js';
+import { set, save, askTilt, tiltWorks, rest, read } from './input.js';
+import { startSound, engine, thump, beep, mute, quiet } from './sound.js';
+
+const $ = id => document.getElementById(id), body = document.body, state = s => (body.dataset.state = s), at = () => body.dataset.state;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
+const PAINTS = ['#1668b8', '#d6d8d8', '#3f9b2f', '#c21a17', '#e8b90c', '#17181a'];
+
+const R = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+R.toneMapping = THREE.ACESFilmicToneMapping;
+R.toneMappingExposure = 0.92;
+R.shadowMap.enabled = true;
+R.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.4, 9000);
+scene.fog = new THREE.FogExp2(HAZE, 0.00062);
+sky(R, scene);
+const waves = sea(scene), sun = new THREE.DirectionalLight('#ffe2b8', 3.3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 420 });
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.35;
+scene.add(sun, sun.target, new THREE.HemisphereLight('#bcd2ea', '#8d8472', 1.15));
+
+// ---- the size of the picture. A phone that cannot keep up gets fewer dots, then simpler shadows, then a shorter view
+let level = +(new URLSearchParams(location.search).get('level') ?? 0), fixed = new URLSearchParams(location.search).has('level');
+const DOTS = [2, 1.6, 1.3, 1.1, 1, 0.8];
+function resize() {
+  R.setPixelRatio(Math.min(devicePixelRatio, DOTS[Math.min(level, DOTS.length - 1)]));
+  R.setSize(innerWidth, innerHeight, false);
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+let slow = 0, frames = 0;
+function pace(ms) {
+  if (fixed || document.hidden || ms > 400) return;
+  slow += ms;
+  if (++frames < 90) return;
+  const mean = slow / frames;
+  slow = frames = 0;
+  if (mean < 25 || level > 7) return;
+  level++;
+  if (level === 3) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  if (level === 6) world.reach = 2.5;
+  if (level === 7) sun.castShadow = false;
+  resize();
+}
+
+let city, world, car, traffic, view, show, tick;
+const eye = { mode: 0, h: 0, x: 0, y: 0, z: 0, shake: 0, lean: 0, dive: 0, tilt: 0, nose: 0 };
+state('load');
+try {
+  city = await fetchCity('data/city.bin', p => ($('load').firstElementChild.style.width = p * 90 + '%'));
+} catch (e) {
+  $('tag').textContent = typeof DecompressionStream === 'undefined' ? 'This browser is too old for the game. Update the phone, or try another browser.' : 'The map did not load. Check the connection and open the page again.';
+  throw e;
+}
+tick = landmarks(city, scene);
+world = new World(city, scene);
+car = new Car(city);
+traffic = new Traffic(city);
+view = new TrafficView(scene);
+show = carModel();
+scene.add(show.root);
+{ // it begins on the seafront, with the i360 and then the pier ahead
+  const [ix, iz] = city.places.i360, d = city.route.map(([x, z]) => Math.abs(Math.hypot(x - ix, z - iz) - 520) + (x > ix ? 9999 : 0)), i = d.indexOf(Math.min(...d)), [a, b] = [city.route[i], city.route[i + 1]];
+  car.rescue((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], a[1] - b[1]));
+}
+for (let i = 0; i < 900 && traffic.cars.length < traffic.want; i++) traffic.spawn(car.x, car.z, 25, car.h);
+
+// ---- the maps: the whole city drawn once, then cut from
+const SC = 0.22, sheet = document.createElement('canvas');
+{
+  sheet.width = (city.x1 - city.x0) * SC;
+  sheet.height = (city.z1 - city.z0) * SC;
+  const g = sheet.getContext('2d'), im = g.createImageData(city.nx - 1, city.nz - 1), C = { 0: [226, 224, 214], 1: [214, 211, 203], 2: [190, 210, 160], 3: [160, 190, 140], 4: [236, 219, 180], 5: [208, 218, 180] };
+  for (let j = 0; j < city.nz - 1; j++) for (let i = 0; i < city.nx - 1; i++) { const q = j * city.nx + i; im.data.set([...(city.high[q] < 0 ? [140, 184, 200] : C[city.cover[q]]), 255], (j * (city.nx - 1) + i) * 4); }
+  const t = document.createElement('canvas');
+  t.width = city.nx - 1;
+  t.height = city.nz - 1;
+  t.getContext('2d').putImageData(im, 0, 0);
+  g.drawImage(t, 0, 0, sheet.width, sheet.height);
+  g.scale(SC, SC);
+  g.translate(-city.x0, -city.z0);
+  const line = ps => { g.beginPath(); ps.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fill(); };
+  g.fillStyle = '#c9b290';
+  line(city.pier);
+  g.lineCap = g.lineJoin = 'round';
+  for (const pass of [0, 1]) for (let r = 0; r < city.roadLen.length; r++) {
+    const k = city.roadKind[r] & 31;
+    if (k > 8) continue;
+    g.lineWidth = (k < 3 ? 17 : k < 6 ? 11 : 6) + (pass ? 0 : 5);
+    g.strokeStyle = pass ? (k < 3 ? '#ffd982' : '#ffffff') : '#a9a698';
+    g.beginPath();
+    for (let i = city.roadAt[r]; i < city.roadAt[r + 1]; i++) g.lineTo(city.roadPts[i * 2] / 5, city.roadPts[i * 2 + 1] / 5);
+    g.stroke();
+  }
+}
+const mini = $('mini').getContext('2d');
+function drawMini() {
+  const g = mini, s = 260, k = 0.42 / SC / (1 + Math.abs(car.along) / 90);
+  g.save();
+  g.fillStyle = '#8cb8c8';
+  g.fillRect(0, 0, s, s);
+  g.translate(s / 2, s * 0.6);
+  g.rotate(-car.h);
+  g.scale(k, k);
+  g.drawImage(sheet, -(car.x - city.x0) * SC, -(car.z - city.z0) * SC);
+  g.fillStyle = '#c2413a';
+  for (const c of traffic.cars) g.fillRect((c.x - car.x) * SC - 1.2, (c.z - car.z) * SC - 1.2, 2.4, 2.4);
+  g.restore();
+  g.fillStyle = '#0b4f8f';
+  g.strokeStyle = '#fff';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(s / 2, s * 0.6 - 15);
+  g.lineTo(s / 2 + 11, s * 0.6 + 12);
+  g.lineTo(s / 2 - 11, s * 0.6 + 12);
+  g.closePath();
+  g.fill();
+  g.stroke();
+}
+// the big map: drag to move, pinch or wheel to zoom, tap to go there
+const big = { x: 0, z: 0, k: 0.2, at: new Map(), moved: 0 };
+function drawBig() {
+  const c = $('big'), d = Math.min(2, devicePixelRatio), g = c.getContext('2d');
+  c.width = innerWidth * d;
+  c.height = innerHeight * d;
+  g.scale(d, d);
+  g.fillStyle = '#8cb8c8';
+  g.fillRect(0, 0, innerWidth, innerHeight);
+  g.translate(innerWidth / 2, innerHeight / 2);
+  const s = big.k / SC;
+  g.drawImage(sheet, (city.x0 - big.x) * big.k, (city.z0 - big.z) * big.k, sheet.width * s, sheet.height * s);
+  g.fillStyle = '#0b4f8f';
+  g.strokeStyle = '#fff';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc((car.x - big.x) * big.k, (car.z - big.z) * big.k, 8, 0, 7);
+  g.fill();
+  g.stroke();
+}
+{
+  const c = $('big'), zoom = f => { big.k = clamp(big.k * f, 0.08, 1.4); drawBig(); };
+  c.addEventListener('pointerdown', e => { big.at.set(e.pointerId, [e.clientX, e.clientY]); if (big.at.size === 1) big.moved = 0; else big.moved = 99; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => {
+    const p = big.at.get(e.pointerId);
+    if (!p) return;
+    const o = [...big.at].find(q => q[0] !== e.pointerId)?.[1], dx = e.clientX - p[0], dy = e.clientY - p[1];
+    if (o) zoom(Math.hypot(e.clientX - o[0], e.clientY - o[1]) / Math.max(20, Math.hypot(p[0] - o[0], p[1] - o[1])));
+    else (big.x -= dx / big.k), (big.z -= dy / big.k);
+    big.moved += Math.hypot(dx, dy);
+    p[0] = e.clientX;
+    p[1] = e.clientY;
+    drawBig();
+  });
+  c.addEventListener('pointercancel', e => big.at.delete(e.pointerId));
+  c.addEventListener('pointerup', e => {
+    if (!big.at.delete(e.pointerId) || big.moved > 9) return;
+    go(big.x + (e.clientX - innerWidth / 2) / big.k, big.z + (e.clientY - innerHeight / 2) / big.k, car.h);
+    play();
+  });
+  c.addEventListener('wheel', e => zoom(Math.exp(-e.deltaY * 0.0015)), { passive: true });
+}
+function go(x, z, h) {
+  car.street = '';
+  car.rescue(clamp(x, city.x0 + 40, city.x1 - 40), clamp(z, city.z0 + 40, city.z1 - 40), h);
+  traffic.cars = traffic.cars.filter(c => Math.hypot(c.x - car.x, c.z - car.z) > 25);
+  for (let i = 0; i < 900 && traffic.cars.length < traffic.want; i++) traffic.spawn(car.x, car.z, 40, car.h);
+  eye.h = car.h;
+  chain = 0;
+}
+
+// ---- gaps: how close, and how many one after another without a crash
+let chain = 0, chainAt = 0, best = +store('bg-best') || 0, gapOff = 0;
+function gap(g, now) {
+  chain = now - chainAt < 7000 ? chain + 1 : 1;
+  chainAt = now;
+  const cm = Math.round(g * 100);
+  $('gap').firstElementChild.textContent = cm < 45 ? 'So close!' : cm < 100 ? 'Tight gap!' : 'Through the gap';
+  let more = `${cm} cm` + (chain > 1 ? `, ${chain} in a row` : '');
+  if (chain > best) { best = chain; store('bg-best', best); if (chain > 3) more += ', your best yet'; }
+  $('gap').lastElementChild.textContent = more;
+  $('gap').classList.add('on');
+  gapOff = now + 1300;
+  beep(500 + Math.min(chain, 12) * 70, 0.12);
+}
+
+// ---- menus
+const press = (box, v) => { for (const b of $(box).children) b.setAttribute('aria-pressed', b.dataset.v === v); };
+const touchy = matchMedia('(pointer: coarse)').matches;
+function how() {
+  body.dataset.way = set.way;
+  press('ways', set.way);
+  press('feels', set.feel);
+  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map.' : set.way === 'tilt' ? 'Turn the phone like a steering wheel. Lean it away from you to go, towards you to stop.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
+}
+$('ways').onclick = e => { if (e.target.dataset.v) (set.way = e.target.dataset.v), save(), how(); };
+$('feels').onclick = e => { if (e.target.dataset.v) (set.feel = e.target.dataset.v), save(), how(); };
+$('f-steer').checked = set.flipSteer;
+$('f-go').checked = set.flipGo;
+$('f-steer').onchange = e => ((set.flipSteer = e.target.checked), save());
+$('f-go').onchange = e => ((set.flipGo = e.target.checked), save());
+$('f-sound').checked = store('bg-sound') !== 'off';
+mute(!$('f-sound').checked);
+$('f-sound').onchange = e => (mute(!e.target.checked), store('bg-sound', e.target.checked ? 'on' : 'off'));
+const dye = c => { show.paint.color.set(c); store('bg-paint', c); press('paints', c); };
+PAINTS.forEach((c, i) => { const b = document.createElement('button'); b.dataset.v = c; b.style.setProperty('--c', c); b.setAttribute('aria-label', ['Blue', 'Silver', 'Green', 'Red', 'Yellow', 'Black'][i]); b.onclick = () => dye(c); $('paints').append(b); });
+dye(PAINTS.includes(store('bg-paint')) ? store('bg-paint') : PAINTS[0]);
+how();
+
+let awake = null, turn = 0;
+const stayAwake = async () => { try { awake = await navigator.wakeLock?.request('screen'); } catch {} };
+const say = h => ($('say').innerHTML = h);
+$('drive').onclick = async () => {
+  startSound();
+  // both must be asked for straight from the tap
+  const asked = touchy && set.way === 'tilt' ? askTilt() : null;
+  if (touchy) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  const ok = await asked;
+  if (asked) {
+    for (let i = 0; ok && i < 15 && !tiltWorks(); i++) await wait(100);
+    if (!ok || !tiltWorks()) {
+      set.way = 'touch';
+      how();
+      say('Tilt is not available here, so use your thumbs');
+      setTimeout(() => say(''), 3200);
+    }
+  }
+  play();
+};
+async function play() {
+  const me = ++turn;
+  stayAwake();
+  if (set.way === 'tilt' && tiltWorks()) {
+    // how it is held now is what counts as level
+    state('hold');
+    for (let i = 3; i; i--) {
+      say(`<big>${i}</big>Hold the phone how you like it`);
+      beep(440);
+      await wait(800);
+      if (me !== turn) return;
+    }
+    rest();
+    beep(880, 0.4);
+    say('');
+  }
+  state('drive');
+}
+function pause() { turn++; say(''); awake?.release?.(); awake = null; state('menu'); $('drive').textContent = 'Drive on'; }
+function openMap() { turn++; say(''); state('map'); Object.assign(big, { x: car.x, z: car.z, k: Math.max(0.2, big.k) }); big.at.clear(); drawBig(); }
+$('b-pause').onclick = pause;
+$('b-cam').onclick = () => (eye.mode = (eye.mode + 1) % 3);
+$('b-back').onclick = () => go(car.x, car.z, car.h);
+$('mini').onclick = openMap;
+$('b-close').onclick = play;
+addEventListener('resize', () => at() === 'map' && drawBig());
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (e.repeat) return;
+  if (at() === 'drive') { if (k === 'c') $('b-cam').click(); if (k === 'r') $('b-back').click(); if (k === 'm') openMap(); if (k === 'escape' || k === 'p') pause(); }
+  else if (at() === 'map' && (k === 'escape' || k === 'm')) play();
+});
+document.addEventListener('visibilitychange', () => { quiet(document.hidden); if (document.hidden && ['drive', 'hold'].includes(at())) pause(); });
+
+// ---- every picture
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), roundTo = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
+let spin = 0, last = performance.now(), t = 0, miniAt = 0, wetFor = 0;
+function pose(dt) {
+  const s = Math.sin(car.h), c = Math.cos(car.h), f = (a, b) => city.surface(car.x + s * a + c * b, car.z - c * a + s * b, car.y + 1.5);
+  const nose = car.air || car.wet ? eye.nose : Math.atan2(f(1.3, 0) - f(-1.3, 0), 2.6), lean = car.air || car.wet ? eye.tilt : Math.atan2(f(0, -0.8) - f(0, 0.8), 1.6);
+  eye.nose = damp(eye.nose, nose, 14, dt);
+  eye.tilt = damp(eye.tilt, lean, 14, dt);
+  eye.dive = damp(eye.dive, clamp((car.gas * 0.6 - (car.braking || 0)) * 0.022, -0.03, 0.02), 7, dt);
+  eye.lean = damp(eye.lean, car.steer * clamp(car.along / 30) * 0.035, 7, dt);
+  show.root.position.set(car.x, car.y + (car.wet ? 0 : 0.14), car.z);
+  show.root.rotation.set(eye.nose, -car.h, -eye.tilt, 'YXZ');
+  show.body.rotation.set(eye.dive, 0, eye.lean);
+  spin += (car.along / 0.35) * dt;
+  for (const w of show.wheels) { w.spin.rotation.x = -spin; if (w.front) w.turn.rotation.y = -car.steer * (0.5 - 0.34 * clamp(car.along / 40)); }
+  show.rear.emissiveIntensity = car.braking > 0.1 ? 3 : 0.5;
+}
+function look(dt) {
+  const v = Math.max(0, car.along), k = clamp(v / TOP), m = eye.mode;
+  show.root.visible = m !== 2;
+  if (at() === 'menu' || at() === 'load') {
+    const a = car.h + 2.5 + Math.sin(t * 0.12) * 0.5, side = innerWidth > innerHeight ? -1.6 : 0, d = innerWidth > innerHeight ? 6 : 8;
+    cam.fov = 45;
+    cam.position.set(car.x + Math.sin(a) * d, car.y + 1.5, car.z - Math.cos(a) * d);
+    cam.lookAt(car.x + Math.cos(a) * side * -1, car.y + (side ? 0.8 : -0.9), car.z + Math.sin(a) * side * -1);
+    cam.updateProjectionMatrix();
+    eye.h = car.h;
+    return;
+  }
+  const going = v > 4 ? Math.atan2(car.vx, -car.vz) : car.h;
+  eye.h = m === 2 ? car.h : damp(eye.h, roundTo(eye.h, going * 0.4 + roundTo(going, car.h) * 0.6), 5.5 + 3 * k, dt);
+  eye.shake = damp(eye.shake, 0, 5, dt);
+  const s = Math.sin(eye.h), c = -Math.cos(eye.h), [back, high, aim] = [[5.6 + k * 1.1, 1.85, 1.05], [9.5 + k * 1.5, 3.6, 1], [-0.75, 1.12, 1]][m], j = () => (Math.random() - 0.5) * (eye.shake + k * k * 0.035);
+  const x = car.x - s * back, z = car.z - c * back, y = m === 2 ? car.y + high : Math.max(car.y + high - Math.sin(eye.nose) * back * 0.75, city.surface(x, z, car.y + 3) + 0.9);
+  eye.y = m === 2 || Math.abs(eye.y - y) > 8 ? y : damp(eye.y, y, 12, dt);
+  cam.position.set(x + j(), eye.y + j(), z + j());
+  cam.lookAt(car.x + s * 14, car.y + aim + Math.sin(eye.nose) * 14 * 0.8, car.z + c * 14);
+  if (m === 2) cam.rotateZ(eye.lean * 0.6);
+  cam.fov = (innerWidth < innerHeight ? 76 : 56) + 26 * k;
+  cam.updateProjectionMatrix();
+}
+const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), upward = new THREE.Vector3().crossVectors(SUN, right), spotAt = new THREE.Vector3();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  if (at() !== 'load') pace(now - last);
+  last = now;
+  if (at() === 'map') return;
+  t += dt;
+  const on = at() === 'drive';
+  if (on) {
+    const i = game.hands ? game.hands() : read(dt);
+    car.braking = i.brake;
+    car.update(dt, i);
+    traffic.update(dt, car);
+    if (traffic.hit > 2 || car.bump > 3) {
+      const h = Math.max(traffic.hit, car.bump);
+      thump(h);
+      eye.shake = Math.min(0.5, h * 0.02);
+      if (traffic.hit > 2 || car.bump > 5) chain = 0;
+      if (h > 6) navigator.vibrate?.(60);
+    }
+    for (const p of traffic.passed) gap(p.gap, now);
+    if (car.wet && (wetFor += dt) > 2.2) { wetFor = 0; go(car.safe.x, car.safe.z, car.safe.h); say(''); }
+    else if (car.wet) say('Splash!');
+  }
+  engine(on ? car : { along: 0, gas: 0, slip: 0 }, dt);
+  pose(dt);
+  look(dt);
+  if (now > gapOff) $('gap').classList.remove('on');
+  tick(t);
+  waves(t);
+  view.update(traffic.cars, city);
+  world.update(car.x, car.z, 4, Math.sin(car.h) * Math.min(1, car.along / 20), -Math.cos(car.h) * Math.min(1, car.along / 20));
+  // the shadows' light follows the car in whole steps of its own dots, so that edges do not crawl
+  const step = 150 / sun.shadow.mapSize.x, ahead = on ? 38 : 0;
+  spotAt.set(car.x + Math.sin(eye.h) * ahead, car.y, car.z - Math.cos(eye.h) * ahead);
+  const a = Math.round(spotAt.dot(right) / step) * step, b = Math.round(spotAt.dot(upward) / step) * step, c = spotAt.dot(SUN);
+  sun.target.position.set(0, 0, 0).addScaledVector(right, a).addScaledVector(upward, b).addScaledVector(SUN, c);
+  sun.position.copy(sun.target.position).addScaledVector(SUN, 220);
+  if (now > miniAt) {
+    miniAt = now + 50;
+    $('mph').textContent = Math.round(Math.abs(car.along) * 2.237);
+    if ($('street').textContent !== car.street) $('street').textContent = car.street;
+    if (on || at() === 'hold') drawMini();
+  }
+  R.render(scene, cam);
+}
+export const game = (window.game = { car, city, world, traffic, eye, go, cam, R, hands: null, get level() { return level; } });
+// the streets round the start are made before the menu shows
+for (let i = 0; i < 400 && world.update(car.x, car.z, 30); i++) if (i % 4 === 0) await wait(0);
+$('load').firstElementChild.style.width = '100%';
+state('menu');
+requestAnimationFrame(n => ((last = n), frame(n)));
