@@ -43,7 +43,7 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
     const parts = Math.ceil(l / 9);
     for (let q = 0; q < parts; q++) {
       const [ex, ez, fx, fz] = [q / parts, (q + 1) / parts].flatMap(t => [ax + (bx - ax) * t, az + (bz - az) * t]), mx = (ex + fx) / 2, mz = (ez + fz) / 2;
-      if (mx < x0 || mz < z0 || mx >= x0 + 256 || mz >= z0 + 256 || C.skate.inside(mx, mz)) continue;
+      if (mx < x0 || mz < z0 || mx >= x0 + 256 || mz >= z0 + 256 || C.skate.inside(mx, mz) || C.bridgeWall(mx, mz)) continue;
       const y0 = y(ex, ez), y1 = y(fx, fz), nx = (fz - ez) / Math.hypot(fx - ex, fz - ez), nz = -(fx - ex) / Math.hypot(fx - ex, fz - ez);
       if (kind === 0) { rail(F, ex - x0, ez - z0, fx - x0, fz - z0, y0 + 0.05, y1 + 0.05, 1.2, SEA, 0.255, 0.49, 5); continue; }
       // a slab with two sides and a top

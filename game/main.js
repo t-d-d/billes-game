@@ -17,7 +17,7 @@ import { sky, sea, SUN, HAZE } from './sky.js';
 import { clamp } from './tilt.js';
 import { set, save, askTilt, tiltWorks, tilt, rest, read, landscape } from './input.js';
 import { scr, fit, place } from './screen.js';
-import { startSound, engine, thump, beep, mute, quiet } from './sound.js';
+import { startSound, engine, thump, splash, beep, mute, quiet } from './sound.js';
 
 const $ = id => document.getElementById(id), body = document.body, state = s => (body.dataset.state = s), at = () => body.dataset.state;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -95,8 +95,8 @@ try {
 tick = landmarks(city, scene);
 world = new World(city, scene);
 // The Level is made the first time it comes near, a little in each picture
-let green = null, greens = null;
-const nearLevel = ms => { if (green === true || Math.hypot(car.x - 1680, car.z - 40) > 900) return; greens ??= park(city, scene, world.mats); const end = performance.now() + ms; do if (greens.next().done) return void (green = true); while (performance.now() < end); };
+let green = null, greens = null, waterOn = null, wetAt = 0;
+const nearLevel = ms => { if (green === true || Math.hypot(car.x - 1680, car.z - 40) > 900) return; greens ??= park(city, scene, world.mats); const end = performance.now() + ms; do { const g = greens.next(); if (g.done) return void ((waterOn = g.value.userData.tick), (green = true)); } while (performance.now() < end); };
 simpler();
 car = new Car(city);
 // without the bus routes there is still a game
@@ -450,6 +450,7 @@ function frame(now) {
   if (now > gapOff) $('gap').classList.remove('on');
   tick(t);
   waves(t);
+  if (waterOn?.(t, car.x, car.z) && on && t > wetAt && Math.abs(car.along) > 1) (wetAt = t + 0.22), splash(Math.min(1, Math.abs(car.along) / 15));
   blots.start();
   if (!car.air && !car.wet) blots.put(car.x, car.y + 0.17, car.z, car.h, eye.nose, show.bike ? 0.75 : 2.55, show.bike ? 2.1 : 5.1);
   // parked cars: close to, they are drawn like the rest of the traffic; the others are looked up again now and then
@@ -488,7 +489,7 @@ function frame(now) {
   }
   R.render(scene, cam);
 }
-export const game = (window.game = { car, city, world, traffic, people, crowd, eye, go, cam, R, hands: null, get level() { return level; } });
+export const game = (window.game = { car, city, world, traffic, people, crowd, eye, go, cam, R, hands: null, get level() { return level; }, get parkDone() { return green === true; } });
 // the streets round the start are made before the menu shows
 for (let i = 0; i < 400 && world.update(car.x, car.z, 30); i++) if (i % 4 === 0) await wait(0);
 nearLevel(4000);

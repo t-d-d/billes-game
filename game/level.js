@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Pen } from './chunks.js';
 import { col, cols, mix } from './paint.js';
 import { GRIT, PLAIN, PAINT, TAR } from './ground.js';
+import { gardens } from './gardens.js';
 import { graffiti, COLS, ROWS, BIG, TAGS, WAVE, FACES, SCRAWL } from './graffiti.js';
 import { SKATE, OVAL, PLAY, HUTS } from './leveldata.js';
 import { BLOCKS, RIM, POOL, PYR, PEAK, TIP, STEPS, DEEP, LIPS, MOON, MOONS, MOONTALL, ground, height, topOf, within, toXZ, toST, pipeAt } from './skate.js';
@@ -13,8 +14,8 @@ const height0 = (s, t) => (within(STEPS, s, t) > 0 ? -0.9 : ground(s, t, true));
 const across = [0.817, 0.577], tread = (a, b, top) => ({ q: [[0, a], [1, a], [1, b], [0, b]].map(([k, d]) => [STEPS[k][0] + across[0] * d, STEPS[k][1] + across[1] * d]), top, step: 1 });
 const STAIRS = [tread(-0.35, 0, 0.004), tread(0, 0.6, -0.3), tread(0.6, 1.2, -0.6)];
 const LIFT = 0.13; // wheels stand this much above what the car drives on
-const CONCRETE = col('#cbc8c0'), STEEL = col('#7d8285'), LIP = col('#8d8c86'), BUFF = col('#d9bd92'), PALE = col('#d8d2c4'), POOLS = col('#8d8468'), MULCH = col('#6f573c'), SOOT = col('#3d342c'), GRAVEL = col('#a39a94'), RUBBER = col('#7fa65a'), SAND = col('#e0cfa4');
-const TIMBER = cols('#8a6a48', '#7b5d3f', '#94744f'), SHINGLE = cols('#6b5446', '#5f4a3e', '#75604f'), RENDER = col('#e9e2d0'), GREENROOF = cols('#7d8b45', '#6e7f3e', '#8a9150'), PANEL = col('#25365c'), GLASS = col('#45565c'), STRAW = cols('#c9a868', '#b8935a', '#d6bb80', '#a98a50'), BUSH = cols('#5f7a3a', '#6d8a42', '#55703a'), LILAC = cols('#8f7cc0', '#a48fd0');
+const CONCRETE = col('#cbc8c0'), STEEL = col('#7d8285'), LIP = col('#8d8c86'), BUFF = col('#cfae92'), RINGS = col('#e6d8b8'), PAVED = col('#a8a29a'), PALE = col('#d8d2c4'), POOLS = col('#8d8468'), MULCH = col('#6f573c'), SOOT = col('#3d342c'), GRAVEL = col('#a39a94'), RUBBER = col('#7fa65a'), SAND = col('#e0cfa4');
+const TIMBER = cols('#8a6a48', '#7b5d3f', '#94744f'), SHINGLE = cols('#6b5446', '#5f4a3e', '#75604f'), RENDER = col('#e9e2d0'), STRAW = cols('#c9a868', '#b8935a', '#d6bb80', '#a98a50'), BUSH = cols('#5f7a3a', '#6d8a42', '#55703a'), LILAC = cols('#8f7cc0', '#a48fd0');
 
 // concrete: pale, stained, with a joint every 3 m, and darker where wheels go over the edge
 function concrete() {
@@ -68,7 +69,7 @@ export function* level(city, scene, mats) {
         }
       }
     }
-    if (i % 6 === 0) yield;
+    yield;
   }
   // its edge, down into the grass
   const sunk = [];
@@ -219,9 +220,10 @@ export function* level(city, scene, mats) {
   // the wide slab from the skatepark down to the water
   const slab = (s0, s1, t0, t1) => (x, z) => { const [s, t] = toST(x, z); return Math.min(s - s0, s1 - s, t - t0, t1 - t); };
   fill([1630, 20, 1690, 90], slab(30.6, 37.4, -42, -1.3), 0.14, PALE, PLAIN, 1.5);
-  fill([1630, 20, 1690, 90], slab(37, 58, -21.6, -16.5), 0.12, PALE, PLAIN, 1.5);
-  const oval = (x, z) => within(OVAL, x, z);
-  fill(around(OVAL), oval, 0.13, BUFF, PLAIN, 1.2), fill(around(OVAL), (x, z) => oval(x, z) - 2.2, 0.14, PALE, PLAIN, 1.2), fill(around(OVAL), (x, z) => oval(x, z) - 3.7, 0.15, POOLS, PLAIN, 1.2);
+  fill([1610, 20, 1690, 90], slab(37, 68.4, -34.6, -16.6), 0.12, PALE, PLAIN, 1.5);
+  const oval = (x, z) => within(OVAL, x, z), rim = (x, z) => { const k = Math.min(1, Math.max(0, (Math.abs(toST(x, z)[0] - 32.3) - 19.5) / 4)); return 1.5 + 1.3 * k * k * (3 - 2 * k); };
+  // the fountain's floor: pinkish outside, one pale ring, grey inside. The water comes from gardens.js
+  fill(around(OVAL, 3.4), (x, z) => oval(x, z) + 3.2, 0.165, BUFF, PLAIN, 1.2), fill(around(OVAL), (x, z) => oval(x, z) - rim(x, z), 0.175, RINGS, PLAIN, 1.2), fill(around(OVAL), (x, z) => oval(x, z) - rim(x, z) - 0.7, 0.185, PAVED, PLAIN, 1.2);
   yield;
   // beds: grasses and shrubs along two sides of the skatepark, dark earth along the third
   const bed = (x, z) => { const d = -within(SKATE, x, z), [s, t] = toST(x, z); return Math.min(d, 2.7 - d, t + 1.2); };
@@ -235,60 +237,6 @@ export function* level(city, scene, mats) {
     if (i % 40 === 0) leafy(x, C.floor(x, z), z, 0.6 + mix(i, 5) / 12, 12, BUSH[i % 3]);
     else tuft(x, z, 0.65 + mix(i + 9, 10) / 20, STRAW[i % 4]);
   }
-  // lavender in front of the hedges
-  for (let s = 2; s < 68; s += 0.9) for (const t of [-5.3, -13.4]) { if (s > 30 && s < 38) continue; const [x, z] = toXZ(s + mix(s * 9, 10) / 30, t), y = C.floor(x, z); if (y > 0) for (const o of [0, 0.5]) tuft(x + o, z + o / 2, 0.42, LILAC[mix((s * 7) | 0, 2)]); }
-  yield;
-
-  // ---- the café: a long low timber building with grass and panels on its roof
-  const up = (q, y0, y1, c, k = 1) => q.forEach((p, i) => { const r = q[(i + 1) % q.length], l = Math.hypot(r[0] - p[0], r[1] - p[1]) || 1, n = [(r[1] - p[1]) / l, 0, -(r[0] - p[0]) / l], o = within(q, (p[0] + r[0]) / 2 + n[0] * 0.1, (p[1] + r[1]) / 2 + n[2] * 0.1) < 0 ? 1 : -1, m = Array.isArray(c[0]) ? Math.max(1, Math.round(l / 0.5)) : 1; for (let j = 0; j < m; j++) { const A = [0, 2].map(h => p[h ? 1 : 0] + ((r[h ? 1 : 0] - p[h ? 1 : 0]) * j) / m), B = [0, 2].map(h => p[h ? 1 : 0] + ((r[h ? 1 : 0] - p[h ? 1 : 0]) * (j + 1)) / m); piece(S, [[A[0], y0, A[1]], [B[0], y0, B[1]], [B[0], y1, B[1]], [A[0], y1, A[1]]], [n[0] * o, 0, n[2] * o], m > 1 ? c[mix(i * 97 + j, c.length)] : Array.isArray(c[0]) ? c[0] : c, k); } });
-  const lid = (q, y, c, k = 1) => { for (const t of THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(...v)), [])) piece(S, t.map(i => [q[i][0], y, q[i][1]]), [0, 1, 0], c, k); };
-  {
-    const q = HUTS[0], y = Math.min(...q.map(v => C.floor(...v))), top = y + 3.7;
-    up(q, y - 0.3, top, TIMBER), lid(q, top - 0.12, GREENROOF[0]), up(q, top - 0.05, top + 0.18, TIMBER[1]);
-    // s along it, t across: grass at one end, panels and a strip of glass at the other
-    const at = (s, t, h) => { const [x, z] = toXZ(s, t); return [x, top + h, z]; }, ends = q.map(v => toST(...v)), s0 = Math.min(...ends.map(v => v[0])), s1 = Math.max(...ends.map(v => v[0])), t1 = Math.max(...ends.map(v => v[1]));
-    for (let i = 0; i < 40; i++) { const s = s0 + 11 + mix(i, 100) / 100 * (s1 - s0 - 13), t = t1 - 1 - mix(i + 50, 100) / 100 * 5.5; piece(S, [at(s - 0.9, t - 0.5, -0.1), at(s + 0.9, t - 0.4, -0.1), at(s + 0.7, t + 0.5, -0.1), at(s - 0.8, t + 0.4, -0.1)], [0, 1, 0], GREENROOF[i % 3]); }
-    for (let i = 0; i < 6; i++) for (const j of [0, 1]) piece(S, [at(s0 + 3 + i * 1.7, t1 - 3.2 - j * 1.8, 0.1), at(s0 + 4.6 + i * 1.7, t1 - 3.2 - j * 1.8, 0.1), at(s0 + 4.6 + i * 1.7, t1 - 1.6 - j * 1.8, 0.45), at(s0 + 3 + i * 1.7, t1 - 1.6 - j * 1.8, 0.45)], [0, 1, 0], PANEL);
-    // windows on the sunny side
-    const [a, b] = [toXZ(s0 + 2, Math.min(...ends.map(v => v[1])) - 0.06), toXZ(s1 - 15.5, Math.min(...ends.map(v => v[1])) - 0.06)], n = turn(0, -1);
-    for (let i = 0; i < 8; i++) { const P = k => [a[0] + ((b[0] - a[0]) * k) / 9, a[1] + ((b[1] - a[1]) * k) / 9], c = P(i + 0.06), d = P(i + 0.94); piece(S, [[c[0], y + 0.3, c[1]], [d[0], y + 0.3, d[1]], [d[0], y + 2.6, d[1]], [c[0], y + 2.6, c[1]]], [n[0], 0, n[1]], GLASS); }
-    // tables outside
-    for (let i = 0; i < 9; i++) { const [x, z] = toXZ(s0 + 3 + i * 2.6, Math.min(...ends.map(v => v[1])) - 3 - (i % 2) * 1.6), g = C.floor(x, z); S.box(x, g + 0.75, z, 1.5, 0.06, 0.8, TIMBER[2]), S.box(x, g, z, 0.1, 0.75, 0.1, TIMBER[1]); for (const o of [-0.75, 0.75]) S.box(x, g + 0.42, z + o, 1.5, 0.06, 0.3, TIMBER[0]), S.box(x, g, z + o, 0.8, 0.42, 0.08, TIMBER[1]); }
-  }
-  // two curved shelters with shingle roofs
-  for (const q of HUTS.slice(1, 3)) {
-    const y = Math.min(...q.map(v => C.floor(...v))), n = q.length, e = y + 2.5, grow = (a, b, k) => [a[0] + (a[0] - b[0]) * k, a[1] + (a[1] - b[1]) * k];
-    up(q, y - 0.3, e, RENDER);
-    // the ridge runs half way between the two long sides
-    let best = 0, far = 0;
-    q.forEach((a, i) => { const b = q[(i + 1) % n], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d > 3 && d > far) (far = d), (best = i); });
-    const o = q.slice(best + 1).concat(q.slice(0, best + 1)), m = 8, L = [], M = [];
-    // walk both long sides in equal steps
-    const ends = o.map((v, i) => i).filter(i => Math.hypot(o[i][0] - o[(i + 1) % n][0], o[i][1] - o[(i + 1) % n][1]) > 3), cut = ends[0] < n - 1 ? ends[0] : Math.floor(n / 2) - 1, go = (l, k) => { const d = [0]; l.forEach((v, i) => i && d.push(d[i - 1] + Math.hypot(v[0] - l[i - 1][0], v[1] - l[i - 1][1]))); const w = k * d.at(-1); let i = 1; while (i < l.length - 1 && d[i] < w) i++; const f = (w - d[i - 1]) / (d[i] - d[i - 1] || 1); return [0, 1].map(c => l[i - 1][c] + (l[i][c] - l[i - 1][c]) * f); };
-    const one = o.slice(0, cut + 1), two = o.slice(cut + 1).reverse();
-    for (let i = 0; i <= m; i++) { const a = go(one, i / m), b = go(two, i / m); L.push(grow(a, b, 0.09)), M.push(grow(b, a, 0.09)); }
-    for (let i = 0; i < m; i++) {
-      const r = j => { const f = j === 0 ? 0.25 : j === m ? -0.25 : 0, k = Math.min(m, Math.max(0, j)), a = L[k], b = M[k]; return [(a[0] + b[0]) / 2, e + 1.7 - (f ? 0.1 : 0), (a[1] + b[1]) / 2]; }, c = SHINGLE[i % 3];
-      for (const X of [L, M]) { const s = X[i], t = X[i + 1], R0 = r(i), R1 = r(i + 1); for (let h = 0; h < 4; h++) { const f = k => [s[0] + (R0[0] - s[0]) * k, e - 0.1 + (R0[1] - e + 0.1) * k, s[1] + (R0[2] - s[1]) * k], g = k => [t[0] + (R1[0] - t[0]) * k, e - 0.1 + (R1[1] - e + 0.1) * k, t[1] + (R1[2] - t[1]) * k]; piece(S, [f(h / 4), g(h / 4), g((h + 1) / 4), f((h + 1) / 4)], [0, 1, 0], SHINGLE[mix(i * 5 + h, 3)], 0.95 + h * 0.03); } }
-    }
-    for (const i of [0, m]) piece(S, [[L[i][0], e - 0.1, L[i][1]], [M[i][0], e - 0.1, M[i][1]], [(L[i][0] + M[i][0]) / 2, e + 1.6, (L[i][1] + M[i][1]) / 2]], [i ? L[m][0] - L[m - 1][0] : L[0][0] - L[1][0], 0, i ? L[m][1] - L[m - 1][1] : L[0][1] - L[1][1]], SHINGLE[1]);
-  }
-  // the timber frame that curves round the water on the side of the skatepark
-  OVAL.forEach((p, i) => {
-    const q = OVAL[(i + 1) % OVAL.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (l < 0.4) return;
-    let n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l];
-    if (within(OVAL, (p[0] + q[0]) / 2 + n[0] * 0.2, (p[1] + q[1]) / 2 + n[1] * 0.2) > 0) n = [-n[0], -n[1]];
-    const [s, t] = toST(...p), k = n[0] * 0.4297 + n[1] * -0.903, mid = Math.abs(s - 34) < 4.4;
-    if (k < -0.15 || mid) return;
-    for (let d = 0.2; d < l; d += Math.max(0.9, l > 3 ? 1.6 : 0.9)) {
-      const x = p[0] + ((q[0] - p[0]) * d) / l, z = p[1] + ((q[1] - p[1]) * d) / l, y = C.floor(x, z);
-      if ((i + Math.round(d)) % 2 === 0) for (const o of [0.1, 1.5]) S.box(x - n[0] * o, y, z - n[1] * o, 0.13, 2.7, 0.13, TIMBER[1]);
-      for (const h of [2.7]) piece(S, [[x + n[0] * 0.4, y + h, z + n[1] * 0.4], [x - n[0] * 2, y + h, z - n[1] * 2], [x - n[0] * 2, y + h + 0.18, z - n[1] * 2], [x + n[0] * 0.4, y + h + 0.18, z + n[1] * 0.4]], [n[1], 0, -n[0]], TIMBER[0]), piece(S, [[x + n[0] * 0.4, y + h, z + n[1] * 0.4], [x - n[0] * 2, y + h, z - n[1] * 2], [x - n[0] * 2, y + h + 0.18, z - n[1] * 2], [x + n[0] * 0.4, y + h + 0.18, z + n[1] * 0.4]], [-n[1], 0, n[0]], TIMBER[0]);
-    }
-    for (const o of [0.1, 1.5]) { const y0 = C.floor(...p) + 2.58, y1 = C.floor(...q) + 2.58; for (const s of [1, -1]) piece(S, [[p[0] - n[0] * o, y0, p[1] - n[1] * o], [q[0] - n[0] * o, y1, q[1] - n[1] * o], [q[0] - n[0] * o, y1 + 0.16, q[1] - n[1] * o], [p[0] - n[0] * o, y0 + 0.16, p[1] - n[1] * o]], [n[0] * s, 0, n[1] * s], TIMBER[2]); }
-  });
-  yield;
   // ---- the playground: soft green floors, sand, a slide, swings and a climbing net, and beds of flowers
   const play = (x, z) => within(PLAY, x, z);
   for (const [x, z, r, c] of [[1612, 110, 8, RUBBER], [1622, 121, 7, RUBBER], [1650, 124, 8.5, RUBBER], [1641, 132, 6, SAND], [1613, 134, 7, SAND], [1631, 129, 5, RUBBER]]) fill([x - r, z - r, x + r, z + r], (a, b) => Math.min(play(a, b), r * (1 + 0.12 * Math.sin(Math.atan2(b - z, a - x) * 3 + r)) - Math.hypot(a - x, b - z)), 0.07, c, PLAIN, 1.2);
@@ -303,6 +251,7 @@ export function* level(city, scene, mats) {
     if (play(x, z) > 0.5 && near && (!on || on.d > 1)) mix(i, 3) ? leafy(x, C.floor(x, z), z, 0.45, 8, BUSH[i % 3]) : tuft(x, z, 0.5, LILAC[i % 2]);
   }
 
+  const wet = yield* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group });
   const paper = new THREE.MeshLambertMaterial({ vertexColors: true, map: graffiti(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   yield;
   for (const [pen, mat, cast] of [[K, concrete(), true], [R, mats.road, false], [S, mats.solid, true], [F, mats.leaf, true], [D, paper, false]]) {
@@ -314,5 +263,6 @@ export function* level(city, scene, mats) {
   }
   group.traverse(o => o.updateMatrix());
   scene.add(group);
+  group.userData.tick = wet;
   return group;
 }

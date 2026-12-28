@@ -1,5 +1,5 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
-import { Skatepark, toST, within } from './skate.js';
+import { Skatepark, toST, toXZ, within } from './skate.js';
 import { PARK, HUTS, SKATE } from './leveldata.js';
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
@@ -69,6 +69,9 @@ class Bins {
   }
 }
 
+// the two arch bridges beside the fountain, in the measures of skate.js: how far along, and where their middle is
+export const BRIDGES = [43.6, 20.6], MIDDLE = -62.9;
+const LOOKOUT = toXZ(39.6, -91.9); // the wooden tower in the playground
 export class City {
   constructor(buf) {
     const n = new DataView(buf).getUint32(0, true),
@@ -245,14 +248,16 @@ export class City {
       this.sandy.add(r);
       if (this.names[this.roadName[r]] === 'Rose Walk') this.roadWide[r] = 55;
     }
-    // the skatepark has its own lamps, and no seats
-    for (const l of [this.lamps, this.things]) for (let i = 0; i < l.length; i += 2) if (near(l[i] * u, l[i + 1] * u) && within(SKATE, l[i] * u, l[i + 1] * u) > -1.5) l[i] = l[i + 1] = -32000;
+    // the park has its own lamps, and the skatepark no seats
+    for (const l of [this.lamps, this.things]) for (let i = 0; i < l.length; i += 2) if (near(l[i] * u, l[i + 1] * u) && (l === this.lamps ? within(PARK, l[i] * u, l[i + 1] * u) > 2 : within(SKATE, l[i] * u, l[i + 1] * u) > -1.5)) l[i] = l[i + 1] = -32000;
     // these are drawn by hand
     this.byHand = new Set();
-    for (let b = 0; b < this.buildLen.length; b++) { const i = this.buildAt?.[b]; if (i !== undefined && HUTS.slice(0, 3).some(h => h.some(q => Math.hypot(q[0] - this.buildPts[i * 2] * u, q[1] - this.buildPts[i * 2 + 1] * u) < 0.4))) this.byHand.add(b); }
+    for (let b = 0; b < this.buildLen.length; b++) { const i = this.buildAt?.[b]; if (i !== undefined && HUTS.slice(0, 3).some(h => h.some(q => Math.hypot(q[0] - this.buildPts[i * 2] * u, q[1] - this.buildPts[i * 2 + 1] * u) < 0.4)) || (i !== undefined && Math.hypot(this.buildPts[i * 2] * u - LOOKOUT[0], this.buildPts[i * 2 + 1] * u - LOOKOUT[1]) < 3)) this.byHand.add(b); }
   }
   // the young trees along the hedges by the skatepark
   smallTree(x, z) { if (x < 1610 || x > 1720 || z < 5 || z > 75) return false; const [s, t] = toST(x, z); return s > -12 && s < 80 && t > -26 && t < 1; }
+  // the walls of the two old bridges by the fountain are drawn with it
+  bridgeWall(x, z) { if (!this.inLevel(x, z)) return false; const [s, t] = toST(x, z); return t < -56 && t > -70 && s > 15 && s < 49; }
   inLevel(x, z) { return x > 1580 && x < 1826 && z > -84 && z < 196 && within(PARK, x, z) > -6; }
   // how wide the cycle lane is outside the part of a road for cars. side: 1 right, -1 left, as the road's points go
   lane(r, side) {
@@ -326,8 +331,14 @@ export class City {
       const y = this.skate.y(x, z);
       if (y !== null) return y;
     }
-    const f = this.floor(x, z);
+    const f = this.floor(x, z) + this.bridge(x, z);
     return from > this.pierHigh - 1.5 && this.onPier(x, z) ? Math.max(f, this.pierHigh) : f;
+  }
+  // how high the way over an arch bridge stands above the ground
+  bridge(x, z) {
+    if (x < 1625 || x > 1668 || z < 70 || z > 108) return 0;
+    const [s, t] = toST(x, z), d = Math.abs(t - MIDDLE), k = Math.min(1, Math.max(0, (3.3 - d) / 2.1));
+    return d < 5 && BRIDGES.some(b => Math.abs(s - b) < 1.6) ? Math.min(((5 - d) / 2.75) * 1.42, 0.878 + 1.085 * k * (1 - k / 2)) : 0;
   }
   kindAt(x, z) {
     const i = Math.round((x - this.x0) / this.cell),

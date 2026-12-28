@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { City, unpack } from '../game/city.js';
+import { BRIDGES, City, MIDDLE, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
 import { DEEP, POOL, RIM, height, pipeAt, toXZ, within } from '../game/skate.js';
 import { PARK } from '../game/leveldata.js';
@@ -66,6 +66,25 @@ test('the jump button turns the bikes half round in the air and puts them back o
 
 test('nothing stands in the skatepark that belongs in a street', () => {
   for (const l of [city.trees, city.lamps, city.things]) for (let i = 0; i < l.length; i += 2) assert.ok(!S.inside(l[i] * u, l[i + 1] * u));
+});
+
+test('the fountain can be ridden through from end to end, and the way in to the playground is open', () => {
+  for (const [s0, t0, t1] of [[32.3, -42, -80], [36, -42, -78], [33, -80, -91]]) {
+    const car = new Car(city), [x, z] = toXZ(s0, t0), [X, Z] = toXZ(s0, t1), h = Math.atan2(X - x, z - Z);
+    car.become('dirt'), car.put(x, z, h), (car.vx = Math.sin(h) * 9), (car.vz = -Math.cos(h) * 9);
+    for (let t = 0; t < 600 && Math.hypot(car.x - x, car.z - z) < Math.abs(t1 - t0); t++) car.update(1 / 60, { gas: 0.4 }), assert.ok(car.bump < 1, `${s0} ${t0}`);
+  }
+});
+
+test('both arch bridges can be ridden over from either end, and never throw anything high', () => {
+  for (const s of BRIDGES) for (const what of ['dirt', 'scooter', 'car']) for (const speed of [4, 9, 18, 28]) for (const w of [1, -1]) for (const o of [-0.5, 0, 0.5]) {
+    const car = new Car(city), [x, z] = toXZ(s + o, MIDDLE + 9 * w), [X, Z] = toXZ(s + o, MIDDLE - 9 * w), h = Math.atan2(X - x, z - Z), why = `${s} ${what} ${speed} ${w} ${o}`;
+    car.become(what), car.put(x, z, h), (car.vx = Math.sin(h) * speed), (car.vz = -Math.cos(h) * speed);
+    let top = -9;
+    const y = car.y;
+    for (let t = 0; t < 400 && Math.hypot(car.x - x, car.z - z) < 17; t++) car.update(1 / 60, { gas: 0.35 }), (top = Math.max(top, car.y - y)), assert.ok(car.bump < 1, why);
+    assert.ok(Math.hypot(car.x - x, car.z - z) >= 17 && top > 1.2 && top < 3, why + ' ' + top);
+  }
 });
 
 test('one path goes all the way round The Level, between big trees', () => {

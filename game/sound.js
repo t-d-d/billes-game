@@ -77,6 +77,16 @@ export function thump(hard) {
   s.start(t, Math.random());
   s.stop(t + 0.4);
 }
+// riding through a jet of water
+export function splash(hard) {
+  if (!A) return;
+  const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(), t = A.currentTime;
+  s.buffer = wind.noise;
+  b.type = 'bandpass', b.frequency.value = 2600, b.Q.value = 0.6;
+  g.gain.setValueAtTime(0.12 + 0.2 * hard, t), g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+  s.connect(b).connect(g).connect(out);
+  s.start(t, Math.random()), s.stop(t + 0.45);
+}
 export function beep(f, long = 0.15) {
   if (!A) return;
   const o = A.createOscillator(), g = A.createGain(), t = A.currentTime;

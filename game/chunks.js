@@ -120,7 +120,7 @@ class Pen {
   }
 }
 
-const BUFF = col('#d9bd92'), PALEST = col('#c9c6bc');
+const BUFF = col('#cfae92'), PALEST = col('#c9c6bc');
 export class World {
   constructor(city, scene) {
     this.city = city;
