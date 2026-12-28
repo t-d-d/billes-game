@@ -5,10 +5,10 @@ import { col, cols, mix, paint } from './paint.js';
 import { wallMaterial } from './walls.js';
 import { house } from './house.js';
 import { street } from './street.js';
-import { roadMaterial, groundMaterial, solidMaterial, TAR, LANES, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
+import { roadMaterial, groundMaterial, solidMaterial, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
-const ASPHALT = col('#78787a'), PAVE = col('#a5a29c'), PATH = col('#a39d92'), WHITE = col('#dcdad2');
+const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2');
 // what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
 const leaves = () => paint(1024, 1024, (g, w, h) => {
   let r = 5;
@@ -230,6 +230,13 @@ export class World {
         const clear = (!first || q > 0) && (!last || q < m - 1);
         if (walk) strip(X0, Z0, X1, Z1, w + 4.4, 0.06, PAVE, 1, 0, 3, SLABS, w / 2);
         strip(X0, Z0, X1, Z1, w, lift, color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 ? EDGED : LANES, w / 2);
+        // drains at the kerb, and iron covers in the road
+        if (car && kind < 6 && l / m > 3) {
+          const id = mix(i * 16 + q, 12), dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
+          const lid = (o, a, b, sort) => { for (const [s, t] of [[1, 1], [1, -1], [-1, -1], [1, 1], [-1, -1], [-1, 1]]) { const x = mx + dx * a * s - dz * (o + b * t), z = mz + dz * a * s + dx * (o + b * t); (R.tag = [sort, 128 + b * t * 8, 0, a * s]), R.v(x - x0, C.floor(x, z) + 0.155, z - z0, 0, 1, 0, WHITE, 1, x / 6, z / 6); } };
+          if (id < 4) lid((id & 1 ? 1 : -1) * (w / 2 - 0.2), 0.26, 0.18, DRAIN);
+          if (id > 8) lid((id - 10) * w * 0.17, 0.37, 0.37, COVER);
+        }
         if (car && kind < 6 && clear) {
           const mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2, f = 0.22;
           if (w > 6.4) strip(mx + (X0 - mx) * f * 2, mz + (Z0 - mz) * f * 2, mx + (X1 - mx) * f * 2, mz + (Z1 - mz) * f * 2, 0.16, 0.16, WHITE, 1, 0, 1);

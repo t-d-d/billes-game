@@ -191,12 +191,12 @@ diffuseColor.rgb = tx.rgb * mix(vec3(1.), paintOf, isDoor);
 float tint = smoothstep(.5, .9, tx.a), glassy = tx.a > .12 && tx.a < .3 ? 1. : 0.;
 shine = mix(.92, .06, glassy);
 // weather: grit, stains that run down, and splashes along the bottom
-float grit1 = texture2D(grit, vMapUv * 1.3 + q.z * .137).r, runs = texture2D(grit, vMapUv * vec2(.42, .05) + q.z * .31).g;
-float worn = (.82 + .36 * grit1) * (1.06 - .3 * smoothstep(.45, .9, runs));
+float grit1 = texture2D(grit, vMapUv * .8 + q.z * .137).r, runs = texture2D(grit, vMapUv * vec2(.42, .05) + q.z * .31).g;
+float worn = (.8 + .4 * grit1) * (1.08 - .42 * smoothstep(.4, .9, runs));
 if (q.w < 1.5) worn *= 1. - .3 * smoothstep(.45, .0, vMapUv.y);
 // behind each window something else: a blind half down, a pale room, or nothing
 float who = luck(at.x + q.z * 3.1, at.y * 7.7 + q.z), down = luck(at.y + q.z, at.x * 5.3);
-vec3 room = tx.rgb * (.6 + .9 * who) + vec3(.2, .185, .155) * step(.62, who) * step(1. - down * .55, in1.y + .12) + vec3(.05, .035, .015) * step(who, .12);
+vec3 room = tx.rgb * (.6 + .9 * who) + vec3(.2, .185, .155) * step(.62, who) * step(1. - down * .55, in1.y + .12) + vec3(.05, .035, .015) * step(who, .12) + vec3(.05, .075, .1) * smoothstep(.1, 1., in1.y + .5 * (who - .5));
 diffuseColor.rgb = mix(diffuseColor.rgb * worn, room, glassy);`)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vec3(min(1., max(vColor.r, max(vColor.g, vColor.b)) + .35)), vColor, tint);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = shine;');

@@ -22,6 +22,7 @@ const WALLS = {
 const SLATE = cols('#5b5d63', '#676566', '#54575f', '#6e6660'), TILE = cols('#80503f', '#70493c', '#87584a', '#665650'), FLAT = cols('#8f8c86', '#a19d95', '#83858a'), LEAD = col('#8a8d90');
 const TRIM = col('#f1ece0'), IRON = col('#23272a'), COPPER = col('#5f8f86'), POT = col('#9c6a53'), BRICK = col('#7f5c4e');
 const FLOOR = { regency: 3.5, crescent: 3.2, pavilion: 4.6, church: 1e9 };
+const BOARDS = cols('#23272a', '#8f2f2a', '#c9972c', '#2f5a46'), LEAFY = col('#4c6a34'), CRATE = col('#8a6a45');
 const AWNING = cols('#7d2c2c', '#24483f', '#23395a', '#d9cfb8', '#c08a2c');
 
 // a wall from a to c, its outside to the right of someone looking from c to a
@@ -78,6 +79,14 @@ export function house({ W, S, F }, { b, p, side, lo, hi, look, shop, tall }) {
           const c = AWNING[mix(b + k, AWNING.length)], w = Math.min(4.6, l - t - 0.3), P = (s, o, y) => [a[0] + d[0] * s + n[0] * o, y, a[1] + d[1] * s + n[1] * o], y = base + high * 0.76;
           for (const f of [[P(t + w, 1.5, y - 0.55), P(t, 1.5, y - 0.55), P(t, 0.05, y), P(t + w, 0.05, y)], [P(t, 0.05, y), P(t, 1.5, y - 0.55), P(t + w, 1.5, y - 0.55), P(t + w, 0.05, y)], [P(t + w, 1.5, y - 0.8), P(t, 1.5, y - 0.8), P(t, 1.5, y - 0.55), P(t + w, 1.5, y - 0.55)]]) S.quad(...f, c);
         }
+    }
+    if (shop) for (let t = 1.1, k = 0; t < l - 0.8; t += 3.1, k++) {
+      // what shops put outside: boards, tubs with plants, bins, crates
+      const id = mix(b * 13 + k * 5, 9), P = o => [a[0] + d[0] * t + n[0] * o, base + 0.2, a[1] + d[1] * t + n[1] * o], at = (o, w, h, z, c, up = 0) => { const q = P(o); S.box(q[0], q[1] + up, q[2], w, h, z, c); };
+      if (id === 0) at(0.9, 0.5, 0.95, 0.5, BOARDS[mix(b + k, 4)]), at(0.9, 0.52, 0.06, 0.52, TRIM, 0.95);
+      if (id === 1 || id === 2) at(0.45, 0.6, 0.45, 0.6, POT), at(0.45, 0.62, 0.65, 0.62, LEAFY, 0.42);
+      if (id === 3) at(0.6, 0.5, 1.05, 0.5, IRON), at(0.6, 0.56, 0.1, 0.56, COPPER, 1.05);
+      if (id === 4) at(0.5, 1, 0.35, 0.5, CRATE), at(0.5, 0.9, 0.12, 0.42, BOARDS[mix(b + k, 4)], 0.33);
     }
     const from = shop ? 1 : 0;
     if (look === 'regency' || look === 'crescent' || look === 'metropole') {

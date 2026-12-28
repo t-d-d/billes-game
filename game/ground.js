@@ -54,7 +54,7 @@ export const GRIT = grit();
 
 // sorts of surface, for the road mesh. The other numbers of a tag: how far from the middle of the road in eighths of a
 // metre (128 is the middle), half the road's width in eighths, and paving stones along
-export const TAR = 0, LANES = 1, EDGED = 2, PAINT = 3, SLABS = 4, APRON = 5, PLAIN = 6, PATH = 7;
+export const TAR = 0, LANES = 1, EDGED = 2, PAINT = 3, SLABS = 4, APRON = 5, PLAIN = 6, PATH = 7, DRAIN = 8, COVER = 9;
 
 export function roadMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: GRIT });
@@ -68,11 +68,14 @@ float luck(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 float line(float x, float w) { float f = fwidth(x) + 1e-5; return clamp((w * .5 - abs(x)) / f + .5, 0., 1.) * min(1., w / f); }`)
       .replace('#include <map_fragment>', `
 vec2 w = vMapUv * 6.;
-vec4 near1 = texture2D(map, w / 2.3), wide = texture2D(map, w / 19.), vast = texture2D(map, w.yx / 83.);
+vec4 near1 = texture2D(map, w / 3.1), wide = texture2D(map, w / 19.), vast = texture2D(map, w.yx / 83.);
 float k = floor(vCell.x + .5), lat = (vCell.y - 128.) / 8., mid = vCell.z / 8., al = abs(lat);
 float blot = wide.g * .6 + vast.g * .4;
-vec3 tar = vec3(.155, .158, .163) * (.5 + near1.r) * (.72 + blot * .56);
-tar *= 1. - .26 * wide.b * smoothstep(.5, .75, vast.g);
+// strong grain, pale chips of stone, blotches, and long streaks the way the traffic goes
+float streak = texture2D(map, vec2(lat * .06 + mid * .37, (w.x + w.y) * .006)).g;
+vec3 tar = vec3(.078, .09, .1) * (.02 + 2. * near1.r) * (.66 + blot * .45 + smoothstep(.2, .8, streak) * .5);
+tar += vec3(.12) * smoothstep(.93, 1., wide.a) * smoothstep(.45, .7, near1.a);
+tar *= 1. - 0.42 * wide.b * smoothstep(.5, .75, vast.g);
 vec3 c = vColor;`)
       .replace('#include <color_fragment>', `
 if (k < 2.5) {
@@ -80,7 +83,7 @@ if (k < 2.5) {
   if (k > .5) {
     // where wheels run it is worn smooth and paler, with a dark drip of oil between, and dirt gathers at the edge
     float t = abs(al - mid * .5), d = mid - al;
-    c *= 1. + .13 * exp(-pow((t - .8) / .3, 2.)) - .13 * exp(-pow(t / .34, 2.)) * (.4 + blot);
+    c *= 1. + .13 * exp(-pow((t - .8) / .3, 2.)) - .22 * exp(-pow(t / .34, 2.)) * (.4 + blot);
     c *= 1. - .34 * smoothstep(.5, .0, d);
     if (k > 1.5) c = mix(c, vec3(.52, .36, .07) * (.7 + .5 * near1.r), (line(d - .3, .09) + line(d - .52, .09)) * smoothstep(.12, .5, near1.r * .55 + wide.g * .5) * .85);
   }
@@ -88,16 +91,23 @@ if (k < 2.5) {
   c = mix(tar, vColor * (.75 + .4 * near1.r), smoothstep(.16, .52, near1.r * .5 + wide.g * .55) * .88);
 } else if (k < 6.5) {
   float d = k < 4.5 ? al - mid : al, e = d - .16;
-  c = vColor * (.8 + .4 * near1.r) * (.74 + blot * .5);
+  c = vColor * (.45 + 1.1 * near1.r) * (.42 + blot * .8);
   if (k < 5.5) {
     float row = floor(e / .6), a = vCell.w + .5 * mod(row, 2.), g = max(line(fract(e / .6 + .5) - .5, .03), line(fract(a + .5) - .5, .025));
     if (k < 4.5 && d < .17) {
       // the kerb: long pale stones, and the shadow line under them
-      c = vec3(.4, .39, .37) * (.75 + .5 * near1.r) * (.85 + .3 * blot) * (1. - .5 * line(fract(vCell.w / 1.5 + .5) - .5, .03));
+      c = vec3(.34, .33, .315) * (.55 + .9 * near1.r) * (.85 + .3 * blot) * (1. - .5 * line(fract(vCell.w / 1.5 + .5) - .5, .03));
       c *= 1. - .6 * smoothstep(.05, .0, d) - .35 * smoothstep(.13, .17, d);
-    } else c *= (.88 + .24 * luck(vec2(row, floor(a) + floor(w.x / 7.)))) * (1. - .45 * g);
+    } else c *= (.76 + .48 * luck(vec2(row, floor(a) + floor(w.x / 7.)))) * mix(vec3(1.), mix(vec3(.3), vec3(.3, .42, .18), smoothstep(.45, .7, vast.g)), g);
   }
-} else c = vColor * (.7 + .6 * near1.r) * (.75 + blot * .5);
+} else if (k < 7.5) c = vColor * (.45 + 1.1 * near1.r) * (.55 + blot * .7);
+else if (k < 8.5) c = vec3(.045) * (.5 + near1.r) * (.25 + 1.6 * step(.45, fract(vCell.w * 7.))) * step(.02, abs(lat));
+else {
+  // a round iron cover in its ring
+  float r = length(vec2(lat, vCell.w));
+  if (r > .36) discard;
+  c = vec3(.075, .07, .066) * (.5 + near1.r) * (1. - .6 * line(r - .3, .03)) * (r < .28 ? .75 + .5 * step(.5, fract(lat * 9.)) * step(.5, fract(vCell.w * 9.)) : 1.);
+}
 diffuseColor.rgb = c * (k > 4.5 && k < 5.5 ? max(vColor.r, .0) / .36 : 1.);`);
   };
   return m;
@@ -112,7 +122,7 @@ vec2 w = vMapUv * 8.;
 vec4 near1 = texture2D(map, w / 1.7), wide = texture2D(map, w / 13.), vast = texture2D(map, w.yx / 71.);
 float green = smoothstep(.0, .06, vColor.g - vColor.r * .96), blot = wide.g * .55 + vast.g * .45;`)
       .replace('#include <color_fragment>', `
-vec3 c = vColor * mix(.75 + .5 * near1.r, .2 + 1.5 * near1.r * (.5 + near1.a), green) * (.62 + blot * .72);
+vec3 c = vColor * mix(.5 + near1.r, .02 + 1.9 * near1.r * (.45 + near1.a), green) * (.42 + blot * .85);
 // grass: dry in places, lush in others
 c *= mix(vec3(1.), mix(vec3(1.42, 1.14, .95), vec3(.86, .92, .82), smoothstep(.3, .7, blot)), green);
 diffuseColor.rgb = c;`);

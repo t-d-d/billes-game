@@ -27,15 +27,15 @@ R.toneMappingExposure = 0.92;
 R.shadowMap.enabled = true;
 R.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.4, 9000);
-scene.fog = new THREE.FogExp2(HAZE, 0.00125);
+scene.fog = new THREE.FogExp2(HAZE, 0.0008);
 sky(R, scene);
-const waves = sea(scene), sun = new THREE.DirectionalLight('#fff0d8', 3.1);
+const waves = sea(scene), sun = new THREE.DirectionalLight('#ffebcc', 3.7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 420 });
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.35;
-scene.add(sun, sun.target, new THREE.HemisphereLight('#cfdff0', '#9a958a', 1.5));
+scene.add(sun, sun.target, new THREE.HemisphereLight('#c4d8f0', '#8d8472', 0.95));
 
 // ---- the size of the picture. A phone that cannot keep up gets fewer dots, then simpler shadows, then a shorter view
 // it starts one step better than where it ended last time
@@ -50,15 +50,18 @@ function resize() {
 const refit = () => { if (fit()) { resize(); if (at() === 'map') drawBig(); } };
 addEventListener('resize', refit);
 refit();
-let slow = 0, frames = 0;
+let slow = 0, frames = 0, easy = 0, floor = 0;
 function pace(ms) {
   if (fixed || document.hidden || ms > 400) return;
-  slow += ms;
+  slow += Math.min(ms, 100); // one long stop, while a street is being made, is not a slow phone
   if (++frames < 90) return;
   const mean = slow / frames;
   slow = frames = 0;
-  if (mean < 25 || level > 7) return;
-  level += mean > 45 ? 2 : 1;
+  // with time to spare for a good while it goes back up, but not to where it was too much before
+  easy = mean < 18.5 ? easy + 1 : 0;
+  if (easy > 4 && level > floor) (level -= 1), (easy = 0);
+  else if (mean < 25 || level > 7) return;
+  else (level += mean > 45 ? 2 : 1), (floor = level);
   store('bg-level', level);
   simpler();
   resize();
@@ -68,9 +71,10 @@ function pace(ms) {
 const CROWD = () => (level >= 6 ? 25 : level >= 4 ? 50 : level >= 2 ? 75 : 100);
 function simpler() {
   if (people) (people.want = CROWD()), (crowd.mesh.castShadow = level < 3);
-  if (level >= 3 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-  if (level >= 5) world.reach = 2.5;
-  if (level >= 7) sun.castShadow = false;
+  const dots = level >= 3 ? 1024 : 2048;
+  if (sun.shadow.mapSize.x !== dots) { sun.shadow.mapSize.set(dots, dots); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  world.reach = level >= 5 ? 2.5 : 3.4;
+  sun.castShadow = level < 7;
 }
 
 let city, world, car, traffic, view, show, tick, people, crowd;
