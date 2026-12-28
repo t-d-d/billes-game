@@ -14,7 +14,7 @@ export function worn(m, { seams = '', dirt = 0.5, low = 0.6, grain = 0.1, size =
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vOn,vFace;uniform sampler2D grit;float seam,dusty,wornBy;
-float ln(float d,float w){float f=fwidth(d);return (1.-smoothstep(w,w+f*1.3,abs(d)))*min(1.,w*2.5/max(f,.0001));}
+float ln(float d,float w){float f=fwidth(d)+.00002;return (1.-smoothstep(w,w+f*1.3,abs(d)))*min(1.,w*2.5/max(f,.0001));}
 float in_(float x,float a,float b){float w=fwidth(x)+.0005;return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x));}
 float ring(vec2 p,vec2 r,float w){float k=length(p/r);return ln((k-1.)*min(r.x,r.y),w);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -48,8 +48,8 @@ export function plate(back) {
   c.width = 256; c.height = back === 'square' ? 192 : 56;
   x.fillStyle = back ? '#e3b21f' : '#e4e4de'; x.fillRect(0, 0, 256, 256);
   x.fillStyle = '#16171a'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  if (back === 'square') { x.font = 'bold 92px Arial, sans-serif'; x.fillText('BR16', 128, 54); x.fillText('HTN', 128, 142); }
-  else { x.font = 'bold 50px Arial, sans-serif'; x.fillText('BR16 HTN', 128, 31, 236); }
+  if (back === 'square') { x.font = 'bold 92px Arial, sans-serif'; x.fillText('BR44', 128, 54); x.fillText('HTN', 128, 142); }
+  else { x.font = 'bold 50px Arial, sans-serif'; x.fillText('BR44 HTN', 128, 31, 236); }
   x.strokeStyle = '#4a3f1c'; x.lineWidth = 4; x.strokeRect(1, 1, 254, c.height - 2);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
