@@ -194,7 +194,8 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
   }
   yield;
 
-  // ---- the four ways in from the corners: a green sign, and rough stones along the path
+  // ---- the way in from Union Road, at the north-east corner: a green sign on the left, and rough stones along the path. No other
+  // way in has them
   const board = document.createElement('canvas'), g = board.getContext('2d');
   board.width = 512, board.height = 288;
   g.fillStyle = '#2aa84a', g.fillRect(0, 0, 512, 288);
@@ -205,19 +206,19 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
   g.beginPath(), g.arc(62, 218, 19, 0, 7), g.fill(), g.fillRect(58, 230, 8, 28), g.fillRect(112, 226, 74, 9), g.beginPath(), g.arc(128, 246, 8, 0, 7), g.arc(171, 246, 8, 0, 7), g.fill(), g.beginPath(), g.moveTo(230, 200), g.quadraticCurveTo(254, 238, 230, 256), g.quadraticCurveTo(206, 238, 230, 200), g.fill();
   const face = new THREE.CanvasTexture(board), flat = [], pic = [];
   face.colorSpace = THREE.SRGBColorSpace, face.anisotropy = 4;
-  const ways = [[[105, 87], [41, 40]], [[-75, 153], [41, 40]], [[111, -15], [93, -10]], [[-31, -13], [-16, -10]]];
-  ways.forEach(([a, b], w) => {
+  {
+    const a = [-75, 153], b = [41, 40];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-d[1], d[0]], ins = q => within(PARK, ...toXZ(a[0] + d[0] * q, a[1] + d[1] * q));
     let from = 0;
     while (from < 40 && ins(from) < 5.5) from += 0.5;
     const P = (q, o) => [a[0] + d[0] * q + n[0] * o, a[1] + d[1] * q + n[1] * o], ang = Math.atan2(d[1], d[0]);
     // facing whoever comes in
-    const [s, t] = P(from, 4.6), y = G(s, t)[1];
+    const [s, t] = P(from, -4.6), y = G(s, t)[1];
     for (const o of [-1.02, 1.02]) { const p = [s + n[0] * o, t + n[1] * o]; brick(...p, -0.2, 0.09, 3.15, 0.09, SIGN, 1, ang, y), C.post(...toXZ(...p), 0.12); }
     brick(s, t, 1.72, 0.05, 1.12, 1.98, SIGN, 1, ang, y);
     for (const f of [1, -1]) { const V = (o, h) => { const [x, z] = toXZ(s + n[0] * o - d[0] * 0.04 * f, t + n[1] * o - d[1] * 0.04 * f); return [x, y + h, z]; }, e = 0.97 * f; const q = [V(e, 1.74), V(-e, 1.74), V(-e, 2.82), V(e, 2.82)], A = q[1].map((c, i) => c - q[0][i]), N = turn(-d[0] * f, -d[1] * f), right = A[2] * -1 * N[0] + A[0] * N[1] > 0; const u = right ? [0, 1, 1, 0] : [1, 0, 0, 1], o = right ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]; for (const i of o) flat.push(...q[i]), pic.push(u[i], i > 1 ? 1 : 0); }
-    for (let q = from - 2; q < from + (w < 2 ? 26 : 9); q += 0.72) for (const e of [1, -1]) { const i = Math.round(q * 10) + (e > 0 ? 500 : 0), p = P(q, e * 3.35); if (mix(i, 14)) brick(...p, -0.15, 0.6 + mix(i, 10) / 50, 0.38 + mix(i + 3, 10) / 45, 0.34 + mix(i + 1, 8) / 50, STONE[mix(i, 4)], 0.92 + mix(i, 5) / 40, ang + (mix(i, 11) - 5) / 28); }
-  });
+    for (let q = from - 2; q < from + 26; q += 0.72) for (const e of [1, -1]) { const i = Math.round(q * 10) + (e > 0 ? 500 : 0), p = P(q, e * 3.35); if (mix(i, 14)) brick(...p, -0.15, 0.6 + mix(i, 10) / 50, (e > 0 ? 0.42 : 0.24) + mix(i + 3, 10) / 45, 0.34 + mix(i + 1, 8) / 50, STONE[mix(i, 4)], 0.92 + mix(i, 5) / 40, ang + (mix(i, 11) - 5) / 28); }
+  }
   { const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3)), m.setAttribute('uv', new THREE.Float32BufferAttribute(pic, 2)), m.computeVertexNormals(); const M = new THREE.Mesh(m, new THREE.MeshLambertMaterial({ map: face, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: face, emissiveIntensity: 0.35 })); M.castShadow = false; group.add(M); }
 
   // ---- the way in to the playground: grey railings, an open yellow gate and green boards, with boulders and grasses behind
