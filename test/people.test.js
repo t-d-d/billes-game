@@ -71,3 +71,9 @@ test('cars wait for people on the road, and still get on', () => {
   }
   assert.ok(moving / n > 0.55, `${moving} of ${n} moving`);
 });
+test('people and the rider stay light enough to draw, and far away they are simpler', () => {
+  for (const [file, most] of [['people', [8000, 3400, 2000]], ['rider', [15000]]]) {
+    const b = readFileSync(new URL(`../data/${file}.bin`, import.meta.url)), head = JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)));
+    for (const p of head.people) assert.deepEqual(p.levels.map((l, i) => l.i[1] / 3 < most[i] && l.n < 65536), most.map(() => true), `${p.name}: ${p.levels.map(l => l.i[1] / 3)}`);
+  }
+});

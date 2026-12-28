@@ -1,12 +1,26 @@
 // The rider: a real body in a vest, wide jeans and trainers, whose hands hold the bars and whose feet stay on the pegs while
 // the body leans, shifts and tucks in.
 import * as THREE from 'three';
-import { folk, picture } from './folk.js';
+import { folk, picture, EDGE } from './folk.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const data = folk('rider').catch(() => null);
 let skin;
-const wear = () => (skin ??= new THREE.MeshStandardMaterial({ map: picture('rider'), normalMap: picture('rider-n', false), normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.82, alphaTest: 0.5, side: THREE.DoubleSide }));
+// short hair: the scalp drawn again a few times, further out each time, with only the thickest hairs reaching the outside
+const FUZZ = `float grown=0.;if(vZone<.5){grown=(1.-diffuseColor.a)*2.125;diffuseColor.a=1.;}
+if(vZone>4.5){float up=(vZone-4.5)/5.;grown=clamp((1.-diffuseColor.a)*2.125,0.,1.);
+vec2 at=vMapUv*430.,cell=floor(at),in_=fract(at)-.5;float tall=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453),thin=clamp(fwidth(at.x)*1.2-.35,0.,1.);
+diffuseColor.a=mix(step(up,grown*(.35+.75*tall))*step(length(in_),.62-up*.3),clamp(grown*1.15-up*.95,0.,1.),thin);
+diffuseColor.rgb=vec3(.021,.017,.015)*(.45+1.5*up)*(.75+.5*tall);}`;
+const wear = () => {
+  if (skin) return skin;
+  skin = new THREE.MeshStandardMaterial({ map: picture('rider'), normalMap: picture('rider-n', false), normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.82, alphaTest: 0.5, ...EDGE, side: THREE.DoubleSide });
+  skin.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float zone;varying float vZone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone=zone;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vZone;').replace('#include <map_fragment>', '#include <map_fragment>\n' + FUZZ);
+  };
+  return skin;
+};
 
 // the turn that takes one pair of directions to another: d along, n as near as it can
 const A = new THREE.Matrix4(), x = V(), y = V(), z = V();

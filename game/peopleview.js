@@ -1,9 +1,9 @@
 // What the people look like: a dozen bodies with real faces, hair and clothes, in many colours. Every bone of everybody is
 // worked out here for each picture and goes to the graphics chip as one small table, a row for each person.
 import * as THREE from 'three';
-import { folk, picture } from './folk.js';
+import { folk, picture, living, EDGE } from './folk.js';
 
-const HAIR = ['#1b1512', '#2e2018', '#4a3323', '#7a5836', '#121011', '#6e6a66', '#3d241b', '#a98a58'], TOP = ['#27344a', '#7a2c31', '#cfc8b8', '#3c5443', '#b98d2c', '#1c1d20', '#66717b', '#8f4630', '#4b3a55', '#2a5d63', '#d9d8d3', '#75604a', '#33557f', '#a9525f', '#87967e', '#e3e1da'],
+const HAIR = ['#30251e', '#46321f', '#664a30', '#94703f', '#26211f', '#85807a', '#6b3a22', '#c4a266'], TOP = ['#27344a', '#7a2c31', '#cfc8b8', '#3c5443', '#b98d2c', '#1c1d20', '#66717b', '#8f4630', '#4b3a55', '#2a5d63', '#d9d8d3', '#75604a', '#33557f', '#a9525f', '#87967e', '#e3e1da'],
   LEGS = ['#ffffff', '#c9ccd4', '#6f737c', '#3a3b40', '#d8c8a8', '#8f9ab0', '#ffffff', '#55565c'];
 // who may have which hair
 const DARK = [0, 1, 4], GREY = ['#8d8a86', '#b9b6b0', '#cfccc6'];
@@ -38,14 +38,15 @@ export class PeopleView {
     this.id = id;
     this.parent = d.parent;
     this.kinds = d.people.map(p => {
-      const m = new THREE.MeshLambertMaterial({ map: picture(p.name), alphaTest: 0.42, side: THREE.DoubleSide });
+      const m = new THREE.MeshLambertMaterial({ map: picture(p.name), alphaTest: 0.42, ...EDGE, side: THREE.DoubleSide });
       m.onBeforeCompile = s => {
         s.uniforms.bones = { value: this.table };
-        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + POSE + '\nvarying vec3 vDye;')
+        s.uniforms.shine = { value: p.name === 'afro' ? 0.15 : 1 };
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + POSE + '\nvarying vec3 vDye,vHair;varying float vZone;')
           .replace('#include <beginnormal_vertex>', 'mat4 posed_=posed();vec3 objectNormal=mat3(posed_)*normal;')
           .replace('#include <begin_vertex>', `vec3 transformed=(posed_*vec4(position,1.)).xyz;
-vDye=zone<.5?vec3(1.):zone<1.5?top.rgb:zone<2.5?legs.rgb:zone<3.5?vec3(1.):hair;`);
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDye;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=vDye;');
+vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.rgb:zone<3.5?vec3(1.):hair;`);
+        s.fragmentShader = living(s.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vDye,vHair;').replace('/*dye*/', 'diffuseColor.rgb*=vDye;if(vZone<.5)diffuseColor.rgb=mix(diffuseColor.rgb,vHair*(.55+.5*diffuseColor.g),grown);');
       };
       m.customProgramCacheKey = () => 'people';
       const J = p.joints.map(V), rest = (a, b) => J[id[b]].clone().sub(J[id[a]]).normalize(), to = (v, x, y, z) => new THREE.Quaternion().setFromUnitVectors(v, new THREE.Vector3(x, y, z).normalize());
@@ -83,7 +84,7 @@ vDye=zone<.5?vec3(1.):zone<1.5?top.rgb:zone<2.5?legs.rgb:zone<3.5?vec3(1.):hair;
     const top = n === 'suit' ? pick(['#ffffff', '#8d93a3', '#b7aea4', '#d5dae4'], r(3)) : pick(TOP, r(3));
     return (p.worn = {
       kind, top: col(top), legs: col(p.jog ? '#3a3b42' : n === 'suit' ? '#b8bcc8' : plain ? '#ffffff' : pick(LEGS, r(4))), hair: col(old ? pick(GREY, r(5)) : dark ? HAIR[pick(DARK, r(5))] : pick(HAIR, r(5))),
-      tall: (p.tall * (k.woman ? 1.66 : 1.77)) / k.tall, wide: 0.96 + r(6) * 0.1, phone: !p.jog && r(7) < 0.13, loose: 0.75 + r(8) * 0.5, turn: r(9) * 6,
+      tall: (p.tall * (k.woman ? 1.66 : 1.77)) / k.tall, wide: 0.96 + r(6) * 0.1, phone: !p.jog && r(7) < 0.13, loose: 0.75 + r(8) * 0.5, tone: 0.86 + r(10) * 0.2, turn: r(9) * 6,
     });
   }
   // every joint of one person, into row `row` of the table
@@ -154,7 +155,7 @@ vDye=zone<.5?vec3(1.):zone<1.5?top.rgb:zone<2.5?legs.rgb:zone<3.5?vec3(1.):hair;
       q.mesh.setMatrixAt(i, this.o.matrix);
       if (p.high < 0.1) blots?.put(p.x, p.y + 0.18, p.z, p.h, 0, 0.75, 0.75);
       q.at.top.setXYZW(i, ...w.top, row++);
-      q.at.legs.setXYZW(i, ...w.legs, 1);
+      q.at.legs.setXYZW(i, ...w.legs, w.tone);
       q.at.hair.setXYZ(i, ...w.hair);
       q.mesh.count = i + 1;
     }
