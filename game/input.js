@@ -1,5 +1,6 @@
 // Tilt, thumbs and keys. read() gives the car { steer, gas, brake } whichever is in use.
 import { up, angles, drive, steady, clamp } from './tilt.js';
+import { turned, sense, hold, place } from './screen.js';
 
 const $ = id => document.getElementById(id);
 export const set = { way: 'tilt', feel: 'normal', flipSteer: false };
@@ -12,14 +13,14 @@ try {
 export const save = () => { try { localStorage.setItem('bg-controls', JSON.stringify({ ...set, for: FOR })); } catch {} };
 
 export const tilt = { seen: 0, now: null, rest: { roll: 0 } };
-const turned = () => (typeof window.orientation === 'number' ? (window.orientation + 360) % 360 : (screen.orientation?.angle ?? 0));
-let on = false;
+let on = false, last = null;
 function reading(e) {
   if (e.beta === null || e.gamma === null) return;
   const t = performance.now(), dt = clamp((t - tilt.seen) / 1000, 0.002, 0.1);
   tilt.seen = t;
-  const a = angles(up(e.beta, e.gamma, turned()));
-  tilt.now = tilt.now ? { ...a, roll: steady(tilt.now.roll, a.roll, dt) } : a;
+  last = [e.beta, e.gamma];
+  const over = sense(up(...last), t), a = angles(up(...last, turned()));
+  tilt.now = tilt.now && !over ? { ...a, roll: steady(tilt.now.roll, a.roll, dt) } : a;
 }
 // must be called from a tap: iPhones ask the player first. Says whether tilt may be used
 export async function askTilt() {
@@ -32,6 +33,11 @@ export async function askTilt() {
   if (!on) addEventListener('deviceorientation', reading);
   on = true;
   return true;
+}
+// from now on in landscape. How the phone is held is then seen from there
+export function landscape() {
+  hold(last && up(...last));
+  if (last) tilt.now = angles(up(...last, turned()));
 }
 export const tiltWorks = () => tilt.now && performance.now() - tilt.seen < 1500;
 // how it is held now becomes straight on
@@ -66,8 +72,8 @@ for (const [id, k] of [['go', 'gas'], ['stop', 'brake']]) {
   const s = $('steer'), knob = $('knob');
   let id = null, from = 0;
   const show = () => (knob.style.transform = `translateX(${pads.steer * 46}px)`);
-  s.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; from = e.clientX; s.setPointerCapture?.(id); });
-  s.addEventListener('pointermove', e => { if (e.pointerId !== id) return; pads.steer = clamp((e.clientX - from) / 70, -1, 1); show(); });
+  s.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; from = place(e)[0]; s.setPointerCapture?.(id); });
+  s.addEventListener('pointermove', e => { if (e.pointerId !== id) return; pads.steer = clamp((place(e)[0] - from) / 70, -1, 1); show(); });
   for (const t of ['pointerup', 'pointercancel']) s.addEventListener(t, e => { if (e.pointerId === id) { id = null; pads.steer = 0; show(); } });
 }
 let key = 0;

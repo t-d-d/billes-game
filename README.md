@@ -5,6 +5,8 @@ Drive a fast car, a big scooter or an electric trail bike through traffic in the
 - **Steer:** tilt the phone left or right, like a steering wheel. A little tilt steers a little, and level is straight on. The arrows at the top make any other way of holding it straight. Tilt settings in the menu has a gentler and a sharper choice.
 - **Go and stop:** Go is under the right thumb, Stop under the left. Hold Stop to reverse.
 - **Wheelie:** on the bikes, tap the button beside Go or slide onto it, or press E. The front wheel stays up until you brake or let go of the gas for about a second.
+- **Landscape:** from the first Drive on a phone, the picture stays in landscape. iPhones do not let a page ask for that, so `game/turn.js` and `game/screen.js` turn the picture on the page, and gravity says which way up. An iPhone still shows its own short turning movement unless Portrait Orientation Lock is on.
+- **New versions:** run `node tools/stamp.mjs` before every commit. It gives every changed file a new name and raises the version shown at the foot of the menu. A game that is open picks the new version up when it is next opened or returned to.
 - **Full screen:** the button on the menu or beside the pause button, or F on a computer. An iPhone allows it only for a game started from the Home Screen: in Safari, tap Share, then Add to Home Screen.
 - **No tilt?** Choose Thumbs in the menu to steer by sliding a thumb, or use the arrow keys on a computer. C changes the view, R puts you back on the road, M opens the map.
 - Tap the round map to go to any street.

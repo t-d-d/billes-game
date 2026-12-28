@@ -13,10 +13,27 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Bille's Game">
-<link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="stylesheet" href="style.css?c801ceab15">
+<script>
+// Is there a newer version? Asked when the game opens, and when the player comes back to it: a game on an iPhone's Home
+// Screen stays open for days and has no reload button. The new name in the address gets past every kept copy
+window.VERSION = 14;
+{
+  const look = async () => {
+    try {
+      const { v } = await (await fetch('version.json?' + Date.now(), { cache: 'no-store' })).json(), asked = +new URLSearchParams(location.search).get('v');
+      if (v > window.VERSION && asked < v && document.body.dataset.state !== 'drive') location.replace('./?v=' + v);
+    } catch {}
+  };
+  look();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+  addEventListener('pageshow', e => { if (e.persisted) look(); });
+}
+</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./game/bikes.js":"./game/bikes.js?12d4cd8588","./game/car.js":"./game/car.js?85fb1eb508","./game/carmodel.js":"./game/carmodel.js?30297536b4","./game/chunks.js":"./game/chunks.js?ed500fe010","./game/city.js":"./game/city.js?c192ccf1cb","./game/house.js":"./game/house.js?70d88f5611","./game/input.js":"./game/input.js?1773f848a5","./game/landmarks.js":"./game/landmarks.js?3fe302add5","./game/paint.js":"./game/paint.js?812e6ef0ea","./game/people.js":"./game/people.js?3b2cc170ad","./game/peopleview.js":"./game/peopleview.js?a1d018cd6a","./game/screen.js":"./game/screen.js?569599487d","./game/sky.js":"./game/sky.js?c806fe7ea2","./game/sound.js":"./game/sound.js?d6d43ec96b","./game/street.js":"./game/street.js?bcef798d32","./game/tilt.js":"./game/tilt.js?0e90c731c9","./game/traffic.js":"./game/traffic.js?3c0be5f849","./game/turn.js":"./game/turn.js?38e22ece7c","./game/walls.js":"./game/walls.js?15efd44590","data/city.bin":"./data/city.bin?48342657af","data/buses.json":"./data/buses.json?64e0e2465e"}}</script>
 </head>
 <body data-state="load" data-way="tilt">
+<div id="stage">
 <canvas id="view"></canvas>
 
 <div id="hud">
@@ -51,6 +68,7 @@
       <div class="row" id="paints" aria-label="Colour"></div>
       <p id="how"></p>
       <div class="row full"><button id="m-full">Full screen</button></div>
+      <p id="lock" hidden>The picture stays sideways while you drive. If the iPhone still swings it round for a moment, switch on Portrait Orientation Lock in Control Centre.</p>
       <p id="home" hidden>An iPhone only does this from the Home Screen. Open this page in Safari, tap Share, then Add to Home Screen, and start the game from its new icon.</p>
       <details><summary>Tilt settings</summary>
         <div class="row" id="feels"><button data-v="gentle">Gentle</button><button data-v="normal">Normal</button><button data-v="sharp">Sharp</button></div>
@@ -58,10 +76,11 @@
       </details>
       <label><input type="checkbox" id="f-sound" checked> Sound</label>
     </div>
-    <small>Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://overturemaps.org">Overture Maps Foundation</a>, Microsoft. Heights: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">AWS Terrain Tiles</a>. Bus routes are real, all other traffic and the people are made up.</small>
+    <small>Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://overturemaps.org">Overture Maps Foundation</a>, Microsoft. Heights: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">AWS Terrain Tiles</a>. Bus routes are real, all other traffic and the people are made up. <b id="version"></b></small>
   </div>
 </section>
 <section id="map"><canvas id="big"></canvas><p>Tap a street to go there</p><button id="b-close">Close</button></section>
-<script type="module" src="game/main.js"></script>
+</div>
+<script type="module" src="game/main.js?05f0f728be"></script>
 </body>
 </html>

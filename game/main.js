@@ -11,7 +11,8 @@ import { PeopleView } from './peopleview.js';
 import { landmarks } from './landmarks.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
 import { clamp } from './tilt.js';
-import { set, save, askTilt, tiltWorks, tilt, rest, read } from './input.js';
+import { set, save, askTilt, tiltWorks, tilt, rest, read, landscape } from './input.js';
+import { scr, fit, place } from './screen.js';
 import { startSound, engine, thump, beep, mute, quiet } from './sound.js';
 
 const $ = id => document.getElementById(id), body = document.body, state = s => (body.dataset.state = s), at = () => body.dataset.state;
@@ -41,12 +42,13 @@ let level = +(new URLSearchParams(location.search).get('level') ?? Math.max(0, (
 const DOTS = [2, 1.6, 1.3, 1.1, 1, 0.8];
 function resize() {
   R.setPixelRatio(Math.min(devicePixelRatio, DOTS[Math.min(level, DOTS.length - 1)]));
-  R.setSize(innerWidth, innerHeight, false);
-  cam.aspect = innerWidth / innerHeight;
+  R.setSize(scr.w, scr.h, false);
+  cam.aspect = scr.w / scr.h;
   cam.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
-resize();
+const refit = () => { if (fit()) { resize(); if (at() === 'map') drawBig(); } };
+addEventListener('resize', refit);
+refit();
 let slow = 0, frames = 0;
 function pace(ms) {
   if (fixed || document.hidden || ms > 400) return;
@@ -73,7 +75,7 @@ let city, world, car, traffic, view, show, tick, people, crowd;
 const eye = { mode: 0, h: 0, x: 0, y: 0, z: 0, shake: 0, lean: 0, dive: 0, tilt: 0, nose: 0 };
 state('load');
 try {
-  city = await fetchCity('data/city.bin', p => ($('load').firstElementChild.style.width = p * 90 + '%'));
+  city = await fetchCity(import.meta.resolve('data/city.bin'), p => ($('load').firstElementChild.style.width = p * 90 + '%'));
 } catch (e) {
   $('tag').textContent = typeof DecompressionStream === 'undefined' ? 'This browser is too old for the game. Update the phone, or try another browser.' : 'The map did not load. Check the connection and open the page again.';
   throw e;
@@ -83,7 +85,7 @@ world = new World(city, scene);
 simpler();
 car = new Car(city);
 // without the bus routes there is still a game
-traffic = new Traffic(city, 64, Math.random, await fetch('data/buses.json').then(r => (r.ok ? r.json() : [])).catch(() => []));
+traffic = new Traffic(city, 64, Math.random, await fetch(import.meta.resolve('data/buses.json')).then(r => (r.ok ? r.json() : [])).catch(() => []));
 view = new TrafficView(scene);
 people = new People(city, CROWD());
 crowd = new PeopleView(scene);
@@ -151,12 +153,12 @@ function drawMini() {
 const big = { x: 0, z: 0, k: 0.2, at: new Map(), moved: 0 };
 function drawBig() {
   const c = $('big'), d = Math.min(2, devicePixelRatio), g = c.getContext('2d');
-  c.width = innerWidth * d;
-  c.height = innerHeight * d;
+  c.width = scr.w * d;
+  c.height = scr.h * d;
   g.scale(d, d);
   g.fillStyle = '#8cb8c8';
-  g.fillRect(0, 0, innerWidth, innerHeight);
-  g.translate(innerWidth / 2, innerHeight / 2);
+  g.fillRect(0, 0, scr.w, scr.h);
+  g.translate(scr.w / 2, scr.h / 2);
   const s = big.k / SC;
   g.drawImage(sheet, (city.x0 - big.x) * big.k, (city.z0 - big.z) * big.k, sheet.width * s, sheet.height * s);
   g.fillStyle = '#0b4f8f';
@@ -169,22 +171,23 @@ function drawBig() {
 }
 {
   const c = $('big'), zoom = f => { big.k = clamp(big.k * f, 0.08, 1.4); drawBig(); };
-  c.addEventListener('pointerdown', e => { big.at.set(e.pointerId, [e.clientX, e.clientY]); if (big.at.size === 1) big.moved = 0; else big.moved = 99; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointerdown', e => { big.at.set(e.pointerId, place(e)); if (big.at.size === 1) big.moved = 0; else big.moved = 99; c.setPointerCapture(e.pointerId); });
   c.addEventListener('pointermove', e => {
     const p = big.at.get(e.pointerId);
     if (!p) return;
-    const o = [...big.at].find(q => q[0] !== e.pointerId)?.[1], dx = e.clientX - p[0], dy = e.clientY - p[1];
-    if (o) zoom(Math.hypot(e.clientX - o[0], e.clientY - o[1]) / Math.max(20, Math.hypot(p[0] - o[0], p[1] - o[1])));
+    const o = [...big.at].find(q => q[0] !== e.pointerId)?.[1], [x, y] = place(e), dx = x - p[0], dy = y - p[1];
+    if (o) zoom(Math.hypot(x - o[0], y - o[1]) / Math.max(20, Math.hypot(p[0] - o[0], p[1] - o[1])));
     else (big.x -= dx / big.k), (big.z -= dy / big.k);
     big.moved += Math.hypot(dx, dy);
-    p[0] = e.clientX;
-    p[1] = e.clientY;
+    p[0] = x;
+    p[1] = y;
     drawBig();
   });
   c.addEventListener('pointercancel', e => big.at.delete(e.pointerId));
   c.addEventListener('pointerup', e => {
     if (!big.at.delete(e.pointerId) || big.moved > 9) return;
-    go(big.x + (e.clientX - innerWidth / 2) / big.k, big.z + (e.clientY - innerHeight / 2) / big.k, car.h);
+    const [x, y] = place(e);
+    go(big.x + (x - scr.w / 2) / big.k, big.z + (y - scr.h / 2) / big.k, car.h);
     play();
   });
   c.addEventListener('wheel', e => zoom(Math.exp(-e.deltaY * 0.0015)), { passive: true });
@@ -278,24 +281,29 @@ const toggleFull = () => {
 };
 $('b-full').onclick = $('m-full').onclick = toggleFull;
 document.body.classList.toggle('no-bars', noBars());
+$('version').textContent = 'Version ' + window.VERSION;
+$('lock').hidden = !touchy || !('standalone' in navigator);
 let awake = null, turn = 0;
 const stayAwake = async () => { try { awake = await navigator.wakeLock?.request('screen'); } catch {} };
 const say = h => ($('say').innerHTML = h);
 $('drive').onclick = async () => {
   startSound();
   // both must be asked for straight from the tap
-  const asked = touchy && set.way === 'tilt' ? askTilt() : null;
-  if (touchy && store('bg-full') !== 'off') full(true);
+  const asked = touchy ? askTilt() : null;
+  if (touchy && store('bg-full') !== 'off') await Promise.race([full(true), wait(800)]);
+  // a phone that keeps the page in landscape when asked saves the game the work. Many do not
+  if (touchy) try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch {}
   const ok = await asked;
   if (asked) {
     for (let i = 0; ok && i < 15 && !tiltWorks(); i++) await wait(100);
-    if (!ok || !tiltWorks()) {
+    if (set.way === 'tilt' && (!ok || !tiltWorks())) {
       set.way = 'touch';
       how();
       say('Tilt is not available here, so use your thumbs');
       setTimeout(() => say(''), 3200);
     }
   }
+  if (touchy) landscape(), refit();
   play();
 };
 function play() {
@@ -303,7 +311,7 @@ function play() {
   stayAwake();
   // held well over from the start, as when lying on a sofa
   if (set.way === 'tilt' && tiltWorks() && Math.abs(tilt.now.roll - tilt.rest.roll) > 12) {
-    say('Hold the phone level, or tap the arrows at the top to make this straight');
+    say(Math.abs(tilt.now.roll) > 50 ? 'Turn the phone sideways' : 'Hold the phone level, or tap the arrows at the top to make this straight');
     setTimeout(() => me === turn && say(''), 3500);
   }
   state('drive');
@@ -316,7 +324,6 @@ $('b-mid').onclick = () => { if (!tiltWorks()) return; const me = turn; rest(); 
 $('b-back').onclick = () => go(car.x, car.z, car.h);
 $('mini').onclick = openMap;
 $('b-close').onclick = play;
-addEventListener('resize', () => at() === 'map' && drawBig());
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (e.repeat) return;
@@ -358,7 +365,7 @@ function look(dt) {
   const v = Math.max(0, car.along), k = clamp(v / 82) + (show.bike ? clamp(v / car.ride.top) * 0.3 : 0), near = show.bike ? 0.72 : 1, m = eye.mode;
   show.root.visible = m !== 2;
   if (at() === 'menu' || at() === 'load') {
-    const a = car.h + 2.5 + Math.sin(t * 0.12) * 0.5, side = innerWidth > innerHeight ? -1.6 : 0, d = (innerWidth > innerHeight ? 6 : 8) * (show.bike ? (innerWidth > innerHeight ? 0.72 : 0.95) : 1);
+    const a = car.h + 2.5 + Math.sin(t * 0.12) * 0.5, side = scr.w > scr.h ? -1.6 : 0, d = (scr.w > scr.h ? 6 : 8) * (show.bike ? (scr.w > scr.h ? 0.72 : 0.95) : 1);
     cam.fov = 45;
     cam.position.set(car.x + Math.sin(a) * d, car.y + 1.5, car.z - Math.cos(a) * d);
     cam.lookAt(car.x + Math.cos(a) * side * -1, car.y + (side ? 0.8 : show.bike ? -0.95 : -0.9), car.z + Math.sin(a) * side * -1);
@@ -375,7 +382,7 @@ function look(dt) {
   cam.position.set(x + j(), eye.y + j(), z + j());
   cam.lookAt(car.x + s * 14, car.y + aim + Math.sin(eye.nose) * 14 * 0.8, car.z + c * 14);
   if (m === 2) cam.rotateZ(show.bike ? -eye.lean * 0.55 : eye.lean * 0.6);
-  cam.fov = (innerWidth < innerHeight ? 76 : 56) + 26 * k;
+  cam.fov = (scr.w < scr.h ? 76 : 56) + 26 * k;
   cam.updateProjectionMatrix();
 }
 const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), upward = new THREE.Vector3().crossVectors(SUN, right), spotAt = new THREE.Vector3();
@@ -384,6 +391,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   if (at() !== 'load') pace(now - last);
   last = now;
+  refit();
   if (at() === 'map') return;
   t += dt;
   const on = at() === 'drive';
