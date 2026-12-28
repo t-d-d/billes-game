@@ -1,12 +1,15 @@
 // The two bikes and the person on them, made from numbers like the car. They point north, along -z. No maker's name or logo.
 import * as THREE from 'three';
 import { curve, skin, range } from './carmodel.js';
+import { worn, plate as numberPlate } from './worn.js';
+import { rider as person, helmet } from './rider.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 // many small parts of one material become one, so that a phone draws a bike in about twenty goes and not five hundred
 function pack(o) {
   const by = new Map();
   for (const c of [...o.children]) {
+    if (c.userData.keep) continue;
     if (!c.isMesh) { pack(c); continue; }
     c.updateMatrix();
     const g = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry).applyMatrix4(c.matrix), mats = [c.material].flat();
@@ -27,14 +30,23 @@ function pack(o) {
   }
 }
 const S = o => new THREE.MeshStandardMaterial(o);
-function kit() {
+function kit({ paint = '', dark = '', seat = '', dirt = 0.4 } = {}) {
   const m = {
     paint: new THREE.MeshPhysicalMaterial({ color: '#1668b8', metalness: 0.3, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide }),
     dark: S({ color: '#17181a', roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide }), rubber: S({ color: '#141415', roughness: 0.95 }), seat: S({ color: '#1f2022', roughness: 0.85, side: THREE.DoubleSide }),
     metal: S({ color: '#a9adb0', roughness: 0.32, metalness: 0.85 }), gold: S({ color: '#b08a3c', roughness: 0.35, metalness: 0.7 }), glass: S({ color: '#1b2226', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
     lamp: S({ color: '#eef4f8', roughness: 0.1, emissive: '#dcecff', emissiveIntensity: 1 }), rear: S({ color: '#5a0808', roughness: 0.3, emissive: '#ff1808', emissiveIntensity: 0.5 }),
-    coat: S({ color: '#2b3036', roughness: 0.85 }), jeans: S({ color: '#2c3a50', roughness: 0.95 }), visor: S({ color: '#0a0d10', roughness: 0.06, metalness: 0.5 }), trim: S({ color: '#e9e7df', roughness: 0.7 }),
+    visor: S({ color: '#0a0d10', roughness: 0.06, metalness: 0.5 }), trim: S({ color: '#e9e7df', roughness: 0.7 }),
   };
+  const lid = m.paint.clone(); lid.color = m.paint.color; // the helmet: the same colour, without the gaps and the dust
+  // what use does to them
+  worn(m.paint, { seams: paint, dirt: dirt * 0.8, low: 0.5, grain: 0.03 });
+  worn(m.dark, { seams: dark, dirt, low: 0.6, grain: 0.35, size: 6 });
+  worn(m.seat, { seams: seat, dirt: 0.12, low: 0.2, grain: 0.5, size: 7 });
+  worn(m.rubber, { dirt: 0.16, low: 1.2, grain: 0.4, size: 5 });
+  worn(m.metal, { dirt: 0.2, low: 0.7, grain: 0.3, size: 5 });
+  worn(m.gold, { dirt: 0.3, low: 0.7, grain: 0.15 });
+  m.amber = S({ color: '#c8620a', roughness: 0.25, emissive: '#ff7a00', emissiveIntensity: 0.12 });
   const put = (g, mat, to, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); o.castShadow = true; to.add(o); return o; };
   // a rod from one place to another, thicker or thinner at its ends
   const rod = (a, b, r, mat, to, r2 = r, round = false) => {
@@ -78,39 +90,24 @@ function kit() {
     } else put(new THREE.CylinderGeometry(disc, disc, 0.006, 24).rotateZ(Math.PI / 2), m.metal, spin, wide * 0.5 + 0.02);
     return { turn, spin, r, front };
   };
-  // hip, shoulders, head, and for the right side knee, foot, elbow, hand
-  const rider = ({ hip, neck, head, knee, foot, elbow, hand }) => {
-    const mirror = v => V(-v.x, v.y, v.z), G = new THREE.Group();
-    body.add(G);
-    const chest = neck.clone().lerp(hip, 0.3);
-    rod(hip, chest, 0.145, m.coat, G, 0.175, true).scale.x = 1.15;
-    rod(chest, neck, 0.17, m.coat, G, 0.1, true);
-    rod(hip.clone().add(V(-0.09, 0, 0)), hip.clone().add(V(0.09, 0, 0)), 0.13, m.jeans, G, 0.13, true);
-    for (const f of [v => v, mirror]) {
-      const h = hip.clone().add(f(V(0.1, 0, 0))), s = neck.clone().add(f(V(0.19, -0.06, 0))), [k, t, e, d] = [knee, foot, elbow, hand].map(f);
-      rod(h, k, 0.095, m.jeans, G, 0.07, true);
-      rod(k, t, 0.068, m.jeans, G, 0.05, true);
-      box(0.095, 0.085, 0.27, m.dark, G, t.x, t.y - 0.03, t.z - 0.06);
-      rod(s, e, 0.07, m.coat, G, 0.055, true);
-      rod(e, d, 0.054, m.coat, G, 0.042, true);
-      put(new THREE.SphereGeometry(0.052, 10, 8), m.dark, G, d.x, d.y, d.z);
-    }
-    box(0.3, 0.035, 0.02, m.trim, G, 0, chest.y + 0.02, chest.z + 0.185, -0.2); // a light band across the back
-    const H = new THREE.Group();
-    H.position.copy(head);
-    H.scale.setScalar(0.92);
-    G.add(H);
-    put(new THREE.SphereGeometry(0.142, 20, 16).scale(0.93, 1.05, 1.1), m.paint, H);
-    put(new THREE.SphereGeometry(0.12, 16, 12).scale(0.95, 0.75, 1.1), m.paint, H, 0, -0.06, -0.035);
-    put(new THREE.SphereGeometry(0.1435, 20, 10, Math.PI * 1.17, Math.PI * 0.66, Math.PI * 0.36, Math.PI * 0.22).scale(0.94, 1.05, 1.11), m.visor, H, 0, 0, -0.004);
-    return H;
-  };
+  // the person on it, whose helmet is made here with the bike's own paint
+  const rider = (at, bars) => { const r = person(at, bars); body.add(r.root); helmet({ ...m, paint: lid }, put, r.head); return r.pose; };
   return { m, put, rod, box, beam, sheet, root, body, wheel, rider };
 }
 
 // A big step-through scooter: tall screen, wide front, low footboards, long seat in two steps
 export function scooterModel() {
-  const { m, put, rod, box, root, body, wheel, rider } = kit();
+  const { m, put, rod, box, root, body, wheel, rider } = kit({
+    // gaps between the panels, a grille under the lamps, a vent on each side and a stripe
+    paint: `if(at.z>-.02){seam+=ln(at.y-(.655+.12*at.z),.0028)*step(at.z,.98);seam+=ln(at.z-.62-(at.y-.7)*.5,.0025)*step(.655+.12*at.z,at.y);seam+=ln(at.z-.3+(at.y-.5)*.35,.0025)*step(at.y,.655+.12*at.z);
+float v=in_(at.z-(at.y-.6)*.6,.4,.58)*in_(at.y-.12*at.z,.55,.625);c=mix(c,vec3(.012)+.05*step(.55,fract((at.y-.12*at.z)*62.)),v);
+c=mix(c,vec3(.7,.71,.7),in_(at.y-(.735+.09*at.z),.0,.012)*in_(at.z,.1,.6));}
+else{seam+=ln(at.y-(.9+.28*(at.z+.6)),.0028)*step(at.z,-.44)*step(.06,ax);seam+=ln(at.z+.62+(at.y-.7)*.45,.0025)*step(at.y,.9+.28*(at.z+.6));seam+=ln(ax-.055-.12*max(0.,at.z+.95),.0028)*step(.55,at.y)*step(at.z,-.5);
+c=mix(c,vec3(.01)+.045*step(.5,fract(at.y*52.)),in_(ax,-.1,.105-.5*(.66-at.y))*in_(at.y,.6,.675)*step(at.z,-.8));
+c=mix(c,vec3(.02),(1.-smoothstep(1.,1.06,length(vec2(ax-.135-(at.y-.8)*.35,at.y-.8)/vec2(.118,.05))))*step(at.z,-.7));}`,
+    dark: 'c*=.75+.5*step(.4,fract(at.z*40.))*step(at.y,.31)*step(.2,ax)+.25;',
+    seat: 'seam+=ln(at.z-.43,.003)+ln(ax-.13,.0022)*(.55+.45*step(.4,fract(at.z*70.)));c*=1.-.35*ln(fract(at.z*9.)-.5,.03)*step(ax,.12)*step(.46,at.z);',
+  });
   const top = curve([[-1.02, 0.66], [-0.9, 0.86], [-0.72, 1.0], [-0.55, 1.06], [-0.42, 0.98], [-0.3, 0.68], [-0.16, 0.62], [-0.02, 0.7], [0.12, 0.775], [0.36, 0.78], [0.47, 0.86], [0.85, 0.9], [1.0, 0.86], [1.1, 0.8]]),
     low = curve([[-1.02, 0.6], [-0.85, 0.56], [-0.62, 0.5], [-0.45, 0.24], [-0.3, 0.2], [0.35, 0.22], [0.55, 0.46], [0.8, 0.6], [1.1, 0.75]]),
     wide = curve([[-1.02, 0.05], [-0.92, 0.17], [-0.72, 0.28], [-0.5, 0.34], [-0.36, 0.31], [-0.2, 0.25], [0.1, 0.23], [0.5, 0.24], [0.85, 0.19], [1.1, 0.06]]);
@@ -124,26 +121,37 @@ export function scooterModel() {
     l.rotation.set(0.5, s * -0.45, s * 0.32);
     rod(V(s * 0.2, 1.02, -0.62), V(s * 0.36, 1.24, -0.6), 0.009, m.dark, body);
     put(new THREE.SphereGeometry(0.075, 12, 8).scale(1.1, 0.72, 0.35), m.dark, body, s * 0.4, 1.26, -0.6);
-    rod(V(s * 0.17, 0.93, 0.62), V(s * 0.15, 0.97, 1.02), 0.014, m.metal, body); // grab rail
+    rod(V(s * 0.17, 0.93, 0.62), V(s * 0.15, 0.97, 1.02), 0.014, m.dark, body); // grab rail
     rod(V(s * 0.13, 0.29, 0.75), V(s * 0.16, 0.7, 0.62), 0.028, m.metal, body);  // two shocks
   }
   // screen, leaning back
   const screen = put(skin(range(0, 1, 0.1), t => { const w = 0.2 - 0.06 * t * t, h = 1.02 + t * 0.42; return [[w, h], [w * 0.6, h + 0.012], [0, h + 0.015]]; }, () => 'g', ['g']), [m.glass], body);
   screen.geometry.attributes.position.array.forEach((_, i, a) => { if (i % 3 === 2) { const t = a[i], x = a[i - 2]; a[i] = -0.78 + t * 0.24 + x * x * 2.2; } });
   screen.geometry.computeVertexNormals();
-  box(0.3, 0.03, 0.03, m.rear, body, 0, 0.8, 1.06, -0.3);
-  box(0.19, 0.13, 0.012, m.trim, body, 0, 0.57, 1.05, 0.35);
+  // the lamp at the back: a wide wedge with a bright line, an indicator each side, a mudguard with the plate
+  for (const s of [-1, 1]) {
+    const l = put(new THREE.SphereGeometry(0.1, 14, 8).scale(1.05, 0.3, 0.5), m.rear, body, s * 0.085, 0.795, 1.035); l.rotation.set(0.25, s * 0.5, s * 0.2);
+    put(new THREE.SphereGeometry(0.045, 10, 8).scale(1.1, 0.55, 0.8), m.amber, body, s * 0.17, 0.745, 0.985);
+    for (const z of [0.62, 1.02]) rod(V(s * (z < 0.9 ? 0.17 : 0.15), z < 0.9 ? 0.93 : 0.97, z), V(s * 0.12, 0.86, z - 0.03), 0.012, m.dark, body);
+    for (let i = 0; i < 6; i++) box(0.1, 0.008, 0.02, m.rubber, body, s * 0.25, 0.288, -0.4 + i * 0.075);
+  }
+  box(0.2, 0.012, 0.03, m.dark, body, 0, 0.755, 1.05, 0.2);
+  box(0.13, 0.36, 0.014, m.dark, body, 0, 0.6, 1.0, -0.32);
+  { const p = put(new THREE.PlaneGeometry(0.19, 0.145), numberPlate('square'), body, 0, 0.555, 1.064); p.rotation.x = 0.3; p.userData.keep = true; box(0.2, 0.155, 0.008, m.dark, body, 0, 0.555, 1.057, 0.3); }
+  // a cooler and hoses behind the front wheel, a heat shield on the pipe
+  box(0.26, 0.2, 0.03, m.dark, body, 0, 0.42, -0.47, 0.25);
+  rod(V(0.262, 0.385, 0.5), V(0.29, 0.44, 0.85), 0.026, m.metal, body, 0.03);
   rod(V(0.2, 0.33, 0.35), V(0.25, 0.46, 1.0), 0.05, m.dark, body, 0.065);
   rod(V(0.25, 0.462, 1.0), V(0.252, 0.468, 1.03), 0.045, m.metal, body);
   box(0.12, 0.17, 0.62, m.dark, body, -0.14, 0.3, 0.5, -0.03);           // the engine that swings with the wheel
   const f = wheel(0.275, 0.12, -0.76, true), b = wheel(0.276, 0.14, 0.75, false);
   for (const s of [-1, 1]) rod(V(s * 0.09, 0, 0), V(s * 0.09, 0.42, 0.14), 0.02, m.metal, f.turn);
   put(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 20, 1, true, Math.PI * 0.45, Math.PI * 0.85).rotateZ(Math.PI / 2), m.paint, f.turn).rotation.x = 1.45;
-  rod(V(-0.36, 0.79, 0.2), V(0.36, 0.79, 0.2), 0.016, m.dark, f.turn);
-  for (const s of [-1, 1]) rod(V(s * 0.25, 0.79, 0.2), V(s * 0.38, 0.79, 0.23), 0.02, m.rubber, f.turn);
-  const head = rider({ hip: V(0, 0.93, 0.24), neck: V(0, 1.4, 0.1), head: V(0, 1.6, 0.04), knee: V(0.22, 0.83, -0.2), foot: V(0.25, 0.36, -0.22), elbow: V(0.37, 1.1, -0.18), hand: V(0.33, 1.08, -0.54) });
+  rod(V(-0.36, 0.79, 0.25), V(0.36, 0.79, 0.25), 0.016, m.dark, f.turn);
+  for (const s of [-1, 1]) rod(V(s * 0.25, 0.79, 0.25), V(s * 0.38, 0.79, 0.28), 0.02, m.rubber, f.turn);
+  const ride = rider({ hip: V(0, 0.935, 0.12), tip: 0.24, tuck: 0.4, slide: 0.07, grip: V(0.32, 0.79, 0.265), peg: V(0.24, 0.288, -0.24), knees: 0.35, elbows: 0.55, toe: 0, sweep: 0.15 }, f.turn);
   pack(root);
-  return { root, body, wheels: [f, b], paint: m.paint, rear: m.rear, r: 0.276, bike: true, head };
+  return { root, body, wheels: [f, b], paint: m.paint, rear: m.rear, r: 0.276, bike: true, ride };
 }
 
 // carbon fibre: the weave is worked out from the place on the bike
@@ -161,9 +169,10 @@ diffuseColor.rgb=mix(vec3(.02,.021,.024),vec3(.075,.077,.08),w);`);
 // A light electric trail bike: a matt black angular frame round a big battery, long gold forks, a thin striped seat that
 // rises to a pointed tail, wide bars and big wheels with knobbly tyres
 export function dirtModel() {
-  const { m, put, rod, box, beam, sheet, root, body, wheel, rider } = kit();
+  const { m, put, rod, box, beam, sheet, root, body, wheel, rider } = kit({ dirt: 0.4, seat: 'seam+=ln(ax-.075,.0018)*(.4+.6*step(.4,fract(at.z*90.)));' });
   const matt = S({ color: '#202124', roughness: 0.62, metalness: 0.35, side: THREE.DoubleSide }), black = S({ color: '#0d0e0f', roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide }), weave = carbon(),
     white = S({ color: '#e6e5df', roughness: 0.7, side: THREE.DoubleSide }), blue = S({ color: '#1f46b4', roughness: 0.7 }), lime = S({ color: '#8fc21f', roughness: 0.4 });
+  worn(matt, { dirt: 0.4, low: 0.75, grain: 0.3, size: 6 }); worn(black, { dirt: 0.2, low: 0.7, grain: 0.3, size: 6 }); worn(white, { dirt: 0.4, low: 1.3, grain: 0.15 });
   m.disc = S({ color: '#8f8a80', roughness: 0.35, metalness: 0.8, side: THREE.DoubleSide });
   m.gold.color.set('#8d6f35');
   m.seat.roughness = 0.5;
@@ -217,6 +226,17 @@ export function dirtModel() {
   const top = curve([[0.02, 0.86], [0.08, 0.905], [0.2, 0.905], [0.36, 0.945], [0.54, 0.985], [0.6, 0.975]]), thick = curve([[0.02, 0.05], [0.14, 0.12], [0.3, 0.1], [0.6, 0.045]]), wide = curve([[0.02, 0.07], [0.12, 0.11], [0.35, 0.115], [0.6, 0.06]]);
   put(skin(range(0.02, 0.6, 0.0145), z => { const w = wide(z), t = top(z), l = t - thick(z); return [[w * 0.75, l], [w, l + (t - l) * 0.5], [w * 0.9, t - 0.012], [w * 0.55, t], [0, t + 0.004]]; }, (z, j) => (j >= 2 && z > 0.2 && z < 0.53 && ((z - 0.2) % 0.0725) < 0.036 ? 'w' : 's'), ['s', 'w']), [m.seat, white], body);
   sheet([[0.56, 0.955, 0.055], [0.66, 0.985, 0.03], [0.76, 1.01, 0.006]].map(([z, y, w]) => [[-w, y - 0.012, z], [0, y + 0.008, z], [w, y - 0.012, z]]), black, body);
+  // lamp and plate under the tail, cables from the bars, a brake lever by the right foot
+  box(0.07, 0.022, 0.012, m.rear, body, 0, 0.968, 0.66, -0.3);
+  box(0.07, 0.11, 0.008, black, body, 0, 0.915, 0.67, -0.3);
+  { const p = put(new THREE.PlaneGeometry(0.15, 0.115), numberPlate('square'), body, 0, 0.83, 0.71); p.rotation.x = 0.15; p.userData.keep = true; box(0.16, 0.125, 0.006, black, body, 0, 0.83, 0.704, 0.15); }
+  for (const s of [-1, 1]) { put(new THREE.SphereGeometry(0.018, 8, 6), m.amber, body, s * 0.085, 0.9, 0.66); rod(V(0, 0.9, 0.655), V(s * 0.085, 0.9, 0.66), 0.005, black, body); }
+  for (const [a, b, c, d] of [[-0.22, 1.2, -0.36, 0.02], [0.2, 1.2, -0.36, -0.02], [0.05, 1.18, -0.38, 0.035]]) {
+    const path = new THREE.CatmullRomCurve3([L(a, b, -0.31), L(a * 0.7, b - 0.03, c - 0.07), L(d * 2, 1.0, -0.42), L(d, 0.86, -0.37)]);
+    put(new THREE.TubeGeometry(path, 14, 0.005, 5), black, f);
+  }
+  rod(V(0.15, 0.34, 0.16), V(0.2, 0.345, 0.02), 0.007, m.metal, body);
+  for (const [x, y, z] of [[0.142, 0.73, -0.01], [0.142, 0.44, 0.19], [0.13, 0.52, -0.13], [0.13, 0.4, -0.03]]) for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.013, 0.013, 0.012, 6).rotateZ(Math.PI / 2), m.metal, body, s * x, y, z);
   // shock with its spring
   rod(V(0, 0.75, 0.1), V(0, 0.46, 0.29), 0.018, m.gold, body);
   for (let i = 0; i < 7; i++) { const t = 0.3 + i * 0.09, c = put(new THREE.TorusGeometry(0.036, 0.007, 6, 14), black, body, 0, 0.75 - 0.29 * t, 0.1 + 0.19 * t); c.quaternion.setFromUnitVectors(V(0, 0, 1), V(0, -0.29, 0.19).normalize()); }
@@ -224,7 +244,7 @@ export function dirtModel() {
   for (const y of [0.045, -0.045]) rod(V(0.075, 0.36 + y, 0.12), V(0.075, 0.335 + y * 1.6, 0.69), 0.007, m.dark, body);
   put(new THREE.CylinderGeometry(0.085, 0.085, 0.006, 24).rotateZ(Math.PI / 2), m.dark, B.spin, 0.075);
   for (const [to, x, y, z] of [[f, -0.085, 0.02, 0.12], [body, -0.09, 0.42, 0.62]]) { box(0.035, 0.06, 0.05, m.dark, to, x, y, z); for (const d of [-0.012, 0.014]) put(new THREE.SphereGeometry(0.011, 8, 6), lime, to, x - 0.018, y + d, z); }
-  const head = rider({ hip: V(0, 1.03, 0.2), neck: V(0, 1.49, 0.0), head: V(0, 1.68, -0.1), knee: V(0.2, 0.79, -0.06), foot: V(0.21, 0.39, 0.24), elbow: V(0.44, 1.28, 0.0), hand: V(0.345, 1.22, -0.27) });
+  const ride = rider({ hip: V(0, 0.985, 0.3), tip: 0.42, tuck: 0.4, slide: 0.16, grip: L(0.35, 1.203, -0.272), peg: V(0.215, 0.342, 0.22), knees: 0.42, elbows: 1.5, toe: 0.12, sweep: 0.35 }, f);
   pack(root);
-  return { root, body, wheels: [F, B], paint: m.paint, rear: m.rear, r: 0.342, bike: true, head };
+  return { root, body, wheels: [F, B], paint: m.paint, rear: m.rear, r: 0.342, bike: true, ride };
 }

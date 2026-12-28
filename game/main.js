@@ -349,7 +349,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), roundTo = (
 // how far off parked cars are drawn: less on a slower phone
 const PARK = () => (level >= 7 ? 45 : level >= 4 ? 75 : 110);
 let lot = [], parkAt = 0, shift = 0;
-let spin = 0, last = performance.now(), t = 0, miniAt = 0, wetFor = 0;
+let spin = 0, rush = 0, last = performance.now(), t = 0, miniAt = 0, wetFor = 0;
 function pose(dt) {
   const s = Math.sin(car.h), c = Math.cos(car.h), f = (a, b) => city.surface(car.x + s * a + c * b, car.z - c * a + s * b, car.y + 1.5);
   const nose = car.air || car.wet ? eye.nose : Math.atan2(f(1.3, 0) - f(-1.3, 0), 2.6), lean = car.air || car.wet ? eye.tilt : Math.atan2(f(0, -0.8) - f(0, 0.8), 1.6);
@@ -367,13 +367,13 @@ function pose(dt) {
     show.root.position.y += r - (r * cu - back * su);
     show.root.rotation.set(eye.nose + up, -car.h, -eye.lean, 'YXZ');
     show.body.rotation.set(eye.dive * 1.3, 0, 0);
-    show.head.rotation.set(-up * 0.75, -car.steer * 0.3, eye.lean * 0.6);
   } else {
     show.root.rotation.set(eye.nose, -car.h, -eye.tilt, 'YXZ');
     show.body.rotation.set(eye.dive, 0, eye.lean);
   }
   spin += (car.along / show.r) * dt;
   for (const w of show.wheels) { w.spin.rotation.x = -spin; if (w.front) w.turn.rotation.y = -car.steer * (0.5 - 0.34 * clamp(car.along / 40)); }
+  show.ride?.({ lean: eye.lean, steer: car.steer, lift: car.lift, dive: eye.dive * -8, fast: (rush = damp(rush, clamp(car.along / 40) * clamp(car.gas + 0.4), 2.5, dt)), bump: 0 });
   show.rear.emissiveIntensity = car.braking > 0.1 ? 3 : 0.5;
 }
 function look(dt) {

@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('..', import.meta.url)), hash = x => createHa
 export function stamped() {
   const of = f => `./${f}?${hash(read(root + f))}`, imports = { three: './vendor/three.module.min.js' };
   for (const f of readdirSync(root + 'game').filter(f => f.endsWith('.js')).sort()) if (f !== 'main.js') imports['./game/' + f] = of('game/' + f);
-  for (const f of ['data/city.bin', 'data/buses.json']) imports[f] = of(f);
+  for (const f of readdirSync(root + 'data', { recursive: true }).sort()) if (/\.(bin|json|webp|jpg)$/.test(f)) imports['data/' + f] = of('data/' + f);
   const old = read(root + 'index.html', 'utf8'), was = JSON.parse(read(root + 'version.json', 'utf8'));
   const page = v => old
     .replace(/(<script type="importmap">).*?(<\/script>)/s, (_, a, b) => a + JSON.stringify({ imports }) + b)
