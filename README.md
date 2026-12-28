@@ -29,6 +29,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/traffic.js` | The other cars, the buses on their routes, and how close each pass was |
 | `game/city.js` | Opens the map and answers questions about it |
 | `game/chunks.js` | Draws streets, houses and trees near the car |
+| `game/ground.js`, `game/shade.js` | Asphalt, paint, paving and grass, all worked out from one small picture of grit that the game makes itself, and the dark patches under cars and people |
 | `game/walls.js`, `game/house.js` | What each kind of building looks like: windows, shop fronts, bays, balconies and roofs |
 | `game/bikes.js` | The scooter, the trail bike and their rider |
 | `game/people.js`, `game/peopleview.js` | The people on foot: where they walk, how they jump clear, and what they look like |

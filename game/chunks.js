@@ -5,7 +5,7 @@ import { col, cols, mix, paint } from './paint.js';
 import { wallMaterial } from './walls.js';
 import { house } from './house.js';
 import { street } from './street.js';
-import { roadMaterial, groundMaterial, TAR, LANES, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
+import { roadMaterial, groundMaterial, solidMaterial, TAR, LANES, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 const ASPHALT = col('#78787a'), PAVE = col('#a5a29c'), PATH = col('#a39d92'), WHITE = col('#dcdad2');
@@ -14,11 +14,12 @@ const leaves = () => paint(1024, 1024, (g, w, h) => {
   let r = 5;
   const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < 2; k++)
-    for (let i = 0; i < 2600; i++) {
-      const a = rnd() * 6.283, d = Math.sqrt(rnd()), wob = 0.8 + 0.2 * Math.sin(a * (3 + k * 2) + k), x = 256 + 512 * k + Math.cos(a) * d * 226 * wob, y = 252 + Math.sin(a) * d * 226 * wob * (k ? 0.98 : 0.88), l = 70 + (1 - y / 512) * 90 + rnd() * 80 - (1 - d) * 20;
-      g.fillStyle = `rgb(${l * 0.86},${l},${l * 0.55})`;
+    for (let i = 0; i < 3600; i++) {
+      const a = rnd() * 6.283, d = Math.sqrt(rnd()), wob = 0.78 + 0.13 * Math.sin(a * (3 + k * 2) + k) + 0.09 * Math.sin(a * (8 + k * 3) + 2), x = 256 + 512 * k + Math.cos(a) * d * 226 * wob, y = 252 + Math.sin(a) * d * 226 * wob * (k ? 0.98 : 0.88), clump = Math.sin(x * 0.045 + k) * Math.sin(y * 0.06 + k * 2), l = 74 + (1 - y / 512) * 88 + rnd() * 62 + clump * 26;
+      const warm = 0.86 + rnd() * 0.16;
+      g.fillStyle = `rgb(${l * warm},${l},${l * 0.62})`;
       g.beginPath();
-      g.ellipse(x, y, 5 + rnd() * 9, 3 + rnd() * 5, rnd() * 3, 0, 7);
+      g.ellipse(x, y, 3 + rnd() * 6, 2 + rnd() * 3.5, rnd() * 3, 0, 7);
       g.fill();
     }
   g.fillStyle = g.strokeStyle = '#fff';
@@ -113,7 +114,7 @@ export class World {
       road: roadMaterial(),
       wall: wallMaterial(),
       leaf: L({ map: leaves(), alphaTest: 0.45, side: THREE.DoubleSide }),
-      solid: L({}),
+      solid: solidMaterial(),
     };
     // a leaf is lit the same from both sides
     this.mats.leaf.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'));
@@ -259,7 +260,7 @@ export class World {
     yield;
     // trees: a trunk, and pictures of leaves standing across each other
     c = 0;
-    const T = C.trees, bark = col('#5b4c3e'), green = cols('#8b9a5c', '#7c8f55', '#97a062', '#6f8650');
+    const T = C.trees, bark = col('#5b4c3e'), green = cols('#8d9870', '#7f8f69', '#9a9f74', '#758568');
     for (const i of C.treeChunks.in(k)) {
       const x = T[i] * u - x0, z = T[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = 0.75 + mix(i, 100) / 130, g = green[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
       S.box(x, y - 0.3, z, 0.34 * s, 3.6 * s, 0.34 * s, bark);
@@ -267,6 +268,9 @@ export class World {
         const a = mix(i + 9, 100) / 30 + (q * Math.PI) / 3, dx = Math.cos(a) * 3.5 * s, dz = Math.sin(a) * 3.5 * s, lo = y + 1.5 * s, hi = y + 8.6 * s;
         const v = (e, h) => F.v(x + dx * e, h ? hi : lo, z + dz * e, (dx * e) / (9 * s), h ? 0.85 : 0.35, (dz * e) / (9 * s), g, h ? 1.08 : 0.62, kind + (e + 1) / 4, 0.5 + h / 2);
         v(-1, 0), v(1, 0), v(1, 1), v(-1, 0), v(1, 1), v(-1, 1);
+        // and three smaller clumps leaning out, so that no side is flat
+        const b = a + 0.5 + q * 2.1, ex = Math.cos(b), ez = Math.sin(b), r = 2.3 * s, my = y + (4.1 + q * 1.1) * s, w = (e, h) => F.v(x + ex * (1.5 * s - h * r * 0.35) - ez * e * r, my + h * r, z + ez * (1.5 * s - h * r * 0.35) + ex * e * r, ex * 0.75, 0.55 + h * 0.3, ez * 0.75, g, 0.98 + h * 0.16, kind + (e + 1) / 4, 0.75 + h / 4);
+        w(-1, -1), w(1, -1), w(1, 1), w(-1, -1), w(1, 1), w(-1, 1);
       }
       if (++c % 20 === 0) yield;
     }

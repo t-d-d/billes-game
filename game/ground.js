@@ -112,10 +112,24 @@ vec2 w = vMapUv * 8.;
 vec4 near1 = texture2D(map, w / 1.7), wide = texture2D(map, w / 13.), vast = texture2D(map, w.yx / 71.);
 float green = smoothstep(.0, .06, vColor.g - vColor.r * .96), blot = wide.g * .55 + vast.g * .45;`)
       .replace('#include <color_fragment>', `
-vec3 c = vColor * mix(.75 + .5 * near1.r, .45 + 1.1 * near1.r, green) * (.68 + blot * .64);
+vec3 c = vColor * mix(.75 + .5 * near1.r, .2 + 1.5 * near1.r * (.5 + near1.a), green) * (.62 + blot * .72);
 // grass: dry in places, lush in others
-c *= mix(vec3(1.), mix(vec3(1.18, 1.02, .8), vec3(.8, .98, .78), smoothstep(.3, .7, blot)), green);
+c *= mix(vec3(1.), mix(vec3(1.42, 1.14, .95), vec3(.86, .92, .82), smoothstep(.3, .7, blot)), green);
 diffuseColor.rgb = c;`);
+  };
+  return m;
+}
+
+// everything with a plain colour: garden walls, ledges, chimneys, flat roofs, and hedges, which are rougher
+export function solidMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = s => {
+    s.uniforms.grit = { value: GRIT };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 at = (modelMatrix * vec4(position, 1.)).xyz; vOn = abs(normal.y) > .6 ? at.xz : vec2(at.x + at.z, at.y);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; uniform sampler2D grit;').replace('#include <color_fragment>', `#include <color_fragment>
+float leafy = smoothstep(.0, .05, vColor.g - max(vColor.r, vColor.b) * 1.04) * step(vColor.g, .3);
+vec4 g1 = texture2D(grit, vOn * mix(.55, .8, leafy)), g2 = texture2D(grit, vOn * .07);
+diffuseColor.rgb *= mix(.78 + .44 * g1.r, .1 + 1.8 * g1.r * g1.r * 1.6, leafy) * (.8 + .4 * g2.g);`);
   };
   return m;
 }

@@ -1,6 +1,7 @@
 // Every wall in the city is made of squares, one window wide and one floor high, from one sheet of 8 by 8 pictures.
 // Which picture goes where is worked out for each dot on the screen, so a wall is only two triangles however many windows it has.
 import * as THREE from 'three';
+import { GRIT } from './ground.js';
 
 const N = 256;
 // columns of the first five rows: a street's kind of house. Rows: 0 door, 1 ground floor window, 2 first floor, 3 floors above, 4 top floor
@@ -26,10 +27,13 @@ function sheets() {
     const light = (x, y, a, b, k = 0.5) => box(`rgba(255,255,255,${k})`, x, y, a, b, null);
     const glass = (x, y, a, b) => {
       const g = A.createLinearGradient(0, y, 0, y + b);
-      g.addColorStop(0, '#4a5a64');
-      g.addColorStop(1, '#12171b');
+      g.addColorStop(0, '#2c363d');
+      g.addColorStop(1, '#0e1215');
       A.fillStyle = g;
       A.fillRect(x, y, a, b);
+      // set back in the wall: the sun leaves the top and one side in shadow
+      const t = Math.min(16, b * 0.16), u = Math.min(9, a * 0.12);
+      for (let i = 0; i < 4; i++) (A.fillStyle = 'rgba(3,4,6,.22)'), A.fillRect(x, y, a, (t * (i + 1)) / 4), A.fillRect(x, y, (u * (i + 1)) / 4, b);
       B.fillStyle = 'rgb(60,60,60)';
       B.fillRect(x, y, a, b);
     };
@@ -43,7 +47,7 @@ function sheets() {
       for (let i = 1; i <= bars; i++) box(frame, x + (a * i) / (bars + 1) - 1.5, y, 3, b);
       for (let i = 0; i < rows; i++) for (const o of [0, b / 2]) if (rows > 1 && i) box(frame, x, y + o + (b / 2 / rows) * i - 1.5, a, 3);
       if (arch) shade(x - 6, y - 6, a + 12, 5, 0.2);
-      if (sill) box('#d8d3c7', x - 14, y + b + 6, a + 28, 8), shade(x - 14, y + b + 14, a + 28, 6, 0.3);
+      if (sill) box('#d8d3c7', x - 14, y + b + 6, a + 28, 8), light(x - 14, y + b + 6, a + 28, 2, 0.6), shade(x - 14, y + b + 14, a + 28, 7, 0.42), shade(x - 10, y + b + 21, a + 20, 5, 0.18), shade(x - 6, y + b + 26, 3, 30, 0.12), shade(x + a + 2, y + b + 26, 3, 24, 0.12);
     };
     const bricks = (k = 0.16) => {
       for (let y = 0; y < N; y += 8) {
@@ -88,7 +92,26 @@ function sheets() {
   for (const w of [2, 3]) cell(3, w, t => (t.stucco(), wide(t)));
   cell(3, 4, t => (t.stucco(), wide(t), t.shade(0, 0, N, 12, 0.35)));
   // 4 flats: bands of concrete and glass, some with balconies
-  const band = (t, balcony) => { t.box('#c9c5bb', 0, 0, N, 22, 255); t.shade(0, 22, N, 8, 0.35); t.box('#e8e8e4', 14, 40, 228, 140); for (let i = 0; i < 3; i++) t.glass(22 + i * 73, 48, 66, 124); if (balcony) t.box('#dcdad2', 0, 140, N, 100), t.shade(0, 134, N, 6, 0.4), t.box('#a7b6bb', 8, 148, 240, 78); };
+  // the balconies are deep and dark behind their fronts, inside a grid of concrete
+  const band = (t, balcony) => {
+    t.box('#c9c5bb', 0, 0, N, N, 255);
+    t.shade(0, 0, N, 3, 0.35);
+    t.shade(0, 20, N, 3, 0.3);
+    if (!balcony) { t.box('#d9d9d4', 14, 44, 228, 140); for (let i = 0; i < 3; i++) t.glass(22 + i * 73, 52, 66, 124); t.shade(14, 184, 228, 8, 0.4); return; }
+    t.box('#4a4a48', 12, 26, 232, 214);
+    for (let i = 0; i < 6; i++) t.shade(12, 26, 232, 14 * (i + 1), 0.2), t.shade(12, 26, 7 * (i + 1), 214, 0.12);
+    t.box('#b9bab6', 52, 58, 150, 182);
+    t.glass(58, 64, 66, 176);
+    t.glass(130, 64, 66, 176);
+    t.box('rgba(214,204,186,.5)', 58, 64, 20, 176, null);
+    t.box('#8fa0a6', 8, 160, 240, 74, 60);
+    t.light(8, 160, 240, 74, 0.12);
+    for (const x of [8, 86, 166, 244]) t.box('#6d7272', x, 156, 4, 80);
+    t.box('#e4e3de', 6, 152, 244, 7);
+    t.shade(8, 159, 240, 5, 0.4);
+    t.box('#d3cfc5', 0, 234, N, 22, 255);
+    t.shade(0, 252, N, 4, 0.4);
+  };
   cell(4, 0, t => (band(t, false), t.box('#3b4348', 70, 60, 116, 196), t.glass(78, 70, 46, 186), t.glass(132, 70, 46, 186)));
   cell(4, 1, t => band(t, false));
   for (const w of [2, 3, 4]) cell(4, w, t => band(t, true));
@@ -147,10 +170,11 @@ function sheets() {
 export function wallMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: sheets(), roughness: 1, metalness: 0 });
   m.onBeforeCompile = s => {
+    s.uniforms.grit = { value: GRIT };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 cell; varying vec4 vCell;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCell = cell;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec4 vCell; float shine;
+varying vec4 vCell; float shine; uniform sampler2D grit;
 float luck(float a, float b) { return fract(sin(a * 12.9898 + b * 78.233) * 43758.5453); }`)
       .replace('#include <map_fragment>', `
 // vCell: column, floors in the wall (or row), house number, sort of wall
@@ -164,7 +188,16 @@ vec4 tx = textureGrad(map, to, vec2(gx.x, -gx.y), vec2(gy.x, -gy.y));
 float isDoor = smoothstep(.1, .04, tx.a);
 vec3 paintOf = .06 + .5 * pow(vec3(luck(q.z, 1.), luck(q.z, 2.), luck(q.z, 3.)), vec3(2.2));
 diffuseColor.rgb = tx.rgb * mix(vec3(1.), paintOf, isDoor);
-float tint = smoothstep(.5, .9, tx.a); shine = tx.a > .12 && tx.a < .3 ? .08 : .9;`)
+float tint = smoothstep(.5, .9, tx.a), glassy = tx.a > .12 && tx.a < .3 ? 1. : 0.;
+shine = mix(.92, .06, glassy);
+// weather: grit, stains that run down, and splashes along the bottom
+float grit1 = texture2D(grit, vMapUv * 1.3 + q.z * .137).r, runs = texture2D(grit, vMapUv * vec2(.42, .05) + q.z * .31).g;
+float worn = (.82 + .36 * grit1) * (1.06 - .3 * smoothstep(.45, .9, runs));
+if (q.w < 1.5) worn *= 1. - .3 * smoothstep(.45, .0, vMapUv.y);
+// behind each window something else: a blind half down, a pale room, or nothing
+float who = luck(at.x + q.z * 3.1, at.y * 7.7 + q.z), down = luck(at.y + q.z, at.x * 5.3);
+vec3 room = tx.rgb * (.6 + .9 * who) + vec3(.2, .185, .155) * step(.62, who) * step(1. - down * .55, in1.y + .12) + vec3(.05, .035, .015) * step(who, .12);
+diffuseColor.rgb = mix(diffuseColor.rgb * worn, room, glassy);`)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vec3(min(1., max(vColor.r, max(vColor.g, vColor.b)) + .35)), vColor, tint);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = shine;');
   };

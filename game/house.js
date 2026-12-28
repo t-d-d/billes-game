@@ -8,8 +8,8 @@ const WALLS = {
   cream: cols('#e9dfc8', '#efe8d8', '#e3d6b8', '#f0ece2', '#dccfae', '#e8e0cf'),
   // the painted streets of Hanover, the North Laine and Kemptown
   terrace: cols('#f0eee6', '#8fc1cf', '#f2c6c0', '#f3de94', '#a9cfae', '#efe6d2', '#c9b3da', '#6fa6bf', '#f0a98f', '#ffffff', '#e8dcc0', '#7fb8a4', '#e58b86', '#dfe8ea', '#f2ead6'),
-  brick: cols('#9c5a44', '#8f4f3b', '#a5664c', '#94573f', '#b07a58'),
-  suburb: cols('#eeeae0', '#e6dfd0', '#f3f0e9', '#a4654c', '#e9e2d4', '#ddd3bf'),
+  brick: cols('#92604e', '#865546', '#9a6a55', '#8b5d4a', '#a67c60'),
+  suburb: cols('#eeeae0', '#e6dfd0', '#f3f0e9', '#986a56', '#e9e2d4', '#ddd3bf'),
   flats: cols('#d9d3c6', '#b98f73', '#e9e6de', '#c9b49a', '#dfdcd4'),
   works: cols('#aeb4b4', '#9aa6ac', '#b9ad9a'),
   shed: cols('#b9ab98', '#a4735c', '#cfc8ba'),
@@ -19,8 +19,8 @@ const WALLS = {
   pavilion: cols('#e6d7b4'),
   crescent: cols('#2b2a2c'), // black shiny tiles
 };
-const SLATE = cols('#5b5d63', '#676566', '#54575f', '#6e6660'), TILE = cols('#8b4a38', '#7a4334', '#955644', '#6c564e'), FLAT = cols('#8f8c86', '#a19d95', '#83858a'), LEAD = col('#8a8d90');
-const TRIM = col('#f1ece0'), IRON = col('#23272a'), COPPER = col('#5f8f86'), POT = col('#b0694a'), BRICK = col('#8d5a47');
+const SLATE = cols('#5b5d63', '#676566', '#54575f', '#6e6660'), TILE = cols('#80503f', '#70493c', '#87584a', '#665650'), FLAT = cols('#8f8c86', '#a19d95', '#83858a'), LEAD = col('#8a8d90');
+const TRIM = col('#f1ece0'), IRON = col('#23272a'), COPPER = col('#5f8f86'), POT = col('#9c6a53'), BRICK = col('#7f5c4e');
 const FLOOR = { regency: 3.5, crescent: 3.2, pavilion: 4.6, church: 1e9 };
 const AWNING = cols('#7d2c2c', '#24483f', '#23395a', '#d9cfb8', '#c08a2c');
 
@@ -163,6 +163,12 @@ function roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N }) {
   }
   flat(top);
   if (!pitched) {
+    // what stands on flat roofs: a hut for the stairs or the lift, boxes that hum, and a low edge
+    const big = longest(L), a = p[big], q = p[(big + 1) % N], mx = p.reduce((s, v) => s + v[0], 0) / N, mz = p.reduce((s, v) => s + v[1], 0) / N, dx = (q[0] - a[0]) / L[big], dz = (q[1] - a[1]) / L[big];
+    if (area > 140 && look !== 'regency' && look !== 'crescent' && look !== 'pavilion') {
+      S.box(mx, top, mz, 3.4, 2.5, 3, color, 0.85);
+      for (let k = 0; k < 3; k++) S.box(mx + dx * (3.4 + k * 2.1) * (seed % 2 ? 1 : -1), top, mz + dz * (3.4 + k * 2.1) * (seed % 2 ? 1 : -1), 1.3, 0.9 + (k % 2) * 0.5, 1.1, LEAD, 0.8);
+    }
     if (look === 'regency' || look === 'crescent') { const i = main < 0 ? 0 : main, a = p[i], q = p[(i + 1) % N], n = [(q[1] - a[1]) / L[i], -(q[0] - a[0]) / L[i]]; chimney(a[0] - n[0] * 4, a[1] - n[1] * 4, top + 0.6); }
     return;
   }
