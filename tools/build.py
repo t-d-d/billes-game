@@ -1,13 +1,14 @@
 """Pack what fetch.py downloaded into the one file the game reads, data/city.bin.
 
     python tools/build.py
+    python tools/build.py paths      only lays the paths and cycle lanes again, in the file that is there
 
 The file is gzip. Inside: a 4 byte length, a JSON header, then plain number arrays, each at a multiple of 4 bytes.
 Places are metres from the middle of the map, x to the east and z to the south, kept in fifths of a metre.
 """
-import gzip, heapq, json, math, pathlib, re
+import gzip, heapq, json, math, pathlib, re, sys
 import numpy as np, pyarrow.parquet as pq, shapely, shapely.ops
-import signs
+import paths, signs
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = pathlib.Path(__file__).parent.parent
@@ -95,9 +96,14 @@ seg = table('segment')
 told = json.loads((RAW / 'lanes.json').read_text()) if (RAW / 'lanes.json').exists() else {}
 
 
+def told_of(r):
+    """what it says about the way that most of a road comes from"""
+    return max(((told[i], (q['between'] or [0, 1])[1] - (q['between'] or [0, 1])[0]) for q in r['sources'] or [] if (i := (q['record_id'] or ' ')[1:].split('@')[0]) in told), key=lambda a: a[1], default=({}, 0))[0]
+
+
 def lanes(r, turned):
     """bits: 1 and 2 a lane on the left and right, 4 and 8 it is kept apart from the cars, 16 bicycles painted on the road"""
-    t = max(((told[i], (q['between'] or [0, 1])[1] - (q['between'] or [0, 1])[0]) for q in r['sources'] or [] if (i := (q['record_id'] or ' ')[1:].split('@')[0]) in told), key=lambda a: a[1], default=({}, 0))[0]
+    t = told_of(r)
     out = 0
     for n, side in enumerate(('left', 'right')):
         v = t.get(f'cycleway:{side}') or t.get('cycleway:both') or t.get('cycleway') or 'no'
@@ -126,69 +132,67 @@ for g, r in zip(sg, seg.select(['class', 'names', 'access_restrictions', 'road_f
     osm = {q['record_id'][1:].split('@')[0] for q in r['sources'] or [] if (q['record_id'] or '')[:1] == 'w'}
     wide = (ONEWAY if way else {}).get(r['class']) or WIDE[r['class']]
     bike = lanes(r, way < 0) if kind < 8 else 0
-    # a path, or a footway, that is signed for bicycles
-    if kind in (11, 12) and any(q['access_type'] == 'designated' and 'bicycle' in ((q.get('when') or {}).get('mode') or []) for q in r['access_restrictions'] or []): bike = 32
+    # a path, or a footway, that bicycles may use
+    if kind in (11, 12) and any(q['access_type'] == 'designated' and 'bicycle' in ((q.get('when') or {}).get('mode') or []) for q in r['access_restrictions'] or []): bike = 48
     if kind == 13: bike, wide = 64 if r['subclass'] == 'cycle_crossing' else 32, 2.6
+    tags = told_of(r)
+    if bike < 32 and kind in (11, 12) and r['subclass'] in (None, 'sidewalk') and tags.get('bicycle') in ('designated', 'yes', 'permissive'): bike = 48
+    if bike in (32, 48) and 'segregated' in tags: bike = 56 if tags['segregated'] == 'yes' else 48
+    if bike in (48, 56): wide = min(5, max(2.6, float(tags['width']))) if re.fullmatch(r'\d+(\.\d+)?', tags.get('width', '')) else 3 if bike == 48 else 3.8
     for p in getattr(c := g.intersection(EDGE), 'geoms', [c]):
         if p.geom_type == 'LineString' and p.length > 2:
             q = np.asarray(p.coords)
-            roads.append(dict(p=q[::-1] if way < 0 else q, w=wide, k=kind, n=number[n], one=abs(way), osm=osm, bike=bike))
+            roads.append(dict(p=q[::-1] if way < 0 else q, w=wide, k=kind, n=number[n], one=abs(way), osm=osm, bike=bike, style=bike if bike != 64 else 48))
 print(len(roads), 'roads,', len(names), 'names,', round(sum(shapely.LineString(r['p']).length for r in roads if r['k'] < DRIVE) / 1000), 'km to drive')
 
-# Our roads are not as wide as the real ones everywhere, so some cycle paths beside them would be under them: those move out to
-# the pavement. A lane along the road is 1.6 m, or 2.1 m where it is kept apart, outside the part for cars
-beside = [r for r in roads if r['k'] < 7]
-beside_ = shapely.STRtree([shapely.LineString(r['p']) for r in beside])
-lane = lambda r, right: 0 if not r['bike'] & (1 + right) else 2.1 if r['bike'] & (4 << right) else 1.6
-push, at_node = [], {}
-point = lambda p: (round(p[0] * 4), round(p[1] * 4))
-fixed = {point(p) for r in roads if r['bike'] != 32 and r['k'] < 9 or r['bike'] == 64 for p in r['p']}
+# Our roads are not as wide as the real ones everywhere, so some paths beside them would be under them: those move out to the
+# pavement. The ones round The Level stay, and the way round it is kept to the decimetre, because the game puts its trees along it
+ring = [
+    [(1616.4, 199.6), (1621.2, 193.6), (1628.8, 185.2), (1643.8, 166.8), (1822.2, -47), (1834, -58.2)],
+    [(1834, -58.2), (1676.2, -82.2), (1671.2, -82.8), (1661.2, -82.6), (1656.2, -81.6), (1651.6, -80.2), (1642.4, -76.2), (1634.4, -70.2), (1630.8, -66.8), (1627.6, -63), (1624.8, -58.8), (1622.6, -54.4), (1619.2, -45), (1617.8, -40.2), (1610.8, -11), (1605.6, 18.4), (1586.2, 151.6), (1584.4, 166.4), (1583.6, 171.2), (1582.2, 176)],
+    [(1582.2, 176), (1588, 185), (1596, 191.6), (1609, 201.2)],
+]
+ring = [np.array(q) for q in ring]
+in_level = lambda r: all(1570 < x < 1845 and -95 < y < 215 for x, y in r['p'])
 for r in roads:
-    if r['bike'] != 32: continue
-    l = shapely.LineString(r['p'])
-    n = max(1, round(l.length / 5))
-    d = np.linspace(0, l.length, n + 1)
-    p = np.asarray([l.interpolate(t).coords[0] for t in d])
-    go = np.zeros_like(p)
-    for i, q in enumerate(p):
-        u = np.subtract(l.interpolate(d[i] + 2).coords[0], l.interpolate(d[i] - 2 if d[i] > 2 else 0).coords[0])
-        u /= max(np.hypot(*u), 1e-6)
-        worst = 0
-        for j in beside_.query(shapely.Point(q).buffer(9)):
-            s, c = beside[j], beside_.geometries[j]
-            e = c.project(shapely.Point(q))
-            if e < .01 or e > c.length - .01: continue
-            o = np.asarray(c.interpolate(e).coords[0])
-            v = np.subtract(c.interpolate(min(e + 1, c.length)).coords[0], c.interpolate(max(e - 1, 0)).coords[0])
-            v /= max(np.hypot(*v), 1e-6)
-            if abs(u @ v) < .8: continue
-            side = np.array([-v[1], v[0]])  # to the right
-            off = (q - o) @ side
-            s_ = 1 if off > .3 else -1
-            want = s['w'] / 2 + lane(s, s_ > 0) + 1.75
-            if abs(off) < want and want - abs(off) > worst: worst, go[i] = want - abs(off), side * (s_ * want - off)
-    push.append((r, p, go))
-    # where two paths meet they move together, and where one meets a road or a crossing it stays
-    for i in (0, -1):
-        k = point(p[i])
-        if k in fixed: at_node[k] = np.zeros(2)
-        elif np.hypot(*go[i]) >= np.hypot(*at_node.get(k, (0, 0))): at_node[k] = go[i]
-moved = 0
-for r, p, go in push:
-    go[0], go[-1] = at_node[point(p[0])], at_node[point(p[-1])]
-    if np.abs(go).max() < .1: continue
-    moved += 1
-    # it bends out over 25 m, or over 12 m from an end that stays
-    n = len(p)
-    soft_ = np.zeros_like(go)
-    for i in range(n):
-        near_ = [(1 - abs(i - j) / 5, j) for j in range(max(0, i - 4), min(n, i + 5))]
-        w, j = max(near_, key=lambda a: a[0] * np.hypot(*go[a[1]]))
-        soft_[i] = go[i] if np.hypot(*go[i]) > .1 else go[j] * (w * w * (3 - 2 * w))
-        for e in (0, n - 1):
-            if point(p[e]) in fixed: soft_[i] *= min(1, abs(i - e) / 2.5)
-    r['p'] = np.asarray(shapely.LineString(p + soft_).simplify(.12).coords)
-print(moved, 'cycle paths moved out from under a road,', round(sum(shapely.LineString(r['p']).length for r in roads if r['bike'] == 32) / 1000), 'km of paths,', round(sum(shapely.LineString(r['p']).length for r in roads if r['bike'] & 3) / 1000), 'km of road with a lane')
+    if r['bike'] >= 32 and in_level(r): r['p'] = next((q for q in ring if math.dist(q[0], r['p'][0]) + math.dist(q[-1], r['p'][-1]) < 1), r['p'])
+roads = paths.lay(roads, in_level)
+total = lambda t: round(sum(shapely.LineString(r['p']).length for r in roads if t(r['bike'])) / 1000, 1)
+print(total(lambda b: b == 32), 'km of cycle paths,', total(lambda b: b > 32 and b != 64), 'km shared with people,', total(lambda b: b == 64), 'km of crossings,', total(lambda b: b & 3), 'km of road with a lane')
+
+
+def road_arrays():
+    tidy = [np.asarray(shapely.simplify(shapely.LineString(r['p']), 0 if any(r['p'] is q for q in ring) else .25 if r['bike'] < 32 else .08).coords) for r in roads]
+    return dict(
+        roadLen=np.array([len(l) for l in tidy], '<u2'), roadPts=np.concatenate([np.round(l * U) for l in tidy]).astype('<i2'),
+        roadKind=np.array([r['k'] + 32 * r['one'] for r in roads], 'u1'), roadBike=np.array([r['bike'] for r in roads], 'u1'),
+        roadWide=np.array([round(r['w'] * 10) for r in roads], 'u1'), roadName=np.array([r['n'] for r in roads], '<u2'))
+
+
+def write(head, arrays):
+    head, body = head | dict(arrays=[]), b''
+    for k, v in arrays.items():
+        head['arrays'].append([k, v.dtype.str[1:], len(body), int(v.size)])
+        body += v.tobytes()
+        body += b'\0' * (-len(body) % 4)
+    h = json.dumps(head, separators=(',', ':'), ensure_ascii=False).encode()
+    h += b' ' * (-len(h) % 4)
+    out = gzip.compress(len(h).to_bytes(4, 'little') + h + body, 9, mtime=0)
+    (HERE / 'data').mkdir(exist_ok=True)
+    (HERE / 'data/city.bin').write_bytes(out)
+    print(f'data/city.bin {len(out) / 1e6:.2f} MB, {len(body) / 1e6:.1f} MB unpacked')
+
+
+if 'paths' in sys.argv:
+    b = gzip.decompress((HERE / 'data/city.bin').read_bytes())
+    n = 4 + int.from_bytes(b[:4], 'little')
+    head = json.loads(b[4:n])
+    arrays = {k: np.frombuffer(b, t if t[-1] == '1' else '<' + t, c, n + o) for k, t, o, c in head['arrays']}
+    assert head['names'] == names, 'other roads: run it without "paths"'
+    arrays |= road_arrays()
+    paths.clear(arrays, roads, U, in_level)
+    write(head, arrays)
+    sys.exit()
 
 # The ground is made level across each road and smooth along it, so that cars do not lean on every slope
 hat = lambda x, y: sample(H, (np.asarray(x) - X0) / CELL, (np.asarray(y) - Z0) / CELL)
@@ -540,35 +544,21 @@ for g, r in zip(ig, ir):
 
 flat = lambda ls: np.concatenate([np.round(np.asarray(l) * U) for l in ls]).astype('<i2')
 count = lambda ls: np.array([len(l) for l in ls], '<u2')
-ring = lambda g: [[round(x, 1), round(y, 1)] for x, y in shapely.simplify(g, .5).exterior.coords[:-1]]
-tidy = [np.asarray(shapely.simplify(shapely.LineString(r['p']), .25).coords) for r in roads]
+outline = lambda g: [[round(x, 1), round(y, 1)] for x, y in shapely.simplify(g, .5).exterior.coords[:-1]]
 hh = np.round(H * 10).astype('<i2')
 arrays = dict(
     ground=np.diff(hh, axis=1, prepend=np.int16(0)).astype('<i2'), cover=G,
-    roadLen=count(tidy), roadPts=flat(tidy), roadKind=np.array([r['k'] + 32 * r['one'] for r in roads], 'u1'),
-    roadBike=np.array([r['bike'] for r in roads], 'u1'),
-    roadWide=np.array([round(r['w'] * 10) for r in roads], 'u1'), roadName=np.array([r['n'] for r in roads], '<u2'),
+    **road_arrays(),
     buildLen=count([b[0] for b in builds]), buildPts=np.concatenate([b[0] for b in builds]).astype('<i2'),
     buildTall=np.array([b[1] for b in builds], 'u1'), buildLook=np.array([b[2] for b in builds], 'u1'),
     trees=flat([trees]), lamps=flat([lamps]), wallSide=np.concatenate([b[3] for b in builds]).astype('u1'),
     lineLen=count([l.coords for _, l in lines_]), linePts=flat([np.asarray(l.coords) for _, l in lines_]), lineKind=np.array([k for k, _ in lines_], 'u1'),
     things=flat([[p for _, p in things]]), thingKind=np.array([k for k, _ in things], 'u1'))
 head = dict(cell=CELL, nx=NX, nz=NZ, x0=X0, z0=Z0, unit=U, drive=DRIVE, kinds=KIND, looks=LOOK, names=names,
-            pier=ring(deck), westPier=ring(west), places={k: [round(c, 1) for c in v] for k, v in places.items()},
-            signs=boards, route=[[round(x, 1), round(y, 1)] for x, y in route], gates=gates, arrays=[])
-body, off = b'', 0
-for k, v in arrays.items():
-    b = v.tobytes()
-    head['arrays'].append([k, v.dtype.str[1:], off, v.size])
-    b += b'\0' * (-len(b) % 4)
-    body += b
-    off += len(b)
-h = json.dumps(head, separators=(',', ':'), ensure_ascii=False).encode()
-h += b' ' * (-len(h) % 4)
-out = gzip.compress(len(h).to_bytes(4, 'little') + h + body, 9, mtime=0)
-(HERE / 'data').mkdir(exist_ok=True)
-(HERE / 'data/city.bin').write_bytes(out)
-print(f'data/city.bin {len(out) / 1e6:.2f} MB, {len(body) / 1e6:.1f} MB unpacked')
+            pier=outline(deck), westPier=outline(west), places={k: [round(c, 1) for c in v] for k, v in places.items()},
+            signs=boards, route=[[round(x, 1), round(y, 1)] for x, y in route], gates=gates)
+paths.clear(arrays, roads, U, in_level)
+write(head, arrays)
 
 # ---- the real bus routes, on these roads. Only if buses.py has been run
 

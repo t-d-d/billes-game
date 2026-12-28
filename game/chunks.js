@@ -8,7 +8,9 @@ import { Letters } from './signs.js';
 import { street } from './street.js';
 import { Marks } from './marks.js';
 import { SUN } from './sky.js';
-import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING } from './ground.js';
+import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING, SHARED } from './ground.js';
+// how a path for bicycles is drawn, by City.path
+const LOOKS = [0, CYCLE, SHARED, RING];
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030');
@@ -239,14 +241,14 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const l = Math.hypot(bx - ax, bz - az) || 1, n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l;
       for (let i = 0; i < parts; i++) {
         const q = [i, i + 1].map(t => off - w / 2 + (w * t) / parts);
-        const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift + (kind === CYCLE || kind === RING ? up(x, z) : 0), z - z0, x / 6, z / 6, tag]; });
+        const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift + (kind === CYCLE || kind === RING || kind === SHARED ? up(x, z) : 0), z - z0, x / 6, z / 6, tag]; });
         for (const v of [0, 2, 1, 0, 3, 2].map(i => at[i])) (R.tag = v[5]), R.v(v[0], v[1], v[2], 0, 1, 0, color, ka, v[3], v[4]);
       }
     };
     const disc = (x, z, r, lift, color, kind, mid = 0) => {
       R.tag = [kind, 128, mid, 0];
       for (let i = 0; i < 10; i++) {
-        const q = [0, i + 1, i].map((a, j) => { const X = x + (j ? Math.cos((a * Math.PI) / 5) * r : 0), Z = z + (j ? Math.sin((a * Math.PI) / 5) * r : 0); return [X, C.floor(X, Z) + lift + (kind === BIKE ? up(X, Z) : 0), Z]; });
+        const q = [0, i + 1, i].map((a, j) => { const X = x + (j ? Math.cos((a * Math.PI) / 5) * r : 0), Z = z + (j ? Math.sin((a * Math.PI) / 5) * r : 0); return [X, C.floor(X, Z) + lift + (kind === BIKE || kind === SHARED ? up(X, Z) : 0), Z]; });
         for (const v of q) R.v(v[0] - x0, v[1], v[2] - z0, 0, 1, 0, color, 1, v[0] / 6, v[2] / 6);
       }
     };
@@ -328,6 +330,18 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       let old = TOP.map(d => at(0, d));
       for (let i = 1; i <= n; i++) { const now = TOP.map(d => at(i, d)); for (let j = 0; j + 1 < TOP.length; j++) cell4([old[j], now[j], now[j + 1], old[j + 1]], 0.007, false); old = now; }
     };
+    // the gap on the outside of a gentle bend, or in the cycle lane on the outside of any: from the end of one length to the start of the next
+    const bend = (i, x, z, w, r, walk) => {
+      const [a, b] = [i - 1, i].map(j => { const X = P4[j * 2 + 2] - P4[j * 2], Z = P4[j * 2 + 3] - P4[j * 2 + 1], l = Math.hypot(X, Z) || 1; return [-Z / l, X / l]; }), s = a[0] * b[1] - a[1] * b[0] > 0 ? -1 : 1, o = C.lane(r, s), e = w / 2 + o, turn = a[0] * b[0] + a[1] * b[1];
+      if (turn > 0.99995) return;
+      if (o) {
+        const at = [[a, w / 2 - 0.1], [b, w / 2 - 0.1], [b, e], [a, e]].map(([n, d]) => [x + n[0] * s * d, z + n[1] * s * d, d]);
+        for (const q of s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { const [X, Z, d] = at[q]; (R.tag = [o > 2 ? APART : BIKE, 128 + d * 8, w * 4, 0]), R.v(X - x0, C.floor(X, Z) + 0.108, Z - z0, 0, 1, 0, WHITE, 1, X / 6, Z / 6); }
+      }
+      if (!walk || turn < 0.99) return;
+      const near = [...C.kerbBins.in(C.kerbBins.cell(x, z))].filter(j => j !== i && j !== i - 1), row = (n, t) => FEW.map(d => { const X = x + n[0] * s * (e + d), Z = z + n[1] * s * (e + d); return [X, Z, d, t * (e + d) / 0.75, Math.min(9, ...near.map(j => C.beside(j, X, Z)))]; }), A = row(a, 0), B = row(b, Math.acos(Math.min(1, turn)));
+      for (let q = 0; q + 1 < FEW.length; q++) cell4([A[q], B[q], B[q + 1], A[q + 1]], 0, false);
+    };
     // a path that crosses a road goes under its tar
     const under = (x, z) => { const q = C.road(x, z); return q && q.d < -0.9; };
     // the white bicycle that is painted on lanes and paths, for someone who rides along dx, dz
@@ -342,7 +356,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     let c = 0;
     for (const i of C.roadChunks.in(k)) {
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, one = C.roadKind[r] & 32, w = C.roadWide[r] / 10, first = i === C.roadAt[r], last = i + 2 === C.roadAt[r + 1];
-      const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.roadBike[r] === 32 ? 4 : 8)));
+      const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.path(r) ? 4 : 8)));
       const car = kind < C.drive, walk = C.walks[r], color = C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins
         lift = car ? 0.115 + kind * 0.003 + mix(r, 8) * 0.0003 : 0.08, sort = car ? (kind === 7 ? PLAIN : LANES) : TRACK;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
@@ -356,15 +370,20 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
           for (let t = 0.3; t < len - 0.3; t += 1) for (const o of [-1.2, 1.2]) strip(X0 + dx * t, Z0 + dz * t, X0 + dx * (t + 0.5), Z0 + dz * (t + 0.5), 0.45, 0.17, WHITE, 1, o, 1);
           continue;
         }
-        if (bike === 32) {
+        if (C.path(r)) {
           if (under((X0 + X1) / 2, (Z0 + Z1) / 2)) continue;
           // in short lengths where it goes up a kerb
-          const hs = [0, 0.25, 0.5, 0.75, 1].map(t => C.raise(X0 + (X1 - X0) * t, Z0 + (Z1 - Z0) * t)), cuts = Math.max(...hs) - Math.min(...hs) > 0.02 ? Math.max(1, Math.round(l / m / 0.7)) : 1;
-          for (let g = 0; g < cuts; g++) { const [a, b] = [g / cuts, (g + 1) / cuts]; strip(X0 + (X1 - X0) * a, Z0 + (Z1 - Z0) * a, X0 + (X1 - X0) * b, Z0 + (Z1 - Z0) * b, C.ring.has(r) ? w : 2.6, 0.108, WHITE, 1, 0, Math.max(...hs) ? 6 : 2, C.ring.has(r) ? RING : CYCLE, C.ring.has(r) ? w / 2 : 1.3); }
+          const wide = C.path(r) > 1 || C.ring.has(r) ? w : 2.6, hs = [0, 0.25, 0.5, 0.75, 1].map(t => C.raise(X0 + (X1 - X0) * t, Z0 + (Z1 - Z0) * t)), cuts = Math.max(...hs) - Math.min(...hs) > 0.02 ? Math.max(1, Math.round(l / m / 0.7)) : 1;
+          for (let g = 0; g < cuts; g++) { const [a, b] = [g / cuts, (g + 1) / cuts]; strip(X0 + (X1 - X0) * a, Z0 + (Z1 - Z0) * a, X0 + (X1 - X0) * b, Z0 + (Z1 - Z0) * b, wide, 0.108, WHITE, 1, 0, Math.max(...hs) ? 6 : 2, C.ring.has(r) ? RING : LOOKS[C.path(r)], wide / 2); }
           if (C.ring.has(r)) {
             // ribbed paving across it now and then, so that people who cannot see know where they are
             if (mix(i * 16 + q, 9) === 0 && l / m > 2.6) { const L = l / m, dx = (X1 - X0) / L, dz = (Z1 - Z0) / L; for (let g = 0; g < 9; g++) { const t = 0.3 + g * 0.16; strip(X0 + dx * t, Z0 + dz * t, X0 + dx * (t + 0.09), Z0 + dz * (t + 0.09), w - 0.3, 0.135, PALEST, 1, 0, 1); } }
             else if (l / m > 2.6 && mix(i * 16 + q, 14) === 1) { const L = l / m, dx = (X1 - X0) / L, dz = (Z1 - Z0) / L; bicycle((X0 + X1) / 2 + dz * 1.1, (Z0 + Z1) / 2 - dx * 1.1, dx, dz, 0.135, 0.8); }
+            continue;
+          }
+          // shared with people: a bicycle now and then, in the middle, or on its own side of the line
+          if (C.path(r) > 1) {
+            if (l / m > 2.6 && mix(i * 16 + q, 14) === 1) { const L = l / m, dx = (X1 - X0) / L, dz = (Z1 - Z0) / L, o = C.path(r) > 2 ? w / 4 : 0; bicycle((X0 + X1) / 2 + dz * o, (Z0 + Z1) / 2 - dx * o, dx, dz, 0.135, 0.8); }
             continue;
           }
           if (l / m > 2.6 && mix(i * 16 + q, 10) === 0) { const dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m); bicycle((X0 + X1) / 2 + dz * 0.64, (Z0 + Z1) / 2 - dx * 0.64, dx, dz, 0.135, 0.75), bicycle((X0 + X1) / 2 - dz * 0.64, (Z0 + Z1) / 2 + dx * 0.64, -dx, -dz, 0.135, 0.75); }
@@ -400,10 +419,11 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         }
       }
       if (C.roadBike[r] > 31) {
-        if (C.roadBike[r] === 32) for (const [x, z] of last ? [[ax, az], [bx, bz]] : [[ax, az]]) if (here(x, z) && !under(x, z)) C.ring.has(r) ? disc(x, z, w / 2, 0.1, WHITE, RING, 250) : disc(x, z, 1.3, 0.1, WHITE, BIKE, 250);
+        if (C.path(r)) for (const [x, z] of last ? [[ax, az], [bx, bz]] : [[ax, az]]) if (here(x, z) && !under(x, z)) C.ring.has(r) ? disc(x, z, w / 2, 0.1, WHITE, RING, 250) : disc(x, z, C.path(r) > 1 ? w / 2 : 1.3, 0.1, WHITE, C.path(r) > 1 ? SHARED : BIKE, 250);
         if (++c % 12 === 0) yield;
         continue;
       }
+      if (!first && (walk || C.roadBike[r] & 3) && here(ax, az)) bend(i, ax, az, w, r, walk);
       if (here(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && (first || turnAt(i - 1, i) < 0.99) && corner(ax, az, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
       if (last && here(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && corner(bx, bz, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
       if (++c % 12 === 0) yield;

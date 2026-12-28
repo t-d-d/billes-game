@@ -224,6 +224,8 @@ export class City {
         if (i > this.roadAt[r]) long += Math.hypot(x - P[i * 2 - 2] * u, z - P[i * 2 - 1] * u);
       }
       if (ok < 0 || (long < 36 && this.roadBike[r] !== 64)) continue;
+      // the crossings over the streets outside are not part of it: only the one that joins the two halves
+      if (this.roadBike[r] === 64 && !(Math.hypot(P[this.roadAt[r] * 2] * u - 1612.7, P[this.roadAt[r] * 2 + 1] * u - 200.4) < 6)) continue;
       this.ring.add(r);
       this.roadWide[r] = 46;
       this.roadBike[r] = 32;
@@ -275,6 +277,11 @@ export class City {
   // the walls of the two old bridges by the fountain are drawn with it
   bridgeWall(x, z) { if (x > 1667.3 && x < 1681 && z > -107.4 && z < -104) return true; if (!this.inLevel(x, z)) return false; const [s, t] = toST(x, z); return t < -56 && t > -70 && s > 15 && s < 49; }
   inLevel(x, z) { return x > 1580 && x < 1826 && z > -84 && z < 196 && within(PARK, x, z) > -6; }
+  // what kind of path for bicycles it is: 0 none, 1 for them alone, 2 shared with people, 3 shared, with a line between the two
+  path(r) {
+    const b = this.roadBike[r];
+    return b < 32 || b === 64 ? 0 : b < 48 ? 1 : b < 56 ? 2 : 3;
+  }
   // how wide the cycle lane is outside the part of a road for cars. side: 1 right, -1 left, as the road's points go
   lane(r, side) {
     const b = this.roadBike[r];

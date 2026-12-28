@@ -228,7 +228,7 @@ test('cycle lanes and paths are where they are in Brighton, and not under a road
   for (let r = 0; r < city.roadLen.length; r++) {
     const name = city.names[city.roadName[r]];
     if (city.lane(r, 1) || city.lane(r, -1)) on[name] = true;
-    if (city.roadBike[r] !== 32) continue;
+    if (!city.path(r)) continue;
     for (let i = city.roadAt[r]; i + 1 < city.roadAt[r + 1]; i++) {
       const [x, z, X, Z] = [0, 1, 2, 3].map(k => city.roadPts[i * 2 + k] * u), l = Math.hypot(X - x, Z - z);
       for (let d = 2; d < l; d += 4) {
@@ -240,6 +240,32 @@ test('cycle lanes and paths are where they are in Brighton, and not under a road
   }
   for (const n of ['Preston Road', 'London Road', 'Lewes Road', 'Old Shoreham Road', 'Dyke Road', 'Ditchling Road', 'Edward Street']) assert.ok(on[n], n);
   assert.ok(far > 30000 && bad / far < 0.05, `${bad} of ${far} m`);
+});
+
+test('cycle paths bend gently enough to ride, and go on over the roads they cross', () => {
+  const u = 1 / city.unit, P = city.roadPts, ends = new Map(), long = [0, 0, 0, 0];
+  let sharp = 0, crossings = 0, loose = 0;
+  const key = i => `${P[i * 2]},${P[i * 2 + 1]}`;
+  for (let r = 0; r < city.roadLen.length; r++) if (city.roadBike[r] >= 32) for (const i of [city.roadAt[r], city.roadAt[r + 1] - 1]) ends.set(key(i), (ends.get(key(i)) || 0) + 1);
+  for (let r = 0; r < city.roadLen.length; r++) {
+    const a = city.roadAt[r], b = city.roadAt[r + 1] - 1;
+    if (city.roadBike[r] === 64) {
+      crossings++;
+      if (ends.get(key(a)) < 2 || ends.get(key(b)) < 2) loose++;
+    }
+    if (!city.path(r)) continue;
+    for (let i = a; i < b; i++) {
+      const [x, z, X, Z] = [0, 1, 2, 3].map(k => P[i * 2 + k] * u);
+      long[city.path(r)] += Math.hypot(X - x, Z - z);
+      if (i > a) {
+        const w = P[i * 2 - 2] * u, v = P[i * 2 - 1] * u;
+        if (Math.min(Math.hypot(x - w, z - v), Math.hypot(X - x, Z - z)) > 1.5 && (x - w) * (X - x) + (z - v) * (Z - z) < 0.5 * Math.hypot(x - w, z - v) * Math.hypot(X - x, Z - z)) sharp++;
+      }
+    }
+  }
+  assert.ok(sharp < 6, `${sharp} sharp corners`);
+  assert.ok(crossings > 100 && loose / crossings < 0.2, `${loose} of ${crossings} crossings lead nowhere`);
+  assert.ok(long[2] + long[3] > 5000, `${long.map(Math.round)} m`);
 });
 
 test('shops and other buildings have their real names, on a wall that faces a street', () => {
