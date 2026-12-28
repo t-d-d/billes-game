@@ -376,8 +376,8 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     for (const i of C.roadChunks.in(k)) {
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, one = C.roadKind[r] & 32, w = C.roadWide[r] / 10, first = i === C.roadAt[r], last = i + 2 === C.roadAt[r + 1];
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.path(r) ? 4 : 8)));
-      const car = kind < C.drive, walk = C.walks[r], color = C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins
-        lift = car ? 0.115 + kind * 0.003 + mix(r, 8) * 0.0003 : 0.08, sort = car ? (kind === 7 ? PLAIN : LANES) : TRACK;
+      const car = kind < C.drive, walk = C.walks[r], color = C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
+        lift = car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = car ? (kind === 7 ? PLAIN : LANES) : TRACK;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
@@ -423,7 +423,10 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
           if (walk) pave(i, X0, Z0, X1, Z1, s, e);
         }
         else if (walk) pave(i, X0, Z0, X1, Z1, 1, w / 2), pave(i, X0, Z0, X1, Z1, -1, w / 2);
-        strip(X0, Z0, X1, Z1, w, lift, color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 && !(bike & 3) ? EDGED : LANES, w / 2);
+        // where a way for people on foot crosses a road it stops at the kerb
+        const cut = (kind === 7 && Array.from({ length: Math.ceil(l / m / 0.5) }, (_, g, n = Math.ceil(l / m / 0.5)) => [g / n, (g + 1) / n, C.crossed(X0 + ((X1 - X0) * (g + 0.5)) / n, Z0 + ((Z1 - Z0) * (g + 0.5)) / n)])) || [];
+        if (cut.some(g => g[2])) { for (const [a, b, gone] of cut) if (!gone) strip(X0 + (X1 - X0) * a, Z0 + (Z1 - Z0) * a, X0 + (X1 - X0) * b, Z0 + (Z1 - Z0) * b, w, lift, color, 1, 0, 2, sort, w / 2); }
+        else strip(X0, Z0, X1, Z1, w, lift, color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 && !(bike & 3) ? EDGED : LANES, w / 2);
         // drains at the kerb, and iron covers in the road
         if (car && kind < 6 && l / m > 3) {
           const id = mix(i * 16 + q, 12), dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
@@ -443,8 +446,9 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         continue;
       }
       if (!first && (walk || C.roadBike[r] & 3) && here(ax, az)) bend(i, ax, az, w, r, walk);
-      if (here(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && (first || turnAt(i - 1, i) < 0.99) && corner(ax, az, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
-      if (last && here(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && corner(bx, bz, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
+      const shown = (x, z) => here(x, z) && !(kind === 7 && C.crossed(x, z));
+      if (shown(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && (first || turnAt(i - 1, i) < 0.99) && corner(ax, az, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
+      if (last && shown(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && corner(bx, bz, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
       if (++c % 12 === 0) yield;
     }
     yield;

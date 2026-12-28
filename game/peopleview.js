@@ -120,6 +120,7 @@ vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.r
       c.copy(a).multiply(turn(b, 0, 0, s * -(0.85 + run * 1.0 + (call ? 0.7 : 0)))).multiply(f['fore' + S]); Q[id['tip' + S]].copy(c);
     }
     if (p.bike) this.ride(p, k);
+    if (p.sits) this.rest(p, k, w);
     let low = 1;
     for (let i = 0; i < Q.length; i++) {
       const h = parent[i];
@@ -132,6 +133,7 @@ vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.r
     const D = this.data;
     let o = row * WIDE * 4;
     if (p.bike) rise = HIP[0] - P[id.legR].y;
+    if (p.sits) rise = 0.56 / w.tall - P[id.legR].y; // on a bench, 46 cm up
     const along = p.bike ? HIP[1] - P[id.legR].z : 0;
     for (let i = 0; i < Q.length; i++) {
       const q = Q[i], x2 = q.x + q.x, y2 = q.y + q.y, z2 = q.z + q.z, xx = q.x * x2, xy = q.x * y2, xz = q.x * z2, yy = q.y * y2, yz = q.y * z2, zz = q.z * z2, wx = q.w * x2, wy = q.w * y2, wz = q.w * z2, j = J[i], e = P[i];
@@ -140,6 +142,21 @@ vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.r
       D[o + 4] = m4; D[o + 5] = m5; D[o + 6] = m6; D[o + 7] = e.y + rise - (m4 * j.x + m5 * j.y + m6 * j.z);
       D[o + 8] = m8; D[o + 9] = m9; D[o + 10] = m10; D[o + 11] = e.z + along - (m8 * j.x + m9 * j.y + m10 * j.z);
       o += 12;
+    }
+  }
+  // on a bench: thighs level, shins down, a little forward with the arms on the table. Some have a hand up, to drink or to talk
+  rest(p, k, w) {
+    const { Q, id } = this, [a] = this.t, X = (q, x) => q.set(Math.sin(x / 2), 0, 0, Math.cos(x / 2)), f = k.fix, t = performance.now() / 1000 + w.turn * 9, lean = 0.16 + Math.sin(t * 0.31) * 0.05;
+    X(Q[id.hips], 0.05), X(Q[id.spine], -lean), X(Q[id.chest], -lean * 1.6);
+    for (const s of [1, -1]) {
+      const S = s > 0 ? 'R' : 'L', up = s > 0 ? Math.max(0, Math.sin(t * 0.43)) ** 6 : 0, arm = 0.62 + up * 0.35, bend = arm + 0.68 + up * 1.3;
+      X(Q[id['clav' + S]], -lean);
+      Q[id['leg' + S]].copy(X(a, 1.5)).multiply(f['leg' + S]);
+      Q[id['shin' + S]].copy(X(a, -0.12 - s * 0.1)).multiply(f['shin' + S]);
+      X(Q[id['foot' + S]], 0), X(Q[id['toe' + S]], 0);
+      Q[id['arm' + S]].copy(X(a, arm)).multiply(f['arm' + S]);
+      for (const n of ['fore', 'hand', 'thumb', 'fing']) Q[id[n + S]].copy(X(a, bend)).multiply(f['fore' + S]);
+      Q[id['tip' + S]].copy(X(a, bend + 0.6)).multiply(f['fore' + S]);
     }
   }
   // on a bicycle: sitting, hands on the bars, feet going round with the pedals. Angles are from straight down, forwards

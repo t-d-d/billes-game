@@ -1,6 +1,7 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
+import { pub, byPub, onForecourt } from './pubdata.js';
 import { PARK, PIT, PLAY, HUTS, SKATE } from './leveldata.js';
 import { Pit } from './pit.js';
 export const CHUNK = 256;
@@ -162,7 +163,7 @@ export class City {
       const mx = ((x0 + x1) / 2) * u,
         mz = ((z0 + z1) / 2) * u;
       this.buildChunks.add(b, mx, mz, mx, mz);
-      if (this.buildLook[b] < 16) this.wallBins.add(b, x0 * u, z0 * u, x1 * u, z1 * u);
+      if (!(this.buildLook[b] & 16)) this.wallBins.add(b, x0 * u, z0 * u, x1 * u, z1 * u);
     }
     this.wallBins.done();
     this.buildChunks.done();
@@ -174,6 +175,7 @@ export class City {
     corner(this);
     // the railings behind the round path, on both sides of the second gate into the playground
     for (const q of RAILS) for (let i = 0; i + 1 < q.length; i++) this.barriers.push([...doorway(...q[i]), ...doorway(...q[i + 1]), 0.05]);
+    pub(this);
     this.treeChunks = bins(CHUNK);
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;
@@ -318,6 +320,7 @@ export class City {
     }
     // by the Open Market there is a bus bay, and all of the pavement is paved
     if (inCorner(x, z)) (e = Math.min(e, offTar(x, z))), (p = Math.min(p, PAVED[0] + 0.75 - onPaving(x, z) * 1.5));
+    if (byPub(x, z)) p = Math.min(p, PAVED[0] + 0.75 - onForecourt(x, z) * 1.5); // so is the corner by the pub
     if (edge && e < 0.001) e = 0.001;
     if (e <= 0 || p >= PAVED[1]) return 0;
     let h = KERB * Math.min(1, (PAVED[1] - p) / (PAVED[1] - PAVED[0]));
@@ -335,6 +338,8 @@ export class City {
     }
     return h;
   }
+  // on the tar of a real road, a little in from its edge: ways for people on foot that cross it are not drawn there
+  crossed(x, z) { for (const i of this.kerbBins.in(this.kerbBins.cell(x, z))) if ((this.roadKind[this.roadOf[i]] & 31) < 7 && this.beside(i, x, z) < -0.35) return true; return false; }
   // road that is not on the map
   tarred(x, z) { return inCorner(x, z) && offTar(x, z) < 0; }
   car(r) {

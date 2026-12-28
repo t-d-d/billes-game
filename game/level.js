@@ -6,6 +6,7 @@ import { col, cols, mix } from './paint.js';
 import { GRIT, PLAIN, PAINT, TAR } from './ground.js';
 import { gardens } from './gardens.js';
 import { corner } from './corner.js';
+import { pub } from './pub.js';
 import { graffiti, COLS, ROWS, BIG, TAGS, WAVE, FACES, SCRAWL } from './graffiti.js';
 import { SKATE, OVAL, PLAY, HUTS } from './leveldata.js';
 import { BLOCKS, RIM, POOL, PYR, PEAK, TIP, STEPS, DEEP, LIPS, MOON, MOONS, MOONTALL, ground, height, topOf, within, toXZ, toST, pipeAt } from './skate.js';
@@ -254,6 +255,7 @@ export function* level(city, scene, mats) {
   }
 
   yield* corner({ C, mats, scene, piece, leafy, tuft });
+  yield* pub({ C, mats, scene, piece, leafy });
   const wet = yield* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group });
   const paper = new THREE.MeshLambertMaterial({ vertexColors: true, map: graffiti(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   yield;

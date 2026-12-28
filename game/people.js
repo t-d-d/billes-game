@@ -116,6 +116,20 @@ export class People {
     p.y = this.city.surface(p.x, p.z) + this.city.raise(p.x, p.z) * 1.2 + 0.05;
     if (p.y >= 0.4) this.all.push(p);
   }
+  // those who sit at the tables outside the pub. Somebody who has jumped up walks away, and the seat is taken again once nobody is near
+  sit(px, pz, near) {
+    for (const s of this.city.seats || []) {
+      const d = Math.hypot(s.x - px, s.z - pz);
+      if (d < near || d > FAR - 10 || this.all.some(p => p.sits === s)) continue;
+      const R = this.random, p = { sits: s, x: s.x, z: s.z, h: s.h, s: 0, side: 1, keep: R(), pace: 1.05 + R() * 0.55, look: R(), tall: 0.95 + R() * 0.08, v: 0, phase: R() * 6, up: 0, high: 0, over: 0, run: 0, rx: 0, rz: 0, tick: R(), onRoad: false };
+      p.y = this.city.surface(p.x, p.z) + this.city.raise(p.x, p.z) * 1.2 + 0.05;
+      // where they go from here, if they have to
+      if (s.i === undefined) { let best = 1e9; for (const [k] of this.by.get(this.square(s.x, s.z)) || []) { const [ax, az] = this.pt(k), [bx, bz] = this.pt(k + 1), l = (bx - ax) ** 2 + (bz - az) ** 2 || 1, t = clamp(((s.x - ax) * (bx - ax) + (s.z - az) * (bz - az)) / l), o = Math.hypot(ax + (bx - ax) * t - s.x, az + (bz - az) * t - s.z); if (o < best) (best = o), (s.i = k), (s.t = t); } }
+      if (s.i === undefined) continue;
+      (p.i = s.i), (p.way = 1), this.leg(p), (p.s = p.len * s.t);
+      this.all.push(p);
+    }
+  }
   spawn(px, pz, near = 70, h = null) {
     const R = this.random, a = h !== null && R() < 0.7 ? h - Math.PI / 2 + (R() - 0.5) * 1.6 : R() * 6.283, d = near + R() * (FAR - 15 - near), k = this.square(px + Math.cos(a) * d, pz + Math.sin(a) * d), here = this.by.get(k);
     if (!here) return;
@@ -144,6 +158,7 @@ export class People {
   }
   fill(px, pz, near, h) {
     this.all = this.all.filter(p => { const d = Math.hypot(p.x - px, p.z - pz); return d > 6 && d < FAR; });
+    this.sit(px, pz, 6);
     for (let i = 0; i < 300 && this.all.reduce((n, p) => n + !!p.bike, 0) < this.cyclists; i++) this.cycle(px, pz, near, h);
     for (let i = 0; i < 1500 && this.all.length < this.want; i++) this.spawn(px, pz, near, h);
   }
@@ -154,10 +169,13 @@ export class People {
     for (const c of cars) if (c.loose) danger.push({ x: c.x, z: c.z, h: c.h, vx: c.vx, vz: c.vz, half: 1, long: 2.4 });
     if (this.all.reduce((n, p) => n + !!p.bike, 0) < this.cyclists) this.cycle(me.x, me.z, 70, me.h);
     for (let n = 0; n < 6 && this.all.length < this.want; n++) this.spawn(me.x, me.z, 70, me.h);
+    this.sit(me.x, me.z, 70);
     for (let k = this.all.length - 1; k >= 0; k--) {
       const p = this.all[k];
-      if (Math.hypot(p.x - me.x, p.z - me.z) > FAR || this.all.length > this.want + this.cyclists + 3) { this.all.splice(k, 1); continue; }
-      if (p.run > 0) {
+      if (Math.hypot(p.x - me.x, p.z - me.z) > FAR || this.all.length > this.want + this.cyclists + 3 + (this.city.seats?.length || 0)) { this.all.splice(k, 1); continue; }
+      if (p.sits && (p.run > 0 || p.over > 0 || p.x !== p.sits.x || p.z !== p.sits.z)) p.sits = null; // up and away
+      if (p.sits) p.v = 0;
+      else if (p.run > 0) {
         // jumping clear
         p.run -= dt;
         const x = p.x + p.rx * dt, z = p.z + p.rz * dt;
