@@ -143,3 +143,22 @@ test('cars and buses turn only by driving, and signal on the right side well bef
   assert.ok(good / turns > 0.95, `${good} of ${turns} signalled`);
   assert.ok(idle / straight < 0.3, `${idle} of ${straight} signalling for nothing`);
 });
+test('there is room for the player to go through the traffic at speed', () => {
+  const me = new Car(city), t = new Traffic(city, 64, random), need = me.ride.half * 2 + 1.2;
+  // between the two directions, or on the free side of a car on a road with more lanes
+  for (const w of [8.5, 9, 9.5]) assert.ok(2 * t.lanes(2, w, 0)[0] - 1.9 > need, `${w} m`);
+  for (const w of [11, 14]) { const [out, mid] = t.lanes(1, w, 0); assert.ok(w / 2 - mid - 0.95 > need && out + mid - 1.9 > need, `${w} m`); }
+  assert.ok(t.lanes(1, 8, 32)[0] * 2 - 1.9 > need);
+  me.put(at[0], at[1] + 60, 0);
+  let beside = 0, all = 0;
+  t.fill(...at, 25, 0);
+  for (let i = 0; i < 30 * 90; i++) {
+    t.update(1 / 30, me);
+    if (i < 600 || i % 30) continue;
+    for (const c of t.cars) if (c.v > 6 && !c.loose) {
+      all++;
+      if (t.cars.some(q => q !== c && q.v > 6 && q.dx * c.dx + q.dz * c.dz > 0.95 && Math.hypot(q.x - c.x, q.z - c.z) < 12)) beside++;
+    }
+  }
+  assert.ok(all > 1000 && beside / all < 0.03, `${beside} of ${all} have another right beside them`);
+});

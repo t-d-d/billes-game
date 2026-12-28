@@ -10,6 +10,9 @@ export const SORTS = [
 const NEAR = 130, FAR = 460;
 const WEIGHT = [1, 1, 0.8, 0.6, 0.06, 0.3]; // how busy each kind of road is
 
+// Room for the player's car, which is 1.9 m wide, to go between the others at speed: they keep to the kerb, and on roads
+// with more lanes they do not drive side by side
+const KERB = 1.4, SPACE = 34;
 const BUSES = 9, SQUARE = 64;
 
 export class Traffic {
@@ -48,18 +51,23 @@ export class Traffic {
     if (c.bus) return this.busLeg(c);
     const [ax, az] = this.pt(c.i), [bx, bz] = this.pt(c.i + c.way), len = Math.hypot(bx - ax, bz - az) || 0.01;
     const r = this.city.roadOf[c.i], w = this.city.roadWide[r] / 10, kind = this.city.roadKind[r] & 31, one = this.city.roadKind[r] & 32;
-    // wide roads have two lanes each way: by the kerb, and by the middle
-    const lanes = w > 10 || (one && w > 6.8) ? (one ? [0.25 * w, -0.25 * w] : [0.375 * w, 0.125 * w]) : [one ? 0 : this.narrow(kind, w) ? 1.06 : Math.min(w * 0.25, 2.2)];
+    const lanes = this.lanes(kind, w, one, this.lined(r, w, c.way));
     return { ax, az, bx, bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, lanes, off: lanes[c.lane] ?? lanes[0], kerb: 0, one, m: 0, limit: (kind < 2 ? 15.5 : kind < 4 ? 13 : 9) * c.mood };
   }
-  // side streets have parked cars on both sides, so everyone keeps near the middle
+  // how far left of the middle: by the kerb, and on wide roads by the middle too
+  lanes(kind, w, one, lined = true) {
+    const out = lined && this.narrow(kind, w) ? w / 2 - 2.3 : Math.max(w / 2 - KERB, 0);
+    return one && w > 6.8 ? [out, -out] : !one && w > 10 ? [out, 1.4] : [out];
+  }
+  // side streets have parked cars, so everyone keeps nearer to the middle
+  lined(r, w, way) { return !this.parked || !(this.city.roadKind[r] & 32) && (this.parked.both(r, w) || this.parked.side(r) === way); }
   narrow(kind, w) { return (kind === 4 || kind === 5) && w >= 7 && w <= 8; }
   busLeg(c) {
     const { at, long } = c.bus, u = 1 / this.city.unit, i = c.i * 4, ax = at[i] * u, az = at[i + 1] * u, bx = at[i + 4] * u, bz = at[i + 5] * u, len = Math.hypot(bx - ax, bz - az) || 0.01, w = at[i + 6] / 10, one = at[i + 7];
     // always the lane by the kerb. Against a one-way street it has a lane of its own there
-    const off = one === 1 ? (w > 6.8 ? 0.25 * w : 0) : one ? Math.max(0, w / 2 - 1.6) : w > 10 ? 0.375 * w : w < 8 ? 1.1 : Math.min(w * 0.25, 2.2);
+    const kind = this.city.roadKind[this.city.road(ax + (bx - ax) / 2, az + (bz - az) / 2, 32)?.road] & 31, off = one > 1 || one < 0 ? Math.max(0, w / 2 - 1.6) : this.narrow(kind, w) ? w / 2 - 2.4 : Math.max(0, w / 2 - 1.55);
     // in a side street with parked cars it stops where it is
-    return { ax, az, bx, bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, lanes: [off], off, kerb: w < 8 ? 0 : Math.max(0, w / 2 - 1.5 - off), one, m: long[c.i], limit: 12 * c.mood };
+    return { ax, az, bx, bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, lanes: [off], off, kerb: 0, one, m: long[c.i], limit: 12 * c.mood };
   }
   // The line that a car will drive, some way ahead: its lane, with a corner where two pieces of road meet
   begin(c, s) {
@@ -170,7 +178,7 @@ export class Traffic {
   // a bus on one of the real routes that come by here
   spawnBus(px, pz, near = NEAR, h = null) {
     const a = h !== null && this.random() < 0.65 ? h - Math.PI / 2 + (this.random() - 0.5) * 1.1 : this.random() * 6.283, d = near + this.random() * (FAR - 40 - near), here = this.by.get(this.square(px + Math.cos(a) * d, pz + Math.sin(a) * d));
-    if (!here) return;
+    if (!here?.length) return;
     let s = this.random() * here.reduce((n, [r]) => n + this.routes[r].often, 0);
     const [n, i] = here.find(([r]) => (s -= this.routes[r].often) <= 0) || here[0], bus = this.routes[n];
     // the same one does not come twice
@@ -201,11 +209,11 @@ export class Traffic {
     let s = this.random(), sort = 0;
     while (sort < 2 && (s -= SORTS[sort].often) > 0) sort++;
     const way = C.roadKind[r] & 32 || this.random() < 0.5 ? 1 : -1;
-    const c = { sort, way, i: way > 0 ? i : i + 1, s: 0, lane: this.random() < 0.5 ? 0 : 1, mood: 0.85 + this.random() * 0.35, tint: this.random(), vx: 0, vz: 0, spin: 0, loose: 0, seen: false, gap: 99, roll: 0, brake: 0 };
+    const c = { sort, way, i: way > 0 ? i : i + 1, s: 0, lane: this.random() < 0.6 ? 0 : 1, mood: 0.85 + this.random() * 0.35, tint: this.random(), vx: 0, vz: 0, spin: 0, loose: 0, seen: false, gap: 99, roll: 0, brake: 0 };
     this.begin(c, this.random() * this.leg(c).len);
     if (c.end) return;
     const o = Math.hypot(c.x - px, c.z - pz);
-    if (o < near * 0.8 || o > FAR || this.cars.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 14)) return;
+    if (o < near * 0.8 || o > FAR || this.cars.some(q => Math.hypot(q.x - c.x, q.z - c.z) < (q.dx * c.dx + q.dz * c.dz > 0.9 ? SPACE : 14))) return;
     this.cars.push(c);
   }
   next(c) {
@@ -257,7 +265,7 @@ export class Traffic {
         if (c.loose > 12 && far > 90) c.dead = true;
       } else {
         // slows for whatever is in front, in its own lane
-        let room = 60;
+        let room = 60, ease = 99;
         const look = (x, z, l) => {
           const dx = x - c.x, dz = z - c.z, a = dx * c.dx + dz * c.dz, b = Math.abs(dx * c.dz - dz * c.dx);
           if (a > 0 && a < 60 && b < 1.9) room = Math.min(room, a - (l + size.long) / 2);
@@ -266,6 +274,11 @@ export class Traffic {
           const along = q.dx * c.dx + q.dz * c.dz;
           // when two wait for each other, the one that was there first goes
           if (q.loose || (along > -0.3 && !(c.push > 0 && along < 0.8 && c.n < q.n))) look(q.x, q.z, SORTS[q.sort].long);
+          // and hangs back from whoever drives in front in any lane, so that there is always a way through
+          if (along > 0.9 && !q.loose && q.v > 4) {
+            const dx = q.x - c.x, dz = q.z - c.z, a = dx * c.dx + dz * c.dz;
+            if (a > 0 && a < SPACE && Math.abs(dx * c.dz - dz * c.dx) < 7) ease = Math.min(ease, q.v * (0.55 + (0.45 * a) / SPACE));
+          }
           // it waits for a gap before it turns across or into others who go straight on
           if (c.signal && c.corner > -3 && c.corner < 14 && c.push <= 0 && !q.loose && q.v > 2 && !q.signal && along < 0.7) for (const [x, z] of c.cross) {
             const a = (x - q.x) * q.dx + (z - q.z) * q.dz, b = Math.abs((x - q.x) * q.dz - (z - q.z) * q.dx);
@@ -293,7 +306,7 @@ export class Traffic {
         // where the road ends it stops, and is gone when nobody is near
         if (c.end) { room = Math.min(room, Math.max(0, c.end - c.s - 1) * 0.6 + 3); if (c.end - c.s < 2.5 && (far > 160 || (far > 60 && (c.x - me.x) * mx + (c.z - me.z) * mz < 0))) { c.dead = true; continue; } }
         c.side = side;
-        const v = Math.min(c.limit, c.safe, Math.max(0, (room - 3) * 0.7)), dv = clamp(v - c.v, -9 * dt, 2.5 * dt);
+        const v = Math.min(c.limit, c.safe, ease, Math.max(0, (room - 3) * 0.7)), dv = clamp(v - c.v, -9 * dt, 2.5 * dt);
         c.brake = dv < -1.5 * dt || c.v < 0.2 ? 1 : 0;
         c.v = Math.max(0, c.v + dv);
         c.wait = c.v < 0.4 && !c.stands && !c.done ? c.wait + dt : 0;

@@ -23,6 +23,9 @@ export class Parked {
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b, r] of this.keep.get(this.square(x + i * 32, z + j * 32)) || []) if (Math.hypot(a - x, b - z) < r) return false;
     return true;
   }
+  // narrow streets have them on one side only, so that there is room to drive by; which side is the same every time
+  side(r) { return mix(r + 11, 2) ? 1 : -1; }
+  both(r, w) { return w > 7.2 && mix(r + 5, 3) > 0; }
   // the cars of one square of the map
   in(k) {
     let l = this.known.get(k);
@@ -32,18 +35,17 @@ export class Parked {
     for (const i of B.in(k)) {
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, w = C.roadWide[r] / 10;
       if ((kind !== 4 && kind !== 5) || w < 7 || w > 8) continue;
-      const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l2 = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l2, dz = (bz - az) / l2, n = Math.floor((l2 - 1) / PITCH), full = 35 + mix(r * 7 + 3, 45);
+      const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l2 = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l2, dz = (bz - az) / l2, n = Math.floor((l2 - 1) / PITCH), both = this.both(r, w), full = (both ? 35 : 52) + mix(r * 7 + 3, 45);
       for (let q = 0; q < n; q++) for (const s of [1, -1]) {
         const id = i * 64 + q * 2 + (s > 0 ? 1 : 0);
-        // some streets have them on one side only
-        if (mix(id, 100) >= full || (s < 0 && mix(r + 11, 3) === 0)) continue;
-        const t = 0.5 + PITCH * (q + 0.5) + (l2 - 1 - n * PITCH) / 2 + (mix(id + 5, 100) - 50) / 160, o = w / 2 - 0.22 + (mix(id + 9, 10) - 5) / 60, x = ax + dx * t + dz * o * s, z = az + dz * t - dx * o * s;
+        if (mix(id, 100) >= full || (!both && s !== this.side(r))) continue;
+        const t = 0.5 + PITCH * (q + 0.5) + (l2 - 1 - n * PITCH) / 2 + (mix(id + 5, 100) - 50) / 160, o = w / 2 + 0.1 + (mix(id + 9, 10) - 5) / 60, x = ax + dx * t + dz * o * s, z = az + dz * t - dx * o * s;
         if (B.cell(x, z) !== k || !this.free(x, z)) continue;
         const on = C.road(x, z);
         if (!on || on.road !== r || C.indoors(x + dz * s, z - dx * s)) continue;
         if (C.posts.length && (C.postBins.get(C.roadBins.cell(x, z)) || []).some(p => Math.hypot(C.posts[p][0] - x, C.posts[p][1] - z) < 2.1)) continue;
         const sort = mix(id + 1, 100) < 58 ? 0 : mix(id + 1, 100) < 90 ? 1 : 2;
-        l.push({ x, z, h: Math.atan2(dx, -dz) + (s > 0 ? 0 : Math.PI) + (mix(id + 2, 100) - 50) / 1500, sort, tint: mix(id + 3, 1000) / 1000, y: C.surface(x, z), gone: false });
+        l.push({ x, z, h: Math.atan2(dx, -dz) + (s > 0 ? 0 : Math.PI) + (mix(id + 2, 100) - 50) / 1500, sort, tint: mix(id + 3, 1000) / 1000, y: (C.surface(x, z) + C.surface(x - dz * s, z + dx * s)) / 2, gone: false });
       }
     }
     this.known.set(k, l);
