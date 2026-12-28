@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 export class Blots {
-  constructor(scene, max = 240) {
+  constructor(scene, max = 420) {
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
       vertexShader: 'varying vec2 at; varying float far; void main() { at = position.xz * 2.; vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.); far = -p.z; gl_Position = projectionMatrix * p; }',

@@ -6,6 +6,7 @@ import { Car, RIDES } from './car.js';
 import { Traffic } from './traffic.js';
 import { carModel, TrafficView } from './carmodel.js';
 import { scooterModel, dirtModel } from './bikes.js';
+import { Parked } from './parked.js';
 import { People } from './people.js';
 import { PeopleView } from './peopleview.js';
 import { Blots } from './shade.js';
@@ -91,8 +92,9 @@ world = new World(city, scene);
 simpler();
 car = new Car(city);
 // without the bus routes there is still a game
-traffic = new Traffic(city, 64, Math.random, await fetch(import.meta.resolve('data/buses.json')).then(r => (r.ok ? r.json() : [])).catch(() => []));
-view = new TrafficView(scene);
+const parked = new Parked(city);
+traffic = new Traffic(city, 64, Math.random, await fetch(import.meta.resolve('data/buses.json')).then(r => (r.ok ? r.json() : [])).catch(() => []), parked);
+view = new TrafficView(scene, city);
 const blots = new Blots(scene);
 people = new People(city, CROWD());
 crowd = new PeopleView(scene);
@@ -342,6 +344,9 @@ document.addEventListener('visibilitychange', () => { quiet(document.hidden); if
 
 // ---- every picture
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), roundTo = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
+// how far off parked cars are drawn: less on a slower phone
+const PARK = () => (level >= 7 ? 45 : level >= 4 ? 75 : 110);
+let lot = [], parkAt = 0, shift = 0;
 let spin = 0, last = performance.now(), t = 0, miniAt = 0, wetFor = 0;
 function pose(dt) {
   const s = Math.sin(car.h), c = Math.cos(car.h), f = (a, b) => city.surface(car.x + s * a + c * b, car.z - c * a + s * b, car.y + 1.5);
@@ -428,7 +433,16 @@ function frame(now) {
   waves(t);
   blots.start();
   if (!car.air && !car.wet) blots.put(car.x, car.y + 0.17, car.z, car.h, eye.nose, show.bike ? 0.75 : 2.55, show.bike ? 2.1 : 5.1);
-  view.update(traffic.cars, city, blots);
+  // parked cars: close to, they are drawn like the rest of the traffic; the others are looked up again now and then
+  if (now > parkAt || traffic.shift !== shift) {
+    shift = traffic.shift;
+    parkAt = now + 200;
+    lot = parked.near(car.x + Math.sin(car.h) * PARK() * 0.45, car.z - Math.cos(car.h) * PARK() * 0.45, PARK());
+    const close = new Set(traffic.still.map(c => c.spot));
+    view.park((lot = lot.filter(c => !close.has(c))));
+  }
+  for (const c of lot) blots.put(c.x, c.y + 0.17, c.z, c.h, c.nose, 2.5, 5);
+  view.update([...traffic.cars, ...traffic.still], blots);
   crowd.update(people.all, blots);
   blots.end();
   world.update(car.x, car.z, 4, Math.sin(car.h) * Math.min(1, car.along / 20), -Math.cos(car.h) * Math.min(1, car.along / 20));

@@ -5,10 +5,11 @@ import { col, cols, mix, paint } from './paint.js';
 import { wallMaterial } from './walls.js';
 import { house } from './house.js';
 import { street } from './street.js';
+import { Marks } from './marks.js';
 import { roadMaterial, groundMaterial, solidMaterial, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
-const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2');
+const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030');
 // what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
 const leaves = () => paint(1024, 1024, (g, w, h) => {
   let r = 5;
@@ -106,6 +107,7 @@ export class World {
     this.city = city;
     this.scene = scene;
     this.live = new Map();
+    this.marks = new Marks(city);
     this.job = null;
     this.reach = 3.4;
     const L = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
@@ -239,7 +241,7 @@ export class World {
         }
         if (car && kind < 6 && clear) {
           const mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2, f = 0.22;
-          if (w > 6.4) strip(mx + (X0 - mx) * f * 2, mz + (Z0 - mz) * f * 2, mx + (X1 - mx) * f * 2, mz + (Z1 - mz) * f * 2, 0.16, 0.16, WHITE, 1, 0, 1);
+          if (w > 6.4 && kind !== 4) strip(mx + (X0 - mx) * f * 2, mz + (Z0 - mz) * f * 2, mx + (X1 - mx) * f * 2, mz + (Z1 - mz) * f * 2, 0.16, 0.16, WHITE, 1, 0, 1);
           if (kind < 2 && !one) for (const s of [-1, 1]) strip(mx + (X0 - mx) * 0.4, mz + (Z0 - mz) * 0.4, mx + (X1 - mx) * 0.4, mz + (Z1 - mz) * 0.4, 0.1, 0.16, WHITE, 1, (s * w) / 4, 1);
         }
       }
@@ -282,6 +284,11 @@ export class World {
       if (++c % 20 === 0) yield;
     }
     R.tag = [PAINT, 128, 0, 0];
+    this.marks.draw(k, (q, yellow) => {
+      // always face up, whichever way round the corners were given
+      const up = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) < 0;
+      for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.floor(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
+    });
     yield* street(C, k, x0, z0, pens, R);
     add(W, this.mats.wall, null, true);
     add(R, this.mats.road);

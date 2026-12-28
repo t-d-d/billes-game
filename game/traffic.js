@@ -14,8 +14,8 @@ const BUSES = 9, SQUARE = 64;
 
 export class Traffic {
   // routes: data/buses.json. Each has n, its number, to, where it goes, at, its points, and stops, in metres along it
-  constructor(city, want = 64, random = Math.random, routes = []) {
-    Object.assign(this, { city, want, random, cars: [], passed: [], hit: 0, routes, by: new Map() });
+  constructor(city, want = 64, random = Math.random, routes = [], parked = null) {
+    Object.assign(this, { city, want, random, parked, still: [], cars: [], passed: [], hit: 0, routes, by: new Map() });
     // which routes come by each square of the map, and at which of their points
     routes.forEach((r, n) => {
       const u = 1 / city.unit;
@@ -56,10 +56,12 @@ export class Traffic {
     c.one = this.city.roadKind[r] & 32;
     // wide roads have two lanes each way
     const lanes = w > 10 || (c.one && w > 6.8) ? 2 : 1;
-    c.want = c.one ? (lanes === 2 ? (c.lane ? 0.25 : -0.25) * w : 0) : lanes === 2 ? (c.lane ? 0.125 : 0.375) * w : Math.min(w * 0.25, 2.2);
+    c.want = c.one ? (lanes === 2 ? (c.lane ? 0.25 : -0.25) * w : 0) : lanes === 2 ? (c.lane ? 0.125 : 0.375) * w : this.narrow(kind, w) ? 1.06 : Math.min(w * 0.25, 2.2);
     if (c.one) c.want = -c.want;
     c.limit = (kind < 2 ? 15.5 : kind < 4 ? 13 : 9) * c.mood;
   }
+  // side streets have parked cars on both sides, so everyone keeps near the middle
+  narrow(kind, w) { return (kind === 4 || kind === 5) && w >= 7 && w <= 8; }
   busLeg(c) {
     const { at, long } = c.bus, u = 1 / this.city.unit, i = c.i * 4, bend = k => { const a = Math.atan2(at[k + 4] - at[k], at[k + 5] - at[k + 1]), b = Math.atan2(at[k + 8] - at[k + 4], at[k + 9] - at[k + 5]); return Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))); };
     c.ax = at[i] * u;
@@ -70,8 +72,9 @@ export class Traffic {
     const w = at[i + 6] / 10, one = at[i + 7];
     c.one = one;
     // always the lane by the kerb. Against a one-way street it has a lane of its own there
-    c.want = one === 1 ? (w > 6.8 ? 0.25 * w : 0) : one ? Math.max(0, w / 2 - 1.6) : w > 10 ? 0.375 * w : Math.min(w * 0.25, 2.2);
-    c.kerb = Math.max(c.want, w / 2 - 1.5);
+    c.want = one === 1 ? (w > 6.8 ? 0.25 * w : 0) : one ? Math.max(0, w / 2 - 1.6) : w > 10 ? 0.375 * w : w < 8 ? 1.1 : Math.min(w * 0.25, 2.2);
+    // in a side street with parked cars it stops where it is
+    c.kerb = w < 8 ? c.want : Math.max(c.want, w / 2 - 1.5);
     c.limit = 12 * c.mood;
     // slows down for the corners just ahead
     for (let k = c.i; k + 2 < long.length && long[k + 1] - long[c.i + 1] < 12; k++) if (bend(k * 4) > 0.6) c.limit = Math.min(c.limit, 6);
@@ -99,7 +102,7 @@ export class Traffic {
   get buses() { return this.cars.reduce((n, c) => n + (c.sort === 3), 0); }
   // everything at once, for a new place
   fill(px, pz, near, h) {
-    this.cars = this.cars.filter(c => { const d = Math.hypot(c.x - px, c.z - pz); return d > 25 && d < FAR; });
+    this.cars = this.cars.filter(c => { const d = Math.hypot(c.x - px, c.z - pz), stay = d > 25 && d < FAR; if (!stay && c.spot) c.spot.gone = false; return stay; });
     for (let i = 0; i < 300 && this.buses < BUSES - 2; i++) this.spawnBus(px, pz, near, h);
     for (let i = 0; i < 900 && this.cars.length < this.want; i++) this.spawn(px, pz, near, h);
   }
@@ -162,7 +165,7 @@ export class Traffic {
     for (let n = 0; n < 4 && this.cars.length < this.want; n++) this.spawn(me.x, me.z, NEAR, me.h);
     for (let k = this.cars.length - 1; k >= 0; k--) {
       const c = this.cars[k], size = SORTS[c.sort], far = Math.hypot(c.x - me.x, c.z - me.z);
-      if (far > FAR || c.dead) { this.cars.splice(k, 1); continue; }
+      if (far > FAR || c.dead) { if (c.spot) c.spot.gone = false; this.cars.splice(k, 1); continue; }
       if (c.loose) {
         // it has been hit: it slides and spins to a stop, and stays there
         c.loose += dt;
@@ -220,6 +223,19 @@ export class Traffic {
       if (far < 14 && Math.abs((me.y ?? 0) - (c.y ?? me.y ?? 0)) < 3) this.meetPlayer(c, size, me, mx, mz);
       else if (far > 20) c.gap = 99;
     }
+    if (this.parked) this.meetParked(me);
+  }
+  // parked cars close to the player: solid, and shoved along when hit hard enough
+  meetParked(me) {
+    const mx = Math.sin(me.h), mz = -Math.cos(me.h), was = new Map(this.still.map(c => [c.spot, c]));
+    this.still = this.parked.near(me.x, me.z, 32).map(p => was.get(p) || { spot: p, sort: p.sort, x: p.x, z: p.z, y: p.y, h: p.h, tint: p.tint, dx: 0, dz: 0, v: 0, vx: 0, vz: 0, spin: 0, loose: 0, gap: 99, roll: 0, brake: 0 });
+    for (const c of this.still) {
+      if (Math.hypot(c.x - me.x, c.z - me.z) > 14) continue;
+      this.meetPlayer(c, SORTS[c.sort], me, mx, mz);
+      if (c.loose) (c.spot.gone = true), this.cars.push(c);
+    }
+    this.still = this.still.filter(c => !c.loose);
+    if (this.still.length !== was.size || this.still.some(c => !was.has(c.spot))) this.shift = (this.shift || 0) + 1;
   }
   // crash into it, or go by: a pass counts when the player leaves it behind, with how close it was
   meetPlayer(c, size, me, mx, mz) {
@@ -250,7 +266,7 @@ export class Traffic {
     else if (c.front && ahead < -size.long / 2) {
       c.front = false;
       const rel = Math.hypot(me.vx - c.vx, me.vz - c.vz);
-      if (c.gap > 0 && c.gap < 2 && me.along > 13 && rel > 7) this.passed.push({ gap: c.gap, x: c.x, z: c.z });
+      if (!c.spot && c.gap > 0 && c.gap < 2 && me.along > 13 && rel > 7) this.passed.push({ gap: c.gap, x: c.x, z: c.z });
       c.gap = 99;
     }
   }

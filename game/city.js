@@ -1,5 +1,7 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
 export const CHUNK = 256;
+// the same number always gives the same choice out of n
+export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
 const BIN = 32; // metres: the squares in which walls and roads are looked up
 
 export async function fetchCity(url, progress = () => {}) {
