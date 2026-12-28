@@ -38,6 +38,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/level.js`, `game/leveldata.js` | Draws the skatepark and what stands in The Level; outlines from OpenStreetMap |
 | `game/gardens.js` | The gardens of The Level: the fountain and its water, arch bridges, huts, stone columns, café, flower beds, signs and the way in to the playground |
 | `game/entrance.js` | The entrance from St Peter's Place: the arch, curved walls, lodge and café |
+| `game/unionroad.js` | The old brick wall along Union Road and its white gateway with two lions |
 | `game/graffiti.js` | Paints our own graffiti when the game starts |
 | `game/landmarks.js` | The pier, the i360, the Royal Pavilion, the Clock Tower and the West Pier |
 | `game/carmodel.js` | The shape of every car |

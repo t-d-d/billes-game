@@ -76,6 +76,9 @@ export const BRIDGES = [43.6, 20.6], MIDDLE = -62.9;
 export const doorway = (b, a) => [1601.2 + 0.9104 * b + 0.4137 * a, 189.2 + 0.4137 * b - 0.9104 * a], LEGS = 2.75, BOLLARDS = 1.4;
 export const ARM = Array.from({ length: 13 }, (_, i) => { const k = (i / 12) * 1.45; return [3.15 + 3.3 * Math.sin(k), -1.4 + 3.6 * Math.cos(k)]; });
 const AVENUE = [[-4.6, 7], [4.3, 5.6], [-4.4, 13], [4.3, 14.5], [-4.3, 19.5], [4.2, 21]];
+// the old wall along Union Road: b along it from its gateway (east first), a out of it towards the road. It starts at Park Crescent,
+// is of brick from the second number on, and ends by the houses in the east; the gateway is this far to each side (see unionroad.js)
+export const roadside = (b, a) => [1764.7 + 0.9886 * b - 0.1507 * a, -92.35 + 0.1507 * b + 0.9886 * a], WALLED = [-98.6, -85.25, 85.25], GATEWAY = 2.75;
 const LOOKOUT = toXZ(39.6, -91.9); // the wooden tower in the playground
 export class City {
   constructor(buf) {
@@ -157,6 +160,8 @@ export class City {
     // things that stand on one spot and stop a car: trees, and what landmarks add
     this.posts = [];
     this.postBins = new Map();
+    // walls that nothing gets through, from end to end, and half as thick as the last number says
+    this.barriers = [[...roadside(WALLED[0], 0), ...roadside(WALLED[2], 0), 0.24], [...roadside(WALLED[2], 0), ...roadside(WALLED[2], 0).map((v, i) => v + [0.88, -3.28][i]), 0.24]];
     this.treeChunks = bins(CHUNK);
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;
@@ -244,6 +249,9 @@ export class City {
     // none on the paving in front of the arch, and two rows along the path behind it
     for (let i = big.length; i--; ) { const X = big[i][0] - 1601.2, Z = big[i][1] - 189.2, b = X * 0.9104 + Z * 0.4137, a = X * 0.4137 - Z * 0.9104; if (b > -11 && b < 17.5 && a > -9 && a < 6) big.splice(i, 1); }
     big.push(...AVENUE.map(q => doorway(...q)));
+    // trees stand close behind the wall along Union Road, but not in it nor in the drive
+    for (let i = keep.length - 2; i >= 0; i -= 2) { const X = keep[i] * u - 1764.7, Z = keep[i + 1] * u + 92.35, b = X * 0.9886 + Z * 0.1507, a = Z * 0.9886 - X * 0.1507; if (Math.abs(b) < 100 && ((a > -2.4 && a < 6) || (Math.abs(b) < 3.6 && a > -17 && a < 6))) keep.splice(i, 2); }
+    for (let b = -80, i = 0; b < 84; b += 12.5, i++) if (Math.abs(b) > 4.5) big.push(roadside(b + mix(i * 7, 10) / 5, -3.2 - mix(i * 3, 5) / 2.5));
     this.bigTrees = keep.length;
     this.trees = Int16Array.from([...keep, ...big.flat().map(v => Math.round(v * this.unit))]);
     // the other paths in the park are pale and sandy, and the walk along the hedges is wide
@@ -265,7 +273,7 @@ export class City {
   // the young trees along the hedges by the skatepark
   smallTree(x, z) { if (x < 1610 || x > 1720 || z < 5 || z > 75) return false; const [s, t] = toST(x, z); return s > -12 && s < 80 && t > -26 && t < 1; }
   // the walls of the two old bridges by the fountain are drawn with it
-  bridgeWall(x, z) { if (!this.inLevel(x, z)) return false; const [s, t] = toST(x, z); return t < -56 && t > -70 && s > 15 && s < 49; }
+  bridgeWall(x, z) { if (x > 1667.3 && x < 1681 && z > -107.4 && z < -104) return true; if (!this.inLevel(x, z)) return false; const [s, t] = toST(x, z); return t < -56 && t > -70 && s > 15 && s < 49; }
   inLevel(x, z) { return x > 1580 && x < 1826 && z > -84 && z < 196 && within(PARK, x, z) > -6; }
   // how wide the cycle lane is outside the part of a road for cars. side: 1 right, -1 left, as the road's points go
   lane(r, side) {
@@ -374,8 +382,13 @@ export class City {
   solid(x, z, r, hit) {
     const u = 1 / this.unit,
       Q = this.buildPts,
-      seen = new Set(),
-      ks = new Set([this.wallBins.cell(x - r, z - r), this.wallBins.cell(x + r, z - r), this.wallBins.cell(x - r, z + r), this.wallBins.cell(x + r, z + r)]);
+      seen = new Set();
+    for (const [ax, az, bx, bz, w] of this.barriers) {
+      if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || z < Math.min(az, bz) - 3 || z > Math.max(az, bz) + 3) continue;
+      const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), nx = x - ax - dx * t, nz = z - az - dz * t, d = Math.hypot(nx, nz);
+      if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);
+    }
+    const ks = new Set([this.wallBins.cell(x - r, z - r), this.wallBins.cell(x + r, z - r), this.wallBins.cell(x - r, z + r), this.wallBins.cell(x + r, z + r)]);
     for (const k of ks) {
       for (const b of this.wallBins.in(k)) {
         if (seen.has(b)) continue;

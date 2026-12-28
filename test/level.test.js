@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ARM, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, doorway, unpack } from '../game/city.js';
+import { ARM, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, WALLED, doorway, roadside, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
 import { DEEP, POOL, RIM, height, pipeAt, toXZ, within } from '../game/skate.js';
 import { PARK } from '../game/leveldata.js';
@@ -101,6 +101,19 @@ test('every vehicle fits through the arch from St Peter\'s Place, and nothing st
     for (let t = 0; t < 600 && Math.hypot(car.x - x, car.z - z) < 24; t++) car.update(1 / 60, { gas: 0.4 }), assert.ok(car.bump < 0.9, `${what} ${b} ${w} ${speed} ${car.bump}`);
     assert.ok(Math.hypot(car.x - x, car.z - z) >= 24, `${what} ${b} ${w}`);
   }
+});
+
+test('nothing gets through the wall along Union Road or its gates, and Park Crescent stays open', () => {
+  for (const [what, speeds] of [['car', [10, 40, 85]], ['scooter', [10, 40, 85]], ['dirt', [10, 50]]]) for (const speed of speeds) for (let b = WALLED[0] + 1; b < WALLED[2]; b += 7) for (const way of [1, -1]) {
+    if (way < 0 && b < WALLED[1] + 6) continue; // houses stand close behind it there
+    const car = new Car(city), from = roadside(b, 4 * way), to = roadside(b, -4 * way), h = Math.atan2(to[0] - from[0], from[1] - to[1]);
+    car.become(what), car.put(...from, h), (car.vx = Math.sin(h) * speed), (car.vz = -Math.cos(h) * speed);
+    for (let t = 0; t < 60; t++) car.update(1 / 60, { gas: 1 }), assert.ok(((car.z + 92.35) * 0.9886 - (car.x - 1764.7) * 0.1507) * way > 0, `${what} ${speed} ${b} ${way}`);
+  }
+  const car = new Car(city);
+  car.put(1662, -99, 0.1), (car.vx = 0.8), (car.vz = -8);
+  for (let t = 0; t < 90; t++) car.update(1 / 60, { gas: 0.3 }), assert.ok(car.bump < 1);
+  assert.ok(car.z < -108);
 });
 
 test('one path goes all the way round The Level, between big trees', () => {
