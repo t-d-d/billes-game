@@ -46,6 +46,24 @@ test('the edge of the concrete never throws anything into the air, in or out, at
   });
 });
 
+test('the jump button turns the bikes half round in the air and puts them back on the same ramp', () => {
+  const from = [];
+  POOL.forEach((p, i) => { if (i % 3) return; const q = POOL[(i + 1) % POOL.length], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l], k = within(POOL, m[0] + n[0] * 0.3, m[1] + n[1] * 0.3) > 0 ? 3.5 : -3.5, a = [m[0] + n[0] * k, m[1] + n[1] * k]; if (within(POOL, ...a) > 2.3) from.push([a, m]); });
+  for (const u of [2, 4, 6]) from.push([pipeAt(u, 3.6), pipeAt(u, 0)]);
+  assert.ok(from.length > 15);
+  for (const what of ['dirt', 'scooter']) for (const speed of [3, 8]) for (const [a, b] of from) {
+    const [x, z] = toXZ(...a), [X, Z] = toXZ(...b), h = Math.atan2(X - x, z - Z), car = new Car(city), why = `${what} ${speed} ${a}`;
+    car.become(what), car.put(x, z, h), (car.vx = Math.sin(h) * speed), (car.vz = -Math.cos(h) * speed);
+    let f = null, top = -9;
+    for (let t = 0; t < 300 && !car.landed; t++) car.update(1 / 60, { gas: 0.5, jump: t === 0 }), car.flight && ((f ??= { h: car.flight.h, x: car.x, y: car.y, z: car.z }), (top = Math.max(top, car.y)));
+    assert.ok(car.landed && f, why + ' never jumped');
+    assert.ok(top - f.y > 0.5, why + ' too low'), assert.ok(Math.cos(car.h - f.h) < -0.98, why + ' did not turn round'), assert.ok(Math.hypot(car.x - f.x, car.z - f.z) < 3, why + ' landed elsewhere');
+    car.update(0.2, { gas: 0.5 }), assert.ok(car.along > 3, why + ' stopped');
+  }
+  const road = new Car(city);
+  road.become('dirt'), road.rescue(0, 0, 0), road.update(1 / 60, { gas: 1, jump: true }), assert.ok(!road.air && !road.armed, 'only in the skatepark');
+});
+
 test('nothing stands in the skatepark that belongs in a street', () => {
   for (const l of [city.trees, city.lamps, city.things]) for (let i = 0; i < l.length; i += 2) assert.ok(!S.inside(l[i] * u, l[i + 1] * u));
 });

@@ -48,6 +48,10 @@ body[data-way=tilt] #go { width: 104px; height: 124px; }
 body[data-way=tilt] #wheelie { right: calc(132px + var(--right)); width: 80px; height: 92px; margin-bottom: 0; }
 body.tall[data-way=tilt] #wheelie { right: calc(20px + var(--right)); width: 104px; height: 72px; margin-bottom: 134px; }
 body:not([data-bike]) #wheelie { display: none; }
+#jump { right: calc(120px + var(--right)); width: 88px; height: 72px; margin-bottom: 98px; font-size: 17px; padding: 0; }
+body[data-way=tilt] #jump { right: calc(20px + var(--right)); width: 104px; height: 76px; margin-bottom: 134px; }
+body.tall[data-way=tilt] #jump { margin-bottom: 216px; }
+body:not([data-bike][data-skate]) #jump { display: none; }
 #pads button.on { background: var(--rail); }
 #say { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; font-size: 24px; font-weight: 700; text-shadow: 0 2px 12px #000c; pointer-events: none; width: 80%; }
 #say big { display: block; font-size: 84px; line-height: 1; font-style: italic; font-weight: 800; color: var(--lamp); }

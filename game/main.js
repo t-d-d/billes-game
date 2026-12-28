@@ -240,8 +240,8 @@ function how() {
   body.dataset.way = set.way;
   press('ways', set.way);
   press('feels', set.feel);
-  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map, F is full screen.' + (car.ride.bike ? ' E lifts the front wheel.' : '') : set.way === 'tilt' ? 'Tilt the phone left or right to steer, and hold it level to go straight. The arrows at the top make any other way of holding it straight. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
-  if (touchy && car.ride.bike) $('how').textContent += ' Tap Wheelie, or slide onto it from Go. The wheel drops if you brake or let go of Go for a second.';
+  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map, F is full screen.' + (car.ride.bike ? ' E lifts the front wheel, and Q jumps in the skatepark at The Level.' : '') : set.way === 'tilt' ? 'Tilt the phone left or right to steer, and hold it level to go straight. The arrows at the top make any other way of holding it straight. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
+  if (touchy && car.ride.bike) $('how').textContent += ' Tap Wheelie, or slide onto it from Go. The wheel drops if you brake or let go of Go for a second. In the skatepark at The Level a Jump button shows: press it as you ride up a ramp.';
 }
 $('ways').onclick = e => { if (e.target.dataset.v) (set.way = e.target.dataset.v), save(), how(); };
 $('feels').onclick = e => { if (e.target.dataset.v) (set.feel = e.target.dataset.v), save(), how(); };
@@ -475,6 +475,8 @@ function frame(now) {
   if (now > miniAt) {
     miniAt = now + 50;
     $('wheelie').classList.toggle('on', car.wheelie);
+    $('jump').classList.toggle('on', car.armed > 0 || !!car.flight);
+    document.body.toggleAttribute('data-skate', city.skate.edge(car.x, car.z) > -5);
     $('mph').textContent = Math.round(Math.abs(car.along) * 2.237);
     if ($('street').textContent !== car.street) $('street').textContent = car.street;
     if (on) drawMini();

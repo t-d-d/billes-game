@@ -130,10 +130,10 @@ export class Skatepark {
     this.box = [Math.min(...w), Math.min(...v), Math.max(...w), Math.max(...v)];
     // sides that cannot be ridden up
     this.sides = [];
-    const side = (a, b, top) => { const [ax, az] = toXZ(...a), [bx, bz] = toXZ(...b); this.sides.push({ ax, az, bx, bz, top: top + this.flat((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }); };
+    const side = (a, b, top, step = 9) => { const [ax, az] = toXZ(...a), [bx, bz] = toXZ(...b); this.sides.push({ ax, az, bx, bz, step, top: top + this.flat((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }); };
     for (const b of BLOCKS) b.q.forEach((p, i) => {
-      const q = b.q[(i + 1) % b.q.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l], c = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], top = topOf(b, ...c);
-      if (top - height(c[0] + n[0] * 0.03, c[1] + n[1] * 0.03) > 0.2) side(p, q, top);
+      const q = b.q[(i + 1) % b.q.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l], c = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], top = topOf(b, ...c), step = top - height(c[0] + n[0] * 0.03, c[1] + n[1] * 0.03);
+      if (step > 0.2) side(p, q, top, step);
     });
     POOL.forEach((p, i) => {
       const q = POOL[(i + 1) % POOL.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -156,7 +156,7 @@ export class Skatepark {
   walls(x, z, r, y, climb, hit) {
     if (x < this.box[0] - 2 || x > this.box[2] + 2 || z < this.box[1] - 2 || z > this.box[3] + 2) return;
     for (const w of this.sides) {
-      if (w.top - y < climb) continue;
+      if (w.top - y < climb || w.step < climb) continue;
       const dx = w.bx - w.ax, dz = w.bz - w.az, t = clamp(((x - w.ax) * dx + (z - w.az) * dz) / (dx * dx + dz * dz)), nx = x - w.ax - dx * t, nz = z - w.az - dz * t, d = Math.hypot(nx, nz);
       if (d < r && d > 1e-6) hit(nx / d, nz / d, r - d);
     }

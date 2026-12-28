@@ -32,7 +32,7 @@ export class Car {
     this.put(0, 0, 0);
   }
   put(x, z, h) {
-    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, yaw: 0, hold: 1, wheelie: false, lift: 0, idle: 0, still: 0, slip: 0, bump: 0, wet: 0, air: 0, rate: [0, 0, 0], left: 0, on: 'road', along: 0, side: 0, gas: 0 });
+    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, yaw: 0, hold: 1, wheelie: false, lift: 0, idle: 0, still: 0, slip: 0, bump: 0, wet: 0, air: 0, rate: [0, 0, 0], armed: 0, flight: null, lip: null, left: 0, on: 'road', along: 0, side: 0, gas: 0 });
     // kerbs: how high each wheel stands on a pavement, front left and right, then back; what the springs do with it; and how hard the last knock was
     const up = this.city.raise?.(x, z) || 0;
     Object.assign(this, { wheels: [up, up, up, up], over: [up, up], calmed: [0, 0], rise: up, bob: 0, bobV: 0, tip: 0, tipV: 0, jolt: 0 });
@@ -52,6 +52,62 @@ export class Car {
     this.wheelie = true;
     this.idle = 0;
   }
+  // how steeply the ground rises towards h, d metres on
+  steepAt(d, h = this.h, r = 0.15) {
+    const s = Math.sin(h), c = -Math.cos(h), y = q => this.city.surface(this.x + s * q, this.z + c * q), m = (y(d + r) - y(d - r)) / (2 * r);
+    return Math.abs(m) < 5 ? m : 0;
+  }
+  // The jump button, for the two bikes in the skatepark. It waits for the top of the ramp ahead; there the bike goes up, turns
+  // round in the air and comes down the same ramp. With no ramp ahead it is a little hop
+  jump() {
+    const c = this.city;
+    if (!this.ride.bike || this.wet || this.flight || !c.skate?.inside(this.x, this.z)) return;
+    // pressed a moment late, just off the top: that ramp still counts
+    if (this.air) return void (this.lip && this.air < 0.7 && this.turn(this.lip));
+    for (let d = 0, far = Math.max(9, this.along * 2.2); d < far; d += 0.3) if (this.steepAt(d) > 0.4 && this.steepAt(d + 0.3) > 0.3) return void (this.armed = 3.2);
+    this.vy = 3.6;
+    this.y += 0.07;
+    this.air = 0.001;
+    this.rate = [0, 0, 0];
+  }
+  // from the top of a ramp { x, z, h, v }: where on it to come down, how high to go and for how long
+  turn({ x, z, h, v }) {
+    const c = this.city, s = Math.sin(h), k = -Math.cos(h), at = d => c.surface(x - s * d, z - k * d);
+    // the first spot behind the top that is not too steep to ride away from
+    let d = 0.3, best = 9;
+    for (let q = 0.3; q < 2.4; q += 0.05) { const m = (at(q - 0.15) - at(q + 0.15)) / 0.3, bad = m < 0.35 ? 2 + 0.35 - m : m > 1.2 ? m - 1.2 : 0; if (bad < best - 1e-6) (best = bad), (d = q); }
+    const up = Math.max(this.vy, clamp(3.6 + v * 0.32, 4.6, 8)), y = at(d), T = (up + Math.sqrt(up * up + 28 * Math.max(0, this.y - y))) / 14;
+    this.flight = { t: 0, T, up, y0: this.y, y1: y, x0: this.x, z0: this.z, x1: x - s * d, z1: z - k * d, h0: this.h, h, way: this.steer < 0 ? -1 : 1, v: clamp(v * 0.95, 5.5, 10), out: clamp(v * 0.2, 0.8, 1.8) };
+    this.armed = 0;
+    this.wheelie = false;
+  }
+  fly(dt) {
+    const f = this.flight, c = this.city;
+    f.t += dt;
+    const q = Math.min(1, f.t / f.T), a = q * q * (3 - 2 * q), s = Math.sin(f.h), k = -Math.cos(f.h), o = f.out * q * (1 - q) * (1 - q) * 2.6;
+    this.x = f.x0 + (f.x1 - f.x0) * a + s * o;
+    this.z = f.z0 + (f.z1 - f.z0) * a + k * o;
+    this.vy = f.up - 14 * f.t;
+    this.y = Math.max(f.y0 + f.up * f.t - 7 * f.t * f.t, c.surface(this.x, this.z));
+    // half a turn, begun and ended softly, that ends exactly the way it came
+    const b = Math.min(1, q / 0.92), off = Math.atan2(Math.sin(f.h - f.h0), Math.cos(f.h - f.h0));
+    this.h = f.h0 + (off + f.way * Math.PI) * b * b * (3 - 2 * b);
+    this.air += dt;
+    this.along = f.v;
+    this.side = this.slip = this.yaw = 0;
+    this.vx = Math.sin(this.h) * f.v;
+    this.vz = -Math.cos(this.h) * f.v;
+    if (q < 1) return;
+    this.h = Math.atan2(Math.sin(f.h + Math.PI), Math.cos(f.h + Math.PI));
+    this.vx = -s * f.v;
+    this.vz = -k * f.v;
+    this.y = c.surface(this.x, this.z);
+    this.knock(0.9, -1);
+    this.vy = this.air = 0;
+    this.rate = [0, 0, 0];
+    this.flight = this.lip = null;
+    this.landed = (this.landed || 0) + 1;
+  }
   // on the nearest road, on the left as in Britain, pointing the way it was going
   rescue(x = this.safe.x, z = this.safe.z, h = this.safe.h) {
     let r = null;
@@ -68,6 +124,7 @@ export class Car {
     this.bump = 0;
     this.jolt = 0;
     if (inp.wheelie) this.pop();
+    if (inp.jump) this.jump();
     this.left += Math.min(dt, 0.1);
     while (this.left >= STEP) {
       this.left -= STEP;
@@ -79,6 +136,15 @@ export class Car {
     this.y -= this.rise; // from here on y is the ground, until the kerbs are added at the end
     this.kerbs(dt);
     this.gas = gas;
+    if (this.flight) {
+      this.fly(dt);
+      this.y += this.rise;
+      return;
+    }
+    if (this.armed > 0) {
+      this.armed -= dt;
+      if (brake > 0.1 || this.wet) this.armed = 0;
+    }
     if (this.wheelie) {
       this.idle = gas > 0.1 ? 0 : this.idle + dt;
       if (brake > 0.1 || this.idle > LET_GO || this.wet) this.wheelie = false;
@@ -120,6 +186,19 @@ export class Car {
         const m = clamp((c.surface(this.x + fx * 0.3, this.z + fz * 0.3) - c.surface(this.x - fx * 0.3, this.z - fz * 0.3)) / 0.6, -3, 3);
         this.steep = Math.abs(m) < 2.9 ? m : 0;
         v -= (this.steep / Math.hypot(1, this.steep)) * 9.8 * dt;
+        // waiting to jump, it always has enough speed to reach the top
+        if (this.armed > 0 && this.steep > 0.25 && v > 0) v = Math.max(v, 5.5);
+        // the top of a ramp: here it is steep, and just ahead no longer
+        if (this.steep > 0.35) {
+          this.lip = { x: this.x, z: this.z, h: this.h, v };
+          const on = 0.22 + v * 0.03, y = q => c.surface(this.x + fx * q, this.z + fz * q);
+          if (this.armed > 0 && this.steepAt(on, this.h, 0.08) < 0.3 && y(0) - y(-1.6) > 0.3) {
+            this.along = v;
+            this.turn(this.lip);
+            this.y += this.rise;
+            return;
+          }
+        } else if (this.lip && Math.hypot(this.x - this.lip.x, this.z - this.lip.z) > 1.5) this.lip = null;
       } else {
         this.steep = 0;
         v -= clamp(slope, -0.4, 0.4) * 5 * dt;
@@ -168,6 +247,14 @@ export class Car {
     this.x += this.vx * dt * flat;
     this.z += this.vz * dt * flat;
     for (const o of I.ends) this.touch(o);
+    // something stands at the top, such as a ledge: it jumps in front of it
+    if (this.armed > 0 && this.lip && this.bump > 0.2) {
+      [this.x, this.z] = was;
+      this.along = v;
+      this.turn(this.lip);
+      this.y += this.rise;
+      return;
+    }
     // squeezed between two walls it could be pushed into one: then it stays where it was
     if (!was[2] && c.indoors(this.x, this.z)) {
       [this.x, this.z] = was;
