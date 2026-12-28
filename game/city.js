@@ -1,6 +1,7 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { PARK, HUTS, SKATE } from './leveldata.js';
+import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
 export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
@@ -162,6 +163,7 @@ export class City {
     this.postBins = new Map();
     // walls that nothing gets through, from end to end, and half as thick as the last number says
     this.barriers = [[...roadside(WALLED[0], 0), ...roadside(WALLED[2], 0), 0.24], [...roadside(WALLED[2], 0), ...roadside(WALLED[2], 0).map((v, i) => v + [0.88, -3.28][i]), 0.24]];
+    corner(this);
     this.treeChunks = bins(CHUNK);
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;
@@ -304,11 +306,13 @@ export class City {
       if (d < e) (e = d), (on = i);
       if (d < p && this.walks[this.roadOf[i]]) p = d;
     }
+    // by the Open Market there is a bus bay, and all of the pavement is paved
+    if (inCorner(x, z)) (e = Math.min(e, offTar(x, z))), (p = Math.min(p, PAVED[0] + 0.75 - onPaving(x, z) * 1.5));
     if (edge && e < 0.001) e = 0.001;
     if (e <= 0 || p >= PAVED[1]) return 0;
     let h = KERB * Math.min(1, (PAVED[1] - p) / (PAVED[1] - PAVED[0]));
     const inward = Math.min(1, e / 1.4);
-    if (inward < 1) {
+    if (inward < 1 && on >= 0) {
       const P = this.roadPts, rx = P[on * 2 + 2] - P[on * 2], rz = P[on * 2 + 3] - P[on * 2 + 1], rl = Math.hypot(rx, rz) || 1;
       let k = 1;
       for (const i of this.cutBins.in(this.cutBins.cell(x, z))) {
@@ -321,6 +325,8 @@ export class City {
     }
     return h;
   }
+  // road that is not on the map
+  tarred(x, z) { return inCorner(x, z) && offTar(x, z) < 0; }
   car(r) {
     return (this.roadKind[r] & 31) < this.drive;
   }

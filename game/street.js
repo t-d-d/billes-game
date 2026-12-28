@@ -30,7 +30,7 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
   let c = 0;
   for (const i of C.lineChunks.in(k)) {
     const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), kind = C.lineKind[C.lineOf[i]];
-    if (l < 0.1) continue;
+    if (l < 0.1 || C.goneLines.has(C.lineOf[i]) || C.greenLines.has(C.lineOf[i])) continue; // drawn by corner.js
     if (kind > 4) {
       const L = C.lineOf[i], mx = (ax + bx) / 2 - x0, mz = (az + bz) / 2 - z0, first = i === C.lineAt[L];
       if (mx < 0 || mz < 0 || mx >= 256 || mz >= 256 || (kind === 6 && !first)) continue;
@@ -89,6 +89,7 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
   }
   const T = C.things;
   for (const i of C.thingChunks.in(k)) {
+    if (C.goneThings.has(i)) continue;
     const x = T[i * 2] * u, z = T[i * 2 + 1] * u, h = y(x, z), kind = C.thingKind[i], X = x - x0, Z = z - z0;
     if (kind === 0) {
       // the seafront's own: a fat foot, a tall post, two lanterns, and a string of lights to the next one

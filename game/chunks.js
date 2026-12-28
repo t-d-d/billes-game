@@ -8,6 +8,7 @@ import { Letters } from './signs.js';
 import { street } from './street.js';
 import { Marks } from './marks.js';
 import { SUN } from './sky.js';
+import { inCorner, offTar } from './cornerdata.js';
 import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING, SHARED } from './ground.js';
 // how a path for bicycles is drawn, by City.path
 const LOOKS = [0, CYCLE, SHARED, RING];
@@ -312,12 +313,12 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const near = hold.all.filter(i => C.beside(i, mx, mz) < far);
       const gone = (x, z) => hold.cuts.some(i => { const [a, b, c, d] = C.cuts[i], t = Math.min(1, Math.max(0, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1))); return Math.hypot(x - a - (c - a) * t, z - b - (d - b) * t) < 4; });
       const n = Math.max(1, Math.round(l / 1.35)), w = l / 0.75;
-      const at = (i, d) => { const t = i / n, x = ax + (bx - ax) * t - dz * s * (e + d), z = az + (bz - az) * t + dx * s * (e + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, x, z)); return [x, z, d, t * w, f]; };
+      const at = (i, d) => { const t = i / n, x = ax + (bx - ax) * t - dz * s * (e + d), z = az + (bz - az) * t + dx * s * (e + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, x, z)); if (inCorner(x, z)) f = Math.min(f, offTar(x, z)); return [x, z, d, t * w, f]; };
       const lay = (i, j, rows, flat) => { const A = rows.map(d => at(i, d)), B = rows.map(d => at(j, d)); for (let r = 0; r + 1 < rows.length; r++) cell4([A[r], B[r], B[r + 1], A[r + 1]], 0, flat); };
-      if (!near.length && !hold.cuts.length) return lay(0, n, FEW, true);
+      if (!near.length && !hold.cuts.length && !inCorner(mx, mz)) return lay(0, n, FEW, true);
       // small cells only where another road or a crossing changes it, one long one for the rest
       const busy = [];
-      for (let i = 0; i <= n; i++) { const q = at(i, 1.1); busy.push((near.length && [0, 1.1, PAVED[1]].some(d => at(i, d)[4] < 0.05)) || gone(q[0], q[1])); }
+      for (let i = 0; i <= n; i++) { const q = at(i, 1.1); busy.push(((near.length || inCorner(q[0], q[1])) && [0, 1.1, PAVED[1]].some(d => at(i, d)[4] < 0.05)) || gone(q[0], q[1])); }
       for (let i = 0; i < n; ) {
         let j = i + 1;
         if (!busy[i] && !busy[j]) { while (j < n && !busy[j + 1]) j++; lay(i, j, FEW, true); } else lay(i, j, hold.cuts.length ? TOP : FEW, false);
@@ -326,7 +327,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     };
     // the same round the end of a road, or round a bend
     const corner = (x, z, e) => {
-      const near = [...C.kerbBins.in(C.kerbBins.cell(x, z))].filter(i => C.beside(i, x, z) < 3.2), n = 10, TOP = FEW, at = (i, d) => { const a = (i / n) * 6.28319, X = x + Math.cos(a) * (e + 0.02 + d), Z = z + Math.sin(a) * (e + 0.02 + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, X, Z)); return [X, Z, d, (a * e) / 0.75, f]; };
+      const near = [...C.kerbBins.in(C.kerbBins.cell(x, z))].filter(i => C.beside(i, x, z) < 3.2), n = 10, TOP = FEW, at = (i, d) => { const a = (i / n) * 6.28319, X = x + Math.cos(a) * (e + 0.02 + d), Z = z + Math.sin(a) * (e + 0.02 + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, X, Z)); if (inCorner(X, Z)) f = Math.min(f, offTar(X, Z)); return [X, Z, d, (a * e) / 0.75, f]; };
       let old = TOP.map(d => at(0, d));
       for (let i = 1; i <= n; i++) { const now = TOP.map(d => at(i, d)); for (let j = 0; j + 1 < TOP.length; j++) cell4([old[j], now[j], now[j + 1], old[j + 1]], 0.007, false); old = now; }
     };
