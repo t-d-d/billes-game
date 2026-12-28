@@ -48,6 +48,16 @@ export function rail(F, ax, az, bx, bz, y0, y1, high, color, v0, v1, per) {
 }
 const BALCONY = [0.012, 0.245];
 
+// a thin round thing seen from outside, as two sides of it: pipes on walls
+function pipe(S, x, z, d, n, y0, y1, r, color) {
+  const P = (t, o, y) => [x + d[0] * t + n[0] * o, y, z + d[1] * t + n[1] * o];
+  S.quad(P(0, 2 * r, y0), P(-r, 0, y0), P(-r, 0, y1), P(0, 2 * r, y1), color, 0.8);
+  S.quad(P(r, 0, y0), P(0, 2 * r, y0), P(0, 2 * r, y1), P(r, 0, y1), color, 1.1);
+}
+// a flat strip seen from both sides
+const strip = (S, a, b, w, c) => { const q = [a, b, [b[0] + w[0], b[1] + w[1], b[2] + w[2]], [a[0] + w[0], a[1] + w[1], a[2] + w[2]]]; S.quad(...q, c), S.quad(...q.reverse(), c); };
+const DISH = col('#7b7f82'), STEEL = col('#8f9498'), PIPE = cols('#23272a', '#d9d6cc', '#3a3d40', '#6b5a4c'), ALARM = cols('#d8b32a', '#e8e8e4', '#2b57a0', '#b8322c');
+
 export function house({ W, S, F }, { b, p, side, lo, hi, look, shop, tall }) {
   const N = p.length, color = WALLS[look][mix(b * 31 + 7, WALLS[look].length)], seed = mix(b, 251), base = lo - 0.2, top = Math.max(lo + tall, hi + (look === 'hut' ? 1.7 : 1.8));
   let area = 0;
@@ -61,7 +71,7 @@ export function house({ W, S, F }, { b, p, side, lo, hi, look, shop, tall }) {
   for (let i = 0; i < N; i++) {
     if (side[i] === 2) continue; // next door's wall is right against it
     const a = p[i], q = p[(i + 1) % N], l = L[i], d = [(q[0] - a[0]) / l, (q[1] - a[1]) / l], n = [d[1], -d[0]], faces = side[i] === 1;
-    const bays = l < 1.7 ? 0 : Math.max(1, Math.round(l / (look === 'regency' ? 2.9 : look === 'flats' ? 4.2 : 3)));
+    const bays = l < 1.7 ? 0 : faces && shop && !single ? Math.max(1, Math.round(l / 6)) * 2 : Math.max(1, Math.round(l / (look === 'regency' ? 2.9 : look === 'flats' ? 4.2 : 3)));
     if (single) {
       W.tag = [...(look === 'hut' && i !== longest(L, 1) ? CELL.blank : single), seed, SINGLE];
       const u = look === 'church' ? Math.max(1, Math.round(l / 4)) : 1;
@@ -71,6 +81,25 @@ export function house({ W, S, F }, { b, p, side, lo, hi, look, shop, tall }) {
     W.tag = [faces || all ? front : STYLE.back, floors, seed, faces && shop ? SHOP : PLAIN];
     if (!bays) W.tag = [...CELL.blank, seed, SINGLE];
     face(W, ...a, ...q, base, top, 0, bays, 0, floors, color);
+    if (l > 3 && look !== 'pavilion' && look !== 'church') {
+      // what a wall gathers: a pipe down from the gutter, the gutter, a dish, an alarm
+      const at = mix(b * 3 + i, 2) ? 0.16 : l - 0.16, c = PIPE[mix(b * 5, 4)], flat = look === 'regency' || look === 'flats' || look === 'crescent' || look === 'metropole';
+      if (faces || mix(b + i, 2)) {
+        pipe(S, a[0] + d[0] * at, a[1] + d[1] * at, d, n, base, top - (flat ? 0.7 : 0.1), 0.045, c);
+        if (!faces && mix(b, 2)) pipe(S, a[0] + d[0] * (at < 1 ? at + 0.5 : at - 0.5), a[1] + d[1] * (at < 1 ? at + 0.5 : at - 0.5), d, n, base, base + high * 1.4, 0.055, c);
+      }
+      if (!flat && look !== 'works') {
+        const P = (t, o, y) => [a[0] + d[0] * t + n[0] * o, y, a[1] + d[1] * t + n[1] * o];
+        S.quad(P(l, 0.14, top - 0.1), P(0, 0.14, top - 0.1), P(0, 0.14, top + 0.02), P(l, 0.14, top + 0.02), c), S.quad(P(l, 0, top - 0.12), P(0, 0, top - 0.12), P(0, 0.14, top - 0.1), P(l, 0.14, top - 0.1), c, 0.6);
+      }
+      if (mix(b * 11 + i, 7) === 0 && !flat) { // a dish that looks up to the south
+        const t = at < 1 ? 0.75 : l - 0.75, y = top - 0.75, m = [a[0] + d[0] * t + n[0] * 0.32, y, a[1] + d[1] * t + n[1] * 0.32], R = 0.3, A = [n[0] * 0.8 + d[0] * 0.5, n[1] * 0.8 + d[1] * 0.5], ring = q => { const u = Math.cos(q * 0.7854) * R, v = Math.sin(q * 0.7854) * R; return [m[0] - A[1] * u - A[0] * v * 0.35, m[1] + v, m[2] + A[0] * u - A[1] * v * 0.35]; };
+        for (let q = 0; q < 8; q++) S.tri(ring(q + 1), ring(q), m, DISH), S.tri(ring(q), ring(q + 1), m, DISH, 0.6);
+        strip(S, [m[0] - n[0] * 0.32, y - 0.1, m[2] - n[1] * 0.32], m, [0, 0.05, 0], STEEL);
+        strip(S, [m[0], y - 0.2, m[2]], [m[0] + A[0] * 0.3, y + 0.02, m[2] + A[1] * 0.3], [0, 0.03, 0], STEEL);
+      }
+      if (faces && shop && mix(b * 17, 3) === 0) S.box(a[0] + d[0] * l * 0.8 + n[0] * 0.06, base + high * 1.32, a[1] + d[1] * l * 0.8 + n[1] * 0.06, 0.26, 0.34, 0.26, ALARM[mix(b, 4)]);
+    }
     if (!faces || l < 3) continue;
     if (shop) {
       shelf(S, a, d, n, 0, l, base + high * 0.98, 0.18, 0.35, TRIM);
@@ -149,8 +178,19 @@ function roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N }) {
     }
   };
   const chimney = (x, z, y) => {
-    S.box(x, y - 1.6, z, 0.75, 3, 1.3, look === 'regency' ? color : BRICK);
-    S.box(x, y + 1.4, z, 0.26, 0.5, 0.95, POT);
+    const c = look === 'regency' ? color : BRICK, k = mix(b * 7, 3) + 1;
+    S.box(x, y - 1.6, z, 0.75, 2.75, 1.3, c);
+    S.box(x, y + 1.15, z, 0.87, 0.12, 1.42, c, 0.85);
+    for (let q = 0; q < k; q++) { // its pots
+      const Z = z + (q - (k - 1) / 2) * 0.32, tall = 0.36 + mix(b + q, 3) * 0.1;
+      for (let e = 0; e < 4; e++) { const [u, v] = [e, e + 1].map(o => [Math.cos(o * 1.5708 + 0.5), Math.sin(o * 1.5708 + 0.5)]), Y = y + 1.27; S.quad([x + v[0] * 0.13, Y, Z + v[1] * 0.13], [x + u[0] * 0.13, Y, Z + u[1] * 0.13], [x + u[0] * 0.1, Y + tall, Z + u[1] * 0.1], [x + v[0] * 0.1, Y + tall, Z + v[1] * 0.1], POT); }
+    }
+    if (mix(b * 19 + 3, 9) < 2) { // a television aerial, pointing at the mast on the hill
+      const h = y + 3, e = 0.5 + mix(b, 10) / 20, ax = Math.cos(e), az = Math.sin(e), X = x + 0.42;
+      strip(S, [X, y + 0.3, z], [X, h, z], [0.035, 0, 0], STEEL), strip(S, [X, y + 0.3, z], [X, h, z], [0, 0, 0.035], STEEL);
+      strip(S, [X - ax * 0.35, h - 0.1, z - az * 0.35], [X + ax * 0.85, h - 0.1, z + az * 0.85], [0, 0.03, 0], STEEL);
+      for (let q = 0; q < 5; q++) { const o = -0.3 + q * 0.26, w = 0.3 - q * 0.03, cx = X + ax * o, cz = z + az * o; strip(S, [cx - az * w, h - 0.08, cz + ax * w], [cx + az * w, h - 0.08, cz - ax * w], [0, 0.025, 0], STEEL); }
+    }
   };
   const P = (q, y) => [q[0], y, q[1]];
   if (pitched && N === 4 && area < 900) {

@@ -1,5 +1,6 @@
 // Puts it together: the menu, the pictures, the cameras and what happens in each one.
 import * as THREE from 'three';
+import { PLAINER } from './walls.js';
 import { fetchCity, CHUNK } from './city.js';
 import { World } from './chunks.js';
 import { Car, RIDES } from './car.js';
@@ -76,6 +77,7 @@ function simpler() {
   if (sun.shadow.mapSize.x !== dots) { sun.shadow.mapSize.set(dots, dots); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   world.reach = level >= 5 ? 2.5 : 3.4;
   world.simple = level >= 4;
+  PLAINER.value = level >= 4 ? 1 : 0;
   if (crowd) crowd.close = level >= 5 ? 8 : 17;
   sun.castShadow = level < 7;
 }

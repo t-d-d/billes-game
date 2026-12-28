@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { CHUNK } from './city.js';
 import { col, cols, mix, paint } from './paint.js';
-import { wallMaterial } from './walls.js';
+import { wallMaterial, DETAIL } from './walls.js';
 import { house } from './house.js';
 import { street } from './street.js';
 import { Marks } from './marks.js';
 import { SUN } from './sky.js';
-import { roadMaterial, groundMaterial, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
+import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030');
@@ -133,7 +133,7 @@ export class World {
       road: roadMaterial(),
       wall: wallMaterial(),
       leaf: L({ map: leaves(), alphaTest: 0.45, side: THREE.DoubleSide }),
-      solid: solidMaterial(),
+      solid: solidMaterial(DETAIL.value),
     };
     // a leaf is lit the same from both sides
     this.mats.leaf.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <opaque_fragment>', 'if (vMapUv.y > .5) outgoingLight += diffuseColor.rgb * vec3(.34, .38, .19); // the sun shining through them\n#include <opaque_fragment>'));
@@ -303,19 +303,19 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     yield;
     // trees: a trunk, and pictures of leaves standing across each other
     c = 0;
-    const T = C.trees, bark = col('#6a5b4a'), green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
+    const T = C.trees, bark = BARK, green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
     for (const i of C.treeChunks.in(k)) {
       const x = T[i] * u - x0, z = T[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = 0.75 + mix(i, 100) / 130, g = green[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
       // a trunk that leans a little and forks into limbs
       const rnd = n => mix(i * 31 + n, 1000) / 1000, limb = (a, b, r0, r1, n = 4) => {
         for (let q = 0; q < n; q++) {
           const [c0, s0, c1, s1] = [q, q + 1].flatMap(t => [Math.cos((t / n) * 6.283), Math.sin((t / n) * 6.283)]);
-          S.quad([b[0] + c0 * r1, b[1], b[2] + s0 * r1], [b[0] + c1 * r1, b[1], b[2] + s1 * r1], [a[0] + c1 * r0, a[1], a[2] + s1 * r0], [a[0] + c0 * r0, a[1], a[2] + s0 * r0], bark);
+for (const [o, w, cx, sz] of [[b, r1, c0, s0], [b, r1, c1, s1], [a, r0, c1, s1], [b, r1, c0, s0], [a, r0, c1, s1], [a, r0, c0, s0]]) S.v(o[0] + cx * w, o[1], o[2] + sz * w, cx, 0, sz, bark);
         }
       };
       const fork = [x + (rnd(1) - 0.5) * 0.5 * s, y + (2.1 + rnd(2) * 0.6) * s, z + (rnd(3) - 0.5) * 0.5 * s], turn = rnd(4) * 6.283, mid = y + 5.1 * s;
-      limb([x, y - 0.3, z], [x + (fork[0] - x) * 0.2, y + 0.35 * s, z + (fork[2] - z) * 0.2], 0.27 * s, 0.19 * s, 6);
-      limb([x + (fork[0] - x) * 0.2, y + 0.35 * s, z + (fork[2] - z) * 0.2], fork, 0.19 * s, 0.14 * s, 6);
+      limb([x, y - 0.3, z], [x + (fork[0] - x) * 0.2, y + 0.35 * s, z + (fork[2] - z) * 0.2], 0.3 * s, 0.19 * s, this.light ? 6 : 9);
+      limb([x + (fork[0] - x) * 0.2, y + 0.35 * s, z + (fork[2] - z) * 0.2], fork, 0.19 * s, 0.14 * s, this.light ? 6 : 9);
       const spray = (px, py, pz, r, q) => {
         // leaves face outwards and are lit like a round crown
         let nx = px - x, ny = (py - mid) * 1.1, nz = pz - z;
