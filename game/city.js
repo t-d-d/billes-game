@@ -78,6 +78,9 @@ export const BRIDGES = [43.6, 20.6], MIDDLE = -62.9;
 export const doorway = (b, a) => [1601.2 + 0.9104 * b + 0.4137 * a, 189.2 + 0.4137 * b - 0.9104 * a], LEGS = 2.75, BOLLARDS = 1.4;
 export const ARM = Array.from({ length: 13 }, (_, i) => { const k = (i / 12) * 1.45; return [3.15 + 3.3 * Math.sin(k), -1.4 + 3.6 * Math.cos(k)]; });
 const AVENUE = [[-4.6, 7], [4.3, 5.6], [-4.4, 13], [4.3, 14.5], [-4.3, 19.5], [4.2, 21]];
+// the round path behind the arch, measured from it in the same way: the middle of its bed and how far out that goes; and the railings
+// by the playground behind it, starting at the gate (see circle.js)
+export const BED = [-1.3, 37.2, 3.5], RAILS = [[[-2.75, 46.2], [-8, 46], [-17, 43.2]], [[0.85, 46.2], [7, 46], [14.5, 44.3]]];
 // the old wall along Union Road: b along it from its gateway (east first), a out of it towards the road. It starts at Park Crescent,
 // is of brick from the second number on, and ends by the houses in the east; the gateway is this far to each side (see unionroad.js)
 export const roadside = (b, a) => [1757.2855 + 0.9886 * b - 0.1507 * a, -93.48025 + 0.1507 * b + 0.9886 * a], WALLED = [-91.1, -77.75, 92.75], GATEWAY = 2.75;
@@ -169,7 +172,8 @@ export class City {
     // walls that nothing gets through, from end to end, and half as thick as the last number says
     this.barriers = [[...roadside(WALLED[0], 0), ...roadside(WALLED[2], 0), 0.24], [...roadside(WALLED[2], 0), ...roadside(WALLED[2], 0).map((v, i) => v + [0.88, -3.28][i]), 0.24]];
     corner(this);
-    this.barriers.push([1613.9, 154.8, 1616.9, 154.8, 1.35], [1615.4, 153.3, 1615.4, 156.3, 1.35]); // the bushes in the round path behind the arch
+    // the railings behind the round path, on both sides of the second gate into the playground
+    for (const q of RAILS) for (let i = 0; i + 1 < q.length; i++) this.barriers.push([...doorway(...q[i]), ...doorway(...q[i + 1]), 0.05]);
     this.treeChunks = bins(CHUNK);
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;

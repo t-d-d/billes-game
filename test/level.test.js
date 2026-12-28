@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ARM, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, WALLED, doorway, roadside, unpack } from '../game/city.js';
+import { ARM, BED, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, RAILS, WALLED, doorway, roadside, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
 import { DEEP, POOL, RIM, height, pipeAt, toXZ, within } from '../game/skate.js';
 import { PARK, PIT, PLAY, RAMPS } from '../game/leveldata.js';
@@ -166,9 +166,12 @@ test('riding off the wall is a drop of a metre, and nothing gets up it', () => {
   assert.ok(spots > 200, 'only ' + spots);
 });
 
-test('the bushes in the round path behind the arch leave room to ride round them', () => {
-  for (let a = 0; a < 6.28; a += 0.1) city.solid(1615.4 + Math.cos(a) * 4.7, 154.8 + Math.sin(a) * 4.7, 0.9, () => assert.fail('in the way at ' + a));
-  let hit = 0;
-  city.solid(1615.4 + 2, 154.8, 0.4, () => hit++);
-  assert.ok(hit);
+test('the round path behind the arch is clear, and the gate behind it lets every vehicle into the playground', () => {
+  for (let a = 0; a < 6.28; a += 0.1) { const [x, z] = doorway(BED[0] + Math.cos(a) * 4.9, BED[1] + Math.sin(a) * 4.9); city.solid(x, z, 1, () => assert.fail('in the way at ' + a)); }
+  const m = (RAILS[0][0][0] + RAILS[1][0][0]) / 2, [x, z] = doorway(m, 43), [X, Z] = doorway(m, 51), h = Math.atan2(X - x, z - Z);
+  for (const what of ['car', 'scooter', 'dirt']) for (const speed of [4, 14]) for (const way of [1, -1]) {
+    const car = send(what, ...(way > 0 ? [x, z] : [X, Z]), way > 0 ? h : h + Math.PI, speed);
+    for (let t = 0; t < 300 && Math.hypot(car.x - (way > 0 ? x : X), car.z - (way > 0 ? z : Z)) < 8; t++) car.update(1 / 60, { gas: 0.4 }), assert.ok(car.bump < 0.9, what);
+    assert.ok(Math.hypot(car.x - (way > 0 ? x : X), car.z - (way > 0 ? z : Z)) >= 8, what);
+  }
 });

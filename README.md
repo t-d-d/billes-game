@@ -40,6 +40,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/level.js`, `game/leveldata.js` | Draws the skatepark and what stands in The Level; outlines from OpenStreetMap |
 | `game/gardens.js` | The gardens of The Level: the fountain and its water, arch bridges, huts, stone columns, café, flower beds, signs and the way in to the playground |
 | `game/entrance.js` | The entrance from St Peter's Place: the arch, curved walls, lodge and café |
+| `game/circle.js` | The round path behind that arch: its bed of grasses, the board, the second playground gate and the log swings |
 | `game/unionroad.js` | The old brick wall along Union Road and its white gateway with two lions |
 | `game/corner.js`, `game/cornerdata.js` | The corner by the Open Market: the bus stop in its bay, the green railings and the planted bed with its short rails |
 | `game/pit.js`, `game/pitwall.js` | The middle of The Level, a metre lower than the path round it: the slopes down into it, and the stone wall round its edge |

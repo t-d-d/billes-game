@@ -8,6 +8,7 @@ import { toST, toXZ, within } from './skate.js';
 import { BRIDGES, MIDDLE } from './city.js';
 import { entrance } from './entrance.js';
 import { unionRoad } from './unionroad.js';
+import { circle } from './circle.js';
 import { pitWall } from './pitwall.js';
 
 const GRANITE = cols('#dccbc0', '#d0bfb5', '#e6d6cb'), BEAM = cols('#7a6654', '#85705d', '#6e5c4d'), CREAM = col('#f3ecd9'), CREAM2 = col('#ddd4bf'), VINE = cols('#a9c04a', '#8fb040', '#c0cf5e'), SOIL = col('#57432f'),
@@ -262,6 +263,7 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
   yield;
   yield* unionRoad({ C, S, piece, tuft, leafy, group, brick, round, beam });
   yield* entrance({ C, S, piece, leafy, group, brick, round, beam });
+  yield* circle({ C, S, piece, fill, tuft, leafy, group, brick, round, beam });
   yield* pitWall({ C, S, piece, tuft, group });
   return fountain(C, group);
 }

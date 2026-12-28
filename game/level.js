@@ -16,7 +16,6 @@ const across = [0.817, 0.577], tread = (a, b, top) => ({ q: [[0, a], [1, a], [1,
 const STAIRS = [tread(-0.35, 0, 0.004), tread(0, 0.6, -0.3), tread(0.6, 1.2, -0.6)];
 const LIFT = 0.13; // wheels stand this much above what the car drives on
 const CONCRETE = col('#cbc8c0'), STEEL = col('#7d8285'), LIP = col('#8d8c86'), BUFF = col('#cfae92'), RINGS = col('#e6d8b8'), PAVED = col('#a8a29a'), PALE = col('#d8d2c4'), POOLS = col('#8d8468'), MULCH = col('#6f573c'), SOOT = col('#3d342c'), GRAVEL = col('#a39a94'), RUBBER = col('#7fa65a'), SAND = col('#e0cfa4');
-const THICK = cols('#35592a', '#2c4c24', '#42692f', '#4f7a37', '#3a6130'), CLUMP = [1615.4, 154.8];
 const TIMBER = cols('#8a6a48', '#7b5d3f', '#94744f'), SHINGLE = cols('#6b5446', '#5f4a3e', '#75604f'), RENDER = col('#e9e2d0'), STRAW = cols('#c9a868', '#b8935a', '#d6bb80', '#a98a50'), BUSH = cols('#5f7a3a', '#6d8a42', '#55703a'), LILAC = cols('#8f7cc0', '#a48fd0');
 
 // concrete: pale, stained, with a joint every 3 m, and darker where wheels go over the edge
@@ -238,18 +237,6 @@ export function* level(city, scene, mats) {
     if (bed(x, z) < 0.35) continue;
     if (i % 40 === 0) leafy(x, C.floor(x, z), z, 0.6 + mix(i, 5) / 12, 12, BUSH[i % 3]);
     else tuft(x, z, 0.65 + mix(i + 9, 10) / 20, STRAW[i % 4]);
-  }
-  // ---- the round path behind the arch goes round a big clump of bushes, and more grow outside it
-  {
-    const [x, z] = CLUMP, y = C.floor(x, z), M = 14, at = (i, r, h) => { const a = (i / M) * Math.PI * 2, k = r * (0.94 + mix((i % M) * 5, 7) / 50); return [x + Math.cos(a) * k, y + h, z + Math.sin(a) * k]; };
-    disc(x, z, 3.65, 0.04, SOOT, PLAIN, 0.8);
-    // dark inside, so that nobody sees through the leaves
-    for (const [r0, h0, r1, h1] of [[2.9, 0, 2.6, 0.55], [2.6, 0.55, 1.6, 0.95], [1.6, 0.95, 0, 1.05]]) for (let i = 0; i < M; i++) { const a = ((i + 0.5) / M) * Math.PI * 2; piece(S, [at(i, r0, h0), at(i + 1, r0, h0), at(i + 1, r1, h1), at(i, r1, h1)], [Math.cos(a) * 0.6, 0.8, Math.sin(a) * 0.6], THICK[1], 0.55); }
-    for (let i = 0; i < 74; i++) { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 74) * 3.15, k = r / 3.15; leafy(x + Math.cos(a) * r, y + 0.75 * (1 - k ** 3) - 0.08 + mix(i, 7) / 40, z + Math.sin(a) * r, 0.46 + mix(i * 3, 9) / 40, 13, THICK[mix(i * 7, 5)]); }
-    // none on the paths that lead away from it
-    const off = (X, Z) => Math.min(...[[1621.6, 142.4, 1617.6, 150.6], [1614.6, 159.6, 1609, 172], [1630, 170, 1590, 155.9], [1603, 163, 1590, 168]].map(([a, b, c, d]) => { const t = Math.min(1, Math.max(0, ((X - a) * (c - a) + (Z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2))); return Math.hypot(X - a - (c - a) * t, Z - b - (d - b) * t); }));
-    for (let i = 0; i < 96; i++) { const a = i * 0.0654 + mix(i, 9) / 90, r = 7.3 + mix(i * 3, 11) / 7, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, big = 0.45 + mix(i * 5, 9) / 26; if (Math.sin(a * 3 + 0.6) > -0.35 && off(X, Z) > 1.6 + big) leafy(X, C.floor(X, Z) - 0.12, Z, big, 13, THICK[mix(i * 7, 5)]); }
-    yield;
   }
   // ---- the playground: soft green floors, sand, a slide, swings and a climbing net, and beds of flowers
   const play = (x, z) => within(PLAY, x, z);
