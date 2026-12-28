@@ -98,6 +98,9 @@ export class City {
     this.roadAt = starts(this.roadLen);
     this.buildAt = starts(this.buildLen);
     this.pit = new Pit();
+    // fences that are metal (tools/rails.py): 7 crash barriers, 8 railings. For everything but drawing they are fences
+    this.metal = new Map();
+    this.lineKind = this.lineKind.map((k, l) => (k === 7 || k === 8 ? (this.metal.set(l, k), 2) : k));
     this.level();
     const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),
       u = 1 / this.unit;

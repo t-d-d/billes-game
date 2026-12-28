@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { City, KERB, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
-import { BED, GREEN, LOWRAIL, shelter, slip } from '../game/cornerdata.js';
+import { BED, GREEN, LOWRAIL, offTar, shelter, slip } from '../game/cornerdata.js';
+import { Traffic } from '../game/traffic.js';
 import { People } from '../game/people.js';
 import { within } from '../game/skate.js';
 
@@ -65,4 +66,35 @@ test('people keep off the added road, but for a few who cross at its end', () =>
   me.put(1580, -140, 0), t.fill(me.x, me.z, 8, 0);
   for (let i = 0; i < 60 * 60; i++) { t.update(1 / 60, me); if (i % 30 === 0) for (const p of t.all) if (Math.hypot(p.x - 1614, p.z + 74) < 40) n++, (on += city.tarred(p.x, p.z)); }
   assert.ok(n > 50 && on / n < 0.04, `${on} of ${n}`);
+});
+test('railings and crash barriers are known, and still count as fences', () => {
+  const by = k => [...city.metal.values()].filter(v => v === k).length;
+  assert.ok(by(8) > 100 && by(7) > 20, `${by(8)} ${by(7)}`);
+  for (const l of city.metal.keys()) assert.equal(city.lineKind[l], 2);
+});
+test('a bus pulls into the bay, stops there, and leaves without going over the kerb', () => {
+  const routes = JSON.parse(readFileSync(new URL('../data/buses.json', import.meta.url))), me = new Car(city), u = 1 / city.unit;
+  let seed = 3, seen = 0;
+  me.put(1560, -180, 0);
+  for (const bus of routes.filter(b => ['26', '46', '49'].includes(b.n))) {
+    const t = new Traffic(city, 0, () => (seed = (seed * 16807) % 2147483647) / 2147483647, [bus]), A = t.routes[0].at;
+    let i = 0; // some way before the corner, for those that go south past it
+    for (let k = 4; k * 4 < A.length - 4; k++) if (Math.hypot(A[k * 4] * u - 1602.2, A[k * 4 + 1] * u + 70.2) < 2 && A[k * 4 + 5] > A[k * 4 + 1]) i = k - 4;
+    if (!i) continue;
+    const c = { sort: 3, bus: t.routes[0], way: 1, i, s: 0, lane: 0, mood: 1, tint: 0.2, vx: 0, vz: 0, spin: 0, loose: 0, seen: false, gap: 99, roll: 0, brake: 0, stands: 0, stop: 0 };
+    c.stop = c.bus.stops.findIndex(m => m > c.bus.long[i] + 5);
+    t.begin(c, 3), t.cars.push(c);
+    let stood = 0, worst = 9;
+    for (let q = 0; q < 60 * 60 && c.z < -30; q++) {
+      t.update(1 / 60, me, []);
+      if (c.stands && c.z > -75) stood = Math.max(stood, c.shift);
+      if (c.z > -80 && c.z < -35) for (const [a, b] of [[5.4, -1.2], [2, -1.2], [-2, -1.2], [-5.4, -1.2]]) {
+        const x = c.x + c.dx * a - c.dz * b, y = c.z + c.dz * a + c.dx * b;
+        if (y > -72 && y < -47.5) worst = Math.min(worst, -Math.min(offTar(x, y), ...[...city.kerbBins.in(city.kerbBins.cell(x, y))].map(j => city.beside(j, x, y))));
+      }
+    }
+    seen++;
+    assert.ok(c.z >= -30, bus.n + ' ' + c.z), assert.ok(stood > 1.5, `${bus.n} ${stood}`), assert.ok(worst > 0, `${bus.n} over the kerb ${worst}`);
+  }
+  assert.ok(seen > 2, String(seen));
 });

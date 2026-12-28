@@ -8,7 +8,7 @@ Places are metres from the middle of the map, x to the east and z to the south, 
 """
 import gzip, heapq, json, math, pathlib, re, sys
 import numpy as np, pyarrow.parquet as pq, shapely, shapely.ops
-import paths, signs
+import paths, rails as railings, signs
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = pathlib.Path(__file__).parent.parent
@@ -470,7 +470,8 @@ if len(run) > 4: rails.append(run)
 free = lambda l: [g for g in [l.difference(shapely.union_all([solid.geometries[i] for i in solid.query(l, 'intersects')]))] for g in getattr(g, 'geoms', [g]) if g.geom_type == 'LineString' and g.length > 2]
 print(len(festoon), 'seafront lamps,', round(sum(shapely.LineString(r).length for r in rails)), 'm of railings')
 
-# ---- lines: 0 railings, 1 garden wall, 2 fence, 3 hedge, 4 groyne, 5 railway viaduct (a point at each pier), 6 railway bridge over a road
+# ---- lines: 0 railings, 1 garden wall, 2 fence, 3 hedge, 4 groyne, 5 railway viaduct (a point at each pier), 6 railway bridge over a road.
+# rails.py then turns some of the 2s into 7 and 8
 
 lines_ = []
 for q in rails: lines_ += [(0, g) for g in free(shapely.LineString(q).simplify(.4))]
@@ -557,6 +558,7 @@ arrays = dict(
 head = dict(cell=CELL, nx=NX, nz=NZ, x0=X0, z0=Z0, unit=U, drive=DRIVE, kinds=KIND, looks=LOOK, names=names,
             pier=outline(deck), westPier=outline(west), places={k: [round(c, 1) for c in v] for k, v in places.items()},
             signs=boards, route=[[round(x, 1), round(y, 1)] for x, y in route], gates=gates)
+railings.mark(arrays, U)
 paths.clear(arrays, roads, U, in_level)
 write(head, arrays)
 

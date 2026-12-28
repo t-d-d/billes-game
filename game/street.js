@@ -3,7 +3,7 @@ import { col, mix } from './paint.js';
 import { arch, span } from './bridge.js';
 import { rail } from './house.js';
 
-const SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#6d8449'), WOOD = col('#8b7359'), STONE = col('#cfc8b8'), LEAF = col('#a6b480'), GREY = col('#a29d92'), WHITE = col('#e6e4dc');
+const SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#6d8449'), WOOD = col('#8b7359'), STONE = col('#cfc8b8'), LEAF = col('#a6b480'), GREY = col('#a29d92'), IRON = col('#5b6467'), WHITE = col('#e6e4dc');
 const WALL = ['#b98a72', '#d9d3c6', '#a56a52', '#e6e1d6', '#9b9588'].map(col);
 
 // a low flat bar along the top of a wall, a little wider than it
@@ -45,6 +45,8 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
       if (mx < x0 || mz < z0 || mx >= x0 + 256 || mz >= z0 + 256 || C.skate.inside(mx, mz) || C.bridgeWall(mx, mz)) continue;
       const y0 = y(ex, ez), y1 = y(fx, fz), nx = (fz - ez) / Math.hypot(fx - ex, fz - ez), nz = -(fx - ex) / Math.hypot(fx - ex, fz - ez);
       if (kind === 0) { rail(F, ex - x0, ez - z0, fx - x0, fz - z0, y0 + 0.05, y1 + 0.05, 1.2, SEA, 0.255, 0.49, 5); continue; }
+      const metal = C.metal.get(C.lineOf[i]);
+      if (metal === 8) { rail(F, ex - x0, ez - z0, fx - x0, fz - z0, y0 + 0.02, y1 + 0.02, 1.15, IRON, 0.255, 0.49, 4.4); continue; }
       // a slab with two sides and a top
       const slab = (w, lo, h, color) => {
         const o = w / 2, V = (x, z, s, y) => [x - x0 + nx * o * s, y, z - z0 + nz * o * s];
@@ -53,12 +55,20 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
         S.quad(V(fx, fz, 1, y1 + h), V(ex, ez, 1, y0 + h), V(ex, ez, -1, y0 + h), V(fx, fz, -1, y1 + h), color);
       };
       const own = mix(C.lineOf[i], 100);
+      // a strip that hangs in the air, from a to b above the ground and o to each side
+      const band = (a, b, o) => cope(S, ex - x0, ez - z0, fx - x0, fz - z0, y0 + a, y1 + a, nx, nz, o, b - a, STEEL);
       // stands on the line, t of the way along this piece
       const post = (t, w, h, color, cap) => {
         const x = ex + (fx - ex) * t - x0, z = ez + (fz - ez) * t - z0, g = y0 + (y1 - y0) * t;
         S.box(x, g - 0.3, z, w, h + 0.3, w, color);
         if (cap) S.box(x, g + h, z, w + 0.12, 0.09, w + 0.12, cap);
       };
+      if (metal === 7) {
+        // a crash barrier: a steel band on short posts
+        for (const [a, b, o] of [[0.44, 0.58, 0.07], [0.58, 0.63, 0.03], [0.63, 0.77, 0.07]]) band(a, b, o);
+        for (let t = 0, n = Math.max(1, Math.round(l / parts / 2.4)); t < n; t++) post(t / n, 0.09, 0.7, STEEL);
+        continue;
+      }
       if (kind === 1 && !C.inLevel(mx, mz)) {
         // a garden wall: pillars with flat caps, and a coping stone along the top
         const h = 0.8 + own / 160, wall = WALL[own % WALL.length];

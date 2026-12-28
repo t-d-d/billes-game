@@ -26,6 +26,8 @@ export const shelter = (a, b) => [1610.8 - 0.142 * a - 0.99 * b, -57.4 + 0.99 * 
 export const LAMPS = [[1618.5, -61], [1632.9, -77.4]];
 
 export const inCorner = (x, z) => x > 1600 && x < 1636 && z > -104 && z < -44;
+// a bus on its way to the stop here, or leaving it
+export const inBay = (x, z) => x > 1597 && x < 1612 && z > -76 && z < -44;
 // how far a spot is outside the road that was added here
 export const offTar = (x, z) => -Math.max(within(BAY, x, z), within(TIP, x, z));
 export const onPaving = (x, z) => Math.max(within(PAVING[0], x, z), within(PAVING[1], x, z));

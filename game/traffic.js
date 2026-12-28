@@ -1,5 +1,6 @@
 // Other cars. They keep left, follow the real roads, turn at junctions and slow down behind each other. Numbers only, no drawing.
 import { clamp } from './tilt.js';
+import { inBay } from './cornerdata.js';
 
 export const SORTS = [
   { name: 'hatch', long: 4.1, wide: 1.8, bend: 5.5, often: 0.53 },
@@ -288,15 +289,16 @@ export class Traffic {
         for (const p of people) if (p.onRoad && Math.abs(p.x - c.x) < 40 && Math.abs(p.z - c.z) < 40) look(p.x, p.z, 1);
         if (me.vx * c.dx + me.vz * c.dz > -3) look(me.x, me.z, 4.6);
         if ((c.tick -= dt) <= 0) (c.tick = 0.1), this.extend(c), this.plan(c);
-        let pull = 0, side = c.signal;
+        let pull = 0, swing = 0.16, side = c.signal;
         if (c.bus) {
           // a bus pulls in at its stops, and waits there for people to get on. At the end of its route it stays until nobody sees it go
           const { long, stops } = c.bus, [, , p, t = 0, q = p] = this.raw(c, c.s), last = c.stop >= stops.length;
           c.at = p.m + (q.m - p.m) * t;
           const end = (last ? long.at(-1) - 6 : stops[c.stop]) - c.at, stay = 4 + c.tint * 5;
-          if (end < 45) (pull = p.kerb), (side ||= pull > 0.3 ? -1 : 0);
+          if (end < 45) (pull = c.dz > 0.8 && end < 14 && inBay(c.x + c.dx * end, c.z + c.dz * end) ? 2 : p.kerb), (side ||= pull > 0.3 ? -1 : 0);
           else if (c.shift > 0.3) side ||= 1;
           if (end < 60) room = Math.min(room, Math.max(0, end) * 0.6 + 3);
+          if (c.shift + pull > 0.3 && c.dz > 0.8 && inBay(c.x, c.z)) swing = 0.3; // the bay is short
           if (end < 1.5) {
             if (last) { c.done = true; side = 0; if (far > 220) { c.dead = true; continue; } }
             else if ((c.stands += dt) > stay) c.stop++, (c.stands = 0);
@@ -312,7 +314,7 @@ export class Traffic {
         c.wait = c.v < 0.4 && !c.stands && !c.done ? c.wait + dt : 0;
         c.push = c.wait > (c.signal ? 7 : 2.5) ? 3 : c.push - dt;
         c.s += c.v * dt;
-        c.shift += clamp(pull - c.shift, -0.16 * c.v * dt, 0.16 * c.v * dt);
+        c.shift += clamp(pull - c.shift, -swing * c.v * dt, swing * c.v * dt);
         this.place(c);
         c.vx = c.dx * c.v;
         c.vz = c.dz * c.v;

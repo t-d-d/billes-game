@@ -50,6 +50,7 @@ A computer has no tilt sensor, so use the keys there.
 | `tools/fetch.py`, `tools/build.py` | Download the map and pack it into `data/city.bin` |
 | `tools/lanes.py`, `tools/paths.py` | Download what the map says about cycle lanes, and lay the cycle paths. After `fetch.py` and `lanes.py`, `python tools/build.py paths` changes only the paths and lanes in `data/city.bin`, in about ten seconds |
 | `tools/buses.py`, `tools/routes.py` | Download the bus routes and lay them along the map's roads, into `data/buses.json`. Run `buses.py` between the other two |
+| `tools/rails.py` | Tells which fences are metal railings or crash barriers. `build.py` does it too; run alone, it marks them in the `data/city.bin` that is there |
 | `tools/shops.py`, `tools/kinds.py` | Find the shops and what each one sells. Run `kinds.py` after every `build.py`: it adds that to `data/city.bin` |
 
 ## What is real and what is not
