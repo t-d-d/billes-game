@@ -14,14 +14,14 @@ const GROUND = {
   shingle: { grip: 3, drag: 3.2, top: 0.28 },
 };
 // What can be driven. top is where the pull runs out, in metres a second; half is half its width, ends where its two ends
-// touch things; tight is how small a circle it turns when slow with the wheel right over, calm the same for small tilts, hold how hard it corners when fast, slide how loose the back
+// touch things; tight is how small a circle it turns when slow with the wheel right over, calm the same for small tilts, climb how high a step it can ride up, hold how hard it corners when fast, slide how loose the back
 // gets under hard braking. The scooter reaches 200 miles an hour and the trail
 // bike 120, far more than real ones. fade says how late the pull runs out: a high number pulls hard nearly to the top
 const MUD = { road: { grip: 8, drag: 0, top: 1 }, paving: { grip: 7.5, drag: 0.1, top: 1 }, grass: { grip: 6.6, drag: 0.4, top: 0.94 }, shingle: { grip: 5, drag: 1.2, top: 0.7 } };
 export const RIDES = {
-  car: { top: TOP, go: 13, stop: 27, back: 10, half: 0.92, wall: 1, ends: [1.3, -1.2], calm: 6, tight: 3.9, hold: 2.3, slide: 0.3, quick: 1, ground: GROUND, weight: 1 },
-  scooter: { bike: true, top: 92.6, go: 13.5, fade: 4, stop: 27, back: 2.5, half: 0.4, wall: 0.42, ends: [0.72, -0.72], calm: 4.4, tight: 2.8, hold: 2.5, slide: 0.65, quick: 1.15, ground: GROUND, weight: 0.3 },
-  dirt: { bike: true, electric: true, top: 55.1, go: 14, fade: 4, stop: 24, back: 2.5, half: 0.36, wall: 0.4, ends: [0.68, -0.68], calm: 3.5, tight: 2.2, hold: 2.7, slide: 0.35, quick: 1.35, ground: MUD, weight: 0.2 },
+  car: { top: TOP, go: 13, stop: 27, back: 10, half: 0.92, climb: 0.26, wall: 1, ends: [1.3, -1.2], calm: 6, tight: 3.9, hold: 2.3, slide: 0.3, quick: 1, ground: GROUND, weight: 1 },
+  scooter: { bike: true, top: 92.6, go: 13.5, fade: 4, stop: 27, back: 2.5, half: 0.4, climb: 0.34, wall: 0.42, ends: [0.72, -0.72], calm: 4.4, tight: 2.8, hold: 2.5, slide: 0.65, quick: 1.15, ground: GROUND, weight: 0.3 },
+  dirt: { bike: true, electric: true, top: 55.1, go: 14, fade: 4, stop: 24, back: 2.5, half: 0.36, climb: 0.47, wall: 0.4, ends: [0.68, -0.68], calm: 3.5, tight: 2.2, hold: 2.7, slide: 0.35, quick: 1.35, ground: MUD, weight: 0.2 },
 };
 const NAMES = ['grass', 'paving', 'grass', 'grass', 'shingle', 'grass'];
 
@@ -96,6 +96,8 @@ export class Car {
     this.on = onRoad ? 'road' : deck || this.over[0] + this.over[1] > 0.05 ? 'paving' : NAMES[c.kindAt(this.x, this.z)];
     if (road && road.d < 8 && c.roadName[road.road]) this.street = c.names[c.roadName[road.road]];
     if (deck) this.street = 'Brighton Palace Pier';
+    const skate = !!c.skate?.inside(this.x, this.z);
+    if (skate) this.on = 'road', this.street = 'The Level';
     const g = I.ground[this.on];
     if (this.wet) {
       // in the sea
@@ -113,7 +115,15 @@ export class Car {
         slope = (c.surface(this.x + fx * 2, this.z + fz * 2, this.y + 1) - c.surface(this.x - fx * 2, this.z - fz * 2, this.y + 1)) / 4;
       // speeding up fades towards the top speed; over it, on slower ground, it is held back
       if (gas) v += gas * I.go * (v < 0 ? 1.6 : Math.max(-0.6, 1 - (v / top) ** (I.fade || 2))) * dt;
-      v -= clamp(slope, -0.4, 0.4) * 5 * dt;
+      if (skate) {
+        // banks and bowls: the full pull of a slope, measured close to the wheels
+        const m = clamp((c.surface(this.x + fx * 0.3, this.z + fz * 0.3) - c.surface(this.x - fx * 0.3, this.z - fz * 0.3)) / 0.6, -3, 3);
+        this.steep = Math.abs(m) < 2.9 ? m : 0;
+        v -= (this.steep / Math.hypot(1, this.steep)) * 9.8 * dt;
+      } else {
+        this.steep = 0;
+        v -= clamp(slope, -0.4, 0.4) * 5 * dt;
+      }
       const roll = (0.5 + 0.012 * Math.abs(v) + g.drag * Math.min(1, Math.abs(v) / 8) + (gas || brake ? 0 : 1.2)) * dt;
       v = Math.abs(v) < roll && !gas ? 0 : v - Math.sign(v) * roll;
       if (brake) {
@@ -153,8 +163,10 @@ export class Car {
     this.along = v;
     this.side = s;
     const was = [this.x, this.z, c.indoors(this.x, this.z)];
-    this.x += this.vx * dt;
-    this.z += this.vz * dt;
+    // up a steep bank the same speed covers less ground
+    const flat = this.air ? 1 : 1 / Math.hypot(1, this.steep || 0);
+    this.x += this.vx * dt * flat;
+    this.z += this.vz * dt * flat;
     for (const o of I.ends) this.touch(o);
     // squeezed between two walls it could be pushed into one: then it stays where it was
     if (!was[2] && c.indoors(this.x, this.z)) {
@@ -174,19 +186,46 @@ export class Car {
     // up and down: it follows the ground, and leaves it where the ground drops away faster than it falls
     const f = c.surface(this.x, this.z, this.y + 1);
     this.vy -= 14 * dt;
-    const y = this.y + this.vy * dt;
+    const y = this.y + this.vy * dt, up = f - this.y, moved = Math.hypot(this.vx, this.vz) * dt * flat;
+    if (skate && up > I.climb + 3.2 * moved) {
+      // too high a step: it stops there
+      [this.x, this.z] = was;
+      this.bump = Math.max(this.bump, Math.abs(v) * 0.7);
+      this.vx *= -0.25;
+      this.vz *= -0.25;
+      this.y = Math.max(y, c.surface(this.x, this.z));
+      if (this.y > c.surface(this.x, this.z)) this.air += dt;
+    } else if (skate && !this.air && up > 0.07 + 3.2 * moved) {
+      // a low ledge or a stair: up it with a knock
+      this.y = f;
+      this.vy = 0;
+      this.knock(up / KERB, 0);
+    } else
     if (y <= f + (this.air ? 0 : 0.06)) {
-      if (this.air > 0.25) this.bump = Math.max(this.bump, -this.vy * 0.6);
-      this.vy = this.air ? 0 : clamp((f - this.y) / dt, -30, 9);
+      if (skate && this.air > 0.12) {
+        // coming down on a slope turns the fall into speed along it
+        const m = (c.surface(this.x + fx * 0.3, this.z + fz * 0.3) - c.surface(this.x - fx * 0.3, this.z - fz * 0.3)) / 0.6, k = Math.abs(m) < 2.9 ? 1 / Math.hypot(1, m) : 0, now = this.vx * fx + this.vz * fz, to = k ? now * k + this.vy * m * k : now;
+        this.vx += fx * (to - now);
+        this.vz += fz * (to - now);
+        this.knock(Math.min(1.6, -this.vy * 0.16), -1);
+      } else if (this.air > 0.25) this.bump = Math.max(this.bump, -this.vy * 0.6);
+      this.vy = this.air ? 0 : clamp((f - this.y) / dt, -30, skate ? 10.5 : 9);
       this.y = f;
       this.air = 0;
     } else {
+      if (!this.air && flat < 0.98) (this.vx *= flat), (this.vz *= flat);
       this.y = y;
       this.air += dt;
     }
     this.y += this.rise;
     if (this.y - this.rise < -0.15 && c.floor(this.x, this.z) < -0.1) this.wet = dt;
     if (onRoad && !this.air && this.y > 0.5) this.safe = { x: this.x, z: this.z, h: this.h };
+  }
+  // a knock from below: hard is 1 for a kerb at speed
+  knock(hard, way = 1) {
+    hard = Math.min(1.6, hard * 0.6);
+    this.bobV += (way < 0 ? -1 : 1) * hard * KICK;
+    this.jolt = Math.max(this.jolt, hard);
   }
   // Up and down kerbs. Each end of the car that goes over one throws it up or drops it, harder the faster it goes. It never turns
   // the car, and only takes a little speed off on the way up
@@ -219,7 +258,7 @@ export class Car {
     const c = this.city,
       px = Math.sin(this.h) * o,
       pz = -Math.cos(this.h) * o;
-    c.solid(this.x + px, this.z + pz, this.ride.wall, (nx, nz, deep) => {
+    const hit = (nx, nz, deep) => {
       this.x += nx * deep;
       this.z += nz * deep;
       // the end that hits is pushed round, so that it slides along a wall
@@ -232,6 +271,8 @@ export class Car {
       this.vx *= rub;
       this.vz *= rub;
       this.bump = Math.max(this.bump, -n);
-    });
+    };
+    c.solid(this.x + px, this.z + pz, this.ride.wall, hit);
+    c.skate?.walls(this.x + px, this.z + pz, this.ride.wall * 0.6, this.y, this.ride.climb, hit);
   }
 }

@@ -12,6 +12,7 @@ import { People } from './people.js';
 import { PeopleView } from './peopleview.js';
 import { Blots } from './shade.js';
 import { landmarks } from './landmarks.js';
+import { level as park } from './level.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
 import { clamp } from './tilt.js';
 import { set, save, askTilt, tiltWorks, tilt, rest, read, landscape } from './input.js';
@@ -93,6 +94,9 @@ try {
 }
 tick = landmarks(city, scene);
 world = new World(city, scene);
+// The Level is made the first time it comes near, a little in each picture
+let green = null, greens = null;
+const nearLevel = ms => { if (green === true || Math.hypot(car.x - 1680, car.z - 40) > 900) return; greens ??= park(city, scene, world.mats); const end = performance.now() + ms; do if (greens.next().done) return void (green = true); while (performance.now() < end); };
 simpler();
 car = new Car(city);
 // without the bus routes there is still a game
@@ -352,15 +356,18 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), roundTo = (
 // how far off parked cars are drawn: less on a slower phone
 const PARK = () => (level >= 7 ? 45 : level >= 4 ? 75 : 110);
 let lot = [], parkAt = 0, shift = 0;
-let spin = 0, rush = 0, last = performance.now(), t = 0, miniAt = 0, wetFor = 0;
+let sit = 0, spin = 0, rush = 0, last = performance.now(), t = 0, miniAt = 0, wetFor = 0;
 function pose(dt) {
   const s = Math.sin(car.h), c = Math.cos(car.h), [fl, fr, bl, br] = car.wheels, f = (a, b) => city.surface(car.x + s * a + c * b, car.z - c * a + s * b, car.y + 1.5) + (b < 0 ? fl + bl : b > 0 ? fr + br : a > 0 ? fl + fr : bl + br) / 2;
-  const nose = car.air || car.wet ? eye.nose : Math.atan2(f(1.3, 0) - f(-1.3, 0), 2.6), lean = car.air || car.wet ? eye.tilt : Math.atan2(f(0, -0.8) - f(0, 0.8), 1.6);
-  eye.nose = damp(eye.nose, nose, 14, dt);
+  // where its two ends stand; in the bowls it sits between them, and in the air its nose follows the way it flies
+  const L = show.bike ? 0.68 : 1.3, up = f(L, 0), down = f(-L, 0), dish = city.skate.inside(car.x, car.z);
+  sit = damp(sit, dish && !car.air ? clamp((up + down) / 2 - f(0, 0), -0.4, 0.5) : 0, 20, dt);
+  const nose = car.wet ? eye.nose : car.air ? (dish ? clamp(Math.atan2(car.vy, Math.abs(car.along) + 3), -0.7, 0.9) : eye.nose) : Math.atan2(up - down, 2 * L), lean = car.air || car.wet ? eye.tilt : Math.atan2(f(0, -0.8) - f(0, 0.8), 1.6);
+  eye.nose = damp(eye.nose, nose, car.air && dish ? 4 : dish ? 22 : 14, dt);
   eye.tilt = damp(eye.tilt, lean, 14, dt);
   eye.dive = damp(eye.dive, clamp((car.gas * 0.6 - (car.braking || 0)) * 0.022, -0.03, 0.02), 7, dt);
   eye.lean = damp(eye.lean, show.bike ? (car.wet || car.air ? 0 : clamp(Math.atan((car.along * car.yaw) / 12) + car.steer * clamp(car.along / 6) * 0.1, -0.72, 0.72)) : car.steer * clamp(car.along / 30) * 0.035, 7, dt);
-  show.root.position.set(car.x, car.y + (car.wet ? 0 : 0.14) + (show.bike ? Math.max(-0.02, car.bob * 0.7) : 0), car.z);
+  show.root.position.set(car.x, car.y + (car.wet ? 0 : 0.14) + sit + (show.bike ? Math.max(-0.02, car.bob * 0.7) : 0), car.z);
   if (show.bike) {
     // it leans into the bend, and the rider keeps looking where it goes
     // and stands up on its back wheel, turning about that wheel's middle
@@ -368,7 +375,7 @@ function pose(dt) {
     show.root.position.x -= s * dz;
     show.root.position.z += c * dz;
     show.root.position.y += r - (r * cu - back * su);
-    show.root.rotation.set(eye.nose + up + Math.max(-0.05, car.tip * 0.6), -car.h, -eye.lean, 'YXZ');
+    show.root.rotation.set(eye.nose + up + Math.max(-0.05, car.tip * 0.6), -car.h, -eye.lean - (dish ? eye.tilt * 0.8 : 0), 'YXZ');
     show.body.rotation.set(eye.dive * 1.3, 0, 0);
   } else {
     show.root.rotation.set(eye.nose, -car.h, -eye.tilt, 'YXZ');
@@ -457,6 +464,7 @@ function frame(now) {
   view.update([...traffic.cars, ...traffic.still], blots);
   crowd.update(people.all, blots, cam);
   blots.end();
+  nearLevel(4);
   world.update(car.x, car.z, 4, Math.sin(car.h) * Math.min(1, car.along / 20), -Math.cos(car.h) * Math.min(1, car.along / 20));
   // the shadows' light follows the car in whole steps of its own dots, so that edges do not crawl
   const step = 150 / sun.shadow.mapSize.x, ahead = on ? 38 : 0;
@@ -481,6 +489,7 @@ function frame(now) {
 export const game = (window.game = { car, city, world, traffic, people, crowd, eye, go, cam, R, hands: null, get level() { return level; } });
 // the streets round the start are made before the menu shows
 for (let i = 0; i < 400 && world.update(car.x, car.z, 30); i++) if (i % 4 === 0) await wait(0);
+nearLevel(4000);
 $('load').firstElementChild.style.width = '100%';
 state('menu');
 requestAnimationFrame(n => ((last = n), frame(n)));

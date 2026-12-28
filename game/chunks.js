@@ -8,7 +8,7 @@ import { Letters } from './signs.js';
 import { street } from './street.js';
 import { Marks } from './marks.js';
 import { SUN } from './sky.js';
-import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE } from './ground.js';
+import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING } from './ground.js';
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030');
@@ -120,6 +120,7 @@ class Pen {
   }
 }
 
+const BUFF = col('#d9bd92'), PALEST = col('#c9c6bc');
 export class World {
   constructor(city, scene) {
     this.city = city;
@@ -208,18 +209,27 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       };
     group.position.set(x0, 0, z0);
     // ground
-    const G = new Pen(true), ix = [];
+    const G = new Pen(true), ix = [], holes = [];
     const gi = ci * n, gj = cj * n, hi = (i, j) => C.high[Math.min(C.nz - 1, Math.max(0, j)) * C.nx + Math.min(C.nx - 1, Math.max(0, i))];
     for (let j = 0; j <= n; j++)
       for (let i = 0; i <= n; i++) {
         const a = gi + i, b = gj + j, nx = hi(a - 1, b) - hi(a + 1, b), nz = hi(a, b - 1) - hi(a, b + 1), l = Math.hypot(nx, 2 * cell, nz);
         const h = hi(a, b), kind = C.cover[Math.min(C.nz - 1, b) * C.nx + Math.min(C.nx - 1, a)];
         G.v(i * cell, h, j * cell, nx / l, (2 * cell) / l, nz / l, GROUND[kind], h < 0.4 ? 0.8 : 0.94 + mix(a * 7919 + b, 100) / 900, (i * cell) / 8, (j * cell) / 8);
-        if (i < n && j < n) {
+        if (i < n && j < n && C.skate.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([i, j, kind, nx / l, (2 * cell) / l, nz / l]);
+        else if (i < n && j < n) {
           const q = j * (n + 1) + i;
           ix.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2);
         }
       }
+    // the ground stops at the edge of the skatepark: small squares there, cut along it
+    for (const [i, j, kind, ...m] of holes) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {
+      const z = cell / 8, q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const X = i * cell + p * z, Z = j * cell + q * z; return [X, Z, -C.skate.edge(X + x0, Z + z0)]; }), o = [];
+      q.forEach((v, k) => { const w = q[(k + 1) % 4]; if (v[2] > 0) o.push(v); if (v[2] > 0 !== w[2] > 0) { const t = v[2] / (v[2] - w[2]); o.push(v.map((c, h) => c + (w[h] - c) * t)); } });
+      const at = G.n;
+      for (const v of o) G.v(v[0], C.floor(v[0] + x0, v[1] + z0), v[1], ...m, GROUND[kind], 0.97, v[0] / 8, v[1] / 8);
+      for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
+    }
     add(G, this.mats.ground, ix);
     yield;
     // roads: flat strips just above the ground, cut into lengths of up to 8 m to follow it
@@ -229,7 +239,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const l = Math.hypot(bx - ax, bz - az) || 1, n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l;
       for (let i = 0; i < parts; i++) {
         const q = [i, i + 1].map(t => off - w / 2 + (w * t) / parts);
-        const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift + (kind === CYCLE ? up(x, z) : 0), z - z0, x / 6, z / 6, tag]; });
+        const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift + (kind === CYCLE || kind === RING ? up(x, z) : 0), z - z0, x / 6, z / 6, tag]; });
         for (const v of [0, 2, 1, 0, 3, 2].map(i => at[i])) (R.tag = v[5]), R.v(v[0], v[1], v[2], 0, 1, 0, color, ka, v[3], v[4]);
       }
     };
@@ -333,7 +343,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     for (const i of C.roadChunks.in(k)) {
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, one = C.roadKind[r] & 32, w = C.roadWide[r] / 10, first = i === C.roadAt[r], last = i + 2 === C.roadAt[r + 1];
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.roadBike[r] === 32 ? 4 : 8)));
-      const car = kind < C.drive, walk = C.walks[r], color = car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins
+      const car = kind < C.drive, walk = C.walks[r], color = C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins
         lift = car ? 0.115 + kind * 0.003 + mix(r, 8) * 0.0003 : 0.08, sort = car ? (kind === 7 ? PLAIN : LANES) : TRACK;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
@@ -350,7 +360,13 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
           if (under((X0 + X1) / 2, (Z0 + Z1) / 2)) continue;
           // in short lengths where it goes up a kerb
           const hs = [0, 0.25, 0.5, 0.75, 1].map(t => C.raise(X0 + (X1 - X0) * t, Z0 + (Z1 - Z0) * t)), cuts = Math.max(...hs) - Math.min(...hs) > 0.02 ? Math.max(1, Math.round(l / m / 0.7)) : 1;
-          for (let g = 0; g < cuts; g++) { const [a, b] = [g / cuts, (g + 1) / cuts]; strip(X0 + (X1 - X0) * a, Z0 + (Z1 - Z0) * a, X0 + (X1 - X0) * b, Z0 + (Z1 - Z0) * b, 2.6, 0.108, WHITE, 1, 0, Math.max(...hs) ? 6 : 2, CYCLE, 1.3); }
+          for (let g = 0; g < cuts; g++) { const [a, b] = [g / cuts, (g + 1) / cuts]; strip(X0 + (X1 - X0) * a, Z0 + (Z1 - Z0) * a, X0 + (X1 - X0) * b, Z0 + (Z1 - Z0) * b, C.ring.has(r) ? w : 2.6, 0.108, WHITE, 1, 0, Math.max(...hs) ? 6 : 2, C.ring.has(r) ? RING : CYCLE, C.ring.has(r) ? w / 2 : 1.3); }
+          if (C.ring.has(r)) {
+            // ribbed paving across it now and then, so that people who cannot see know where they are
+            if (mix(i * 16 + q, 9) === 0 && l / m > 2.6) { const L = l / m, dx = (X1 - X0) / L, dz = (Z1 - Z0) / L; for (let g = 0; g < 9; g++) { const t = 0.3 + g * 0.16; strip(X0 + dx * t, Z0 + dz * t, X0 + dx * (t + 0.09), Z0 + dz * (t + 0.09), w - 0.3, 0.135, PALEST, 1, 0, 1); } }
+            else if (l / m > 2.6 && mix(i * 16 + q, 14) === 1) { const L = l / m, dx = (X1 - X0) / L, dz = (Z1 - Z0) / L; bicycle((X0 + X1) / 2 + dz * 1.1, (Z0 + Z1) / 2 - dx * 1.1, dx, dz, 0.135, 0.8); }
+            continue;
+          }
           if (l / m > 2.6 && mix(i * 16 + q, 10) === 0) { const dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m); bicycle((X0 + X1) / 2 + dz * 0.64, (Z0 + Z1) / 2 - dx * 0.64, dx, dz, 0.135, 0.75), bicycle((X0 + X1) / 2 - dz * 0.64, (Z0 + Z1) / 2 + dx * 0.64, -dx, -dz, 0.135, 0.75); }
           continue;
         }
@@ -384,7 +400,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         }
       }
       if (C.roadBike[r] > 31) {
-        if (C.roadBike[r] === 32) for (const [x, z] of last ? [[ax, az], [bx, bz]] : [[ax, az]]) if (here(x, z) && !under(x, z)) disc(x, z, 1.3, 0.1, WHITE, BIKE, 250);
+        if (C.roadBike[r] === 32) for (const [x, z] of last ? [[ax, az], [bx, bz]] : [[ax, az]]) if (here(x, z) && !under(x, z)) C.ring.has(r) ? disc(x, z, w / 2, 0.1, WHITE, RING, 250) : disc(x, z, 1.3, 0.1, WHITE, BIKE, 250);
         if (++c % 12 === 0) yield;
         continue;
       }
@@ -397,6 +413,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     const W = new Pen(true, true), S = new Pen(false), F = new Pen(true), T = new Pen(true), Q = C.buildPts, pens = { W, S, F, T, letters: this.letters };
     c = 0;
     for (const b of C.buildChunks.in(k)) {
+      if (C.byHand.has(b)) continue;
       const s = C.buildAt[b], e = C.buildAt[b + 1], p = [];
       const ground = [];
       let lo = 1e9, hi = -1e9;
@@ -416,7 +433,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     c = 0;
     const at = C.trees, bark = BARK, green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
     for (const i of C.treeChunks.in(k)) {
-      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = 0.75 + mix(i, 100) / 130, g = green[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
+      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = i >= C.bigTrees ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(x + x0, z + z0) ? 0.45 : 1), g = green[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
       // a trunk that leans a little and forks into limbs
       const rnd = n => mix(i * 31 + n, 1000) / 1000, limb = (a, b, r0, r1, n = 4) => {
         for (let q = 0; q < n; q++) {
@@ -442,7 +459,7 @@ for (const [o, w, cx, sz] of [[b, r1, c0, s0], [b, r1, c1, s1], [a, r0, c1, s1],
         limb(fork, half, 0.1 * s, 0.07 * s), limb(half, tip, 0.07 * s, 0.025 * s);
         spray(...tip, 1.75 * s, q);
       }
-      for (let q = 0, n = this.light ? 8 : 15; q < n; q++) {
+      for (let q = 0, n = this.light ? 8 : i >= C.bigTrees ? 9 : 15; q < n; q++) {
         const a = turn + q * 2.4, h = q / (n - 1), w = Math.sin(0.5 + h * 2.4) * 2.7 * s;
         spray(x + Math.cos(a) * w, y + (3.5 + h * 3.7) * s, z + Math.sin(a) * w, ((this.light ? 1.7 : 1.35) + rnd(q + 20) * 0.55) * s, q + 20);
       }

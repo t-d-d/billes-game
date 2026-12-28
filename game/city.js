@@ -1,4 +1,6 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
+import { Skatepark, toST, within } from './skate.js';
+import { PARK, HUTS, SKATE } from './leveldata.js';
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
 export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
@@ -82,6 +84,7 @@ export class City {
     for (const s of this.signs) this.signsOn.get(s[0])?.push(s) ?? this.signsOn.set(s[0], [s]);
     this.roadAt = starts(this.roadLen);
     this.buildAt = starts(this.buildLen);
+    this.level();
     const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),
       u = 1 / this.unit;
     // roads, piece by piece: a piece is the number of its first point
@@ -150,7 +153,7 @@ export class City {
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;
       this.treeChunks.add(i, x, z, x, z);
-      this.post(x, z, 0.35);
+      this.post(x, z, i >= this.bigTrees ? 0.5 : 0.35);
     }
     this.treeChunks.done();
     this.lampChunks = bins(CHUNK);
@@ -187,12 +190,70 @@ export class City {
       for (let i = a; i < e; i++) this.high5[l] = Math.max(this.high5[l], this.floor(...at(i)) + Math.hypot(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1]) / 2 + 2);
       for (let i = a + 1; i < e; i++) wall(i, at(i - 1), at(i + 1), 4.4);
     }
+    this.skate = new Skatepark(this);
     // the pier is a deck above the sea
     const p = this.pier;
     this.pierBox = [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))];
     const land = p.reduce((a, b) => (b[1] < a[1] ? b : a));
     this.pierHigh = Math.max(4, this.floor(land[0], land[1])) + 0.15;
   }
+  // The Level: one wide path all the way round it, shared by bicycles and people, with big trees on both sides that meet overhead
+  level() {
+    const P = this.roadPts, u = 1 / this.unit, near = (x, z) => x > 1570 && x < 1845 && z > -95 && z < 215;
+    this.ring = new Set();
+    const pts = [];
+    for (let r = 0; r < this.roadLen.length; r++) {
+      if (this.roadBike[r] < 32) continue;
+      let ok = 0, long = 0;
+      for (let i = this.roadAt[r]; i < this.roadAt[r + 1]; i++) {
+        const x = P[i * 2] * u, z = P[i * 2 + 1] * u;
+        if (!near(x, z) || within(PARK, x, z) < -16) { ok = -1; break; }
+        if (i > this.roadAt[r]) long += Math.hypot(x - P[i * 2 - 2] * u, z - P[i * 2 - 1] * u);
+      }
+      if (ok < 0 || (long < 36 && this.roadBike[r] !== 64)) continue;
+      this.ring.add(r);
+      this.roadWide[r] = 46;
+      this.roadBike[r] = 32;
+      for (let i = this.roadAt[r]; i + 1 < this.roadAt[r + 1]; i++) pts.push([P[i * 2] * u, P[i * 2 + 1] * u, P[i * 2 + 2] * u, P[i * 2 + 3] * u]);
+    }
+    const away = (x, z) => Math.min(...pts.map(([a, b, c, d]) => { const dx = c - a, dz = d - b, t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a - dx * t, z - b - dz * t); }));
+    const keep = [], big = [];
+    for (let i = 0; i < this.trees.length; i += 2) { const x = this.trees[i] * u, z = this.trees[i + 1] * u; if (!pts.length || !near(x, z) || away(x, z) > 7.5) keep.push(this.trees[i], this.trees[i + 1]); }
+    // one every 9.6 m on each side, where nothing else is
+    const others = [];
+    for (let r = 0; r < this.roadLen.length; r++) if (!this.ring.has(r)) for (let i = this.roadAt[r]; i + 1 < this.roadAt[r + 1]; i++) { const q = [0, 1, 2, 3].map(k => P[i * 2 + k] * u); if (near(q[0], q[1]) || near(q[2], q[3])) others.push([...q, this.roadWide[r] / 20 + 1]); }
+    let left = 0;
+    for (const [a, b, c, d] of pts) {
+      const l = Math.hypot(c - a, d - b), dx = (c - a) / l, dz = (d - b) / l;
+      let t = 9.6 - left;
+      for (; t < l; t += 9.6) for (const s of [1, -1]) {
+        const j = mix(big.length + 77, 100) / 100 - 0.5, k = t + j * 1.6 + (s > 0 ? 0 : 2), o = s * (3.7 + j * 0.5), x = a + dx * k - dz * o, z = b + dz * k + dx * o;
+        if (away(x, z) < 3.2 || big.some(q => Math.hypot(q[0] - x, q[1] - z) < 5) || others.some(([e, f, g, h, w]) => { const X = g - e, Z = h - f, v = Math.min(1, Math.max(0, ((x - e) * X + (z - f) * Z) / (X * X + Z * Z || 1))); return Math.hypot(x - e - X * v, z - f - Z * v) < w; })) continue;
+        big.push([x, z]);
+      }
+      left = l - (t - 9.6);
+    }
+    this.bigTrees = keep.length;
+    this.trees = Int16Array.from([...keep, ...big.flat().map(v => Math.round(v * this.unit))]);
+    // the other paths in the park are pale and sandy, and the walk along the hedges is wide
+    this.sandy = new Set();
+    for (let r = 0; r < this.roadLen.length; r++) {
+      const i = this.roadAt[r], e = this.roadAt[r + 1] - 1, k = this.roadKind[r] & 31;
+      if (this.ring.has(r) || k < 7 || !near(P[i * 2] * u, P[i * 2 + 1] * u)) continue;
+      const m = (i + e) >> 1, ok = q => within(PARK, P[q * 2] * u, P[q * 2 + 1] * u) > -20;
+      if (!ok(i) || !ok(e) || !ok(m)) continue;
+      this.sandy.add(r);
+      if (this.names[this.roadName[r]] === 'Rose Walk') this.roadWide[r] = 55;
+    }
+    // the skatepark has its own lamps, and no seats
+    for (const l of [this.lamps, this.things]) for (let i = 0; i < l.length; i += 2) if (near(l[i] * u, l[i + 1] * u) && within(SKATE, l[i] * u, l[i + 1] * u) > -1.5) l[i] = l[i + 1] = -32000;
+    // these are drawn by hand
+    this.byHand = new Set();
+    for (let b = 0; b < this.buildLen.length; b++) { const i = this.buildAt?.[b]; if (i !== undefined && HUTS.slice(0, 3).some(h => h.some(q => Math.hypot(q[0] - this.buildPts[i * 2] * u, q[1] - this.buildPts[i * 2 + 1] * u) < 0.4))) this.byHand.add(b); }
+  }
+  // the young trees along the hedges by the skatepark
+  smallTree(x, z) { if (x < 1610 || x > 1720 || z < 5 || z > 75) return false; const [s, t] = toST(x, z); return s > -12 && s < 80 && t > -26 && t < 1; }
+  inLevel(x, z) { return x > 1580 && x < 1826 && z > -84 && z < 196 && within(PARK, x, z) > -6; }
   // how wide the cycle lane is outside the part of a road for cars. side: 1 right, -1 left, as the road's points go
   lane(r, side) {
     const b = this.roadBike[r];
@@ -261,6 +322,10 @@ export class City {
   }
   // what a car stands on. from: how high it is, so that it can also be below the pier
   surface(x, z, from = 1e9) {
+    if (this.skate && x > 1630 && x < 1710 && z > 0 && z < 50) {
+      const y = this.skate.y(x, z);
+      if (y !== null) return y;
+    }
     const f = this.floor(x, z);
     return from > this.pierHigh - 1.5 && this.onPier(x, z) ? Math.max(f, this.pierHigh) : f;
   }

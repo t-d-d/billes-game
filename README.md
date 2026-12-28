@@ -34,6 +34,9 @@ A computer has no tilt sensor, so use the keys there.
 | `game/bikes.js` | The scooter, the trail bike and their rider |
 | `game/people.js`, `game/peopleview.js` | The people on foot: where they walk, how they jump clear, and what they look like |
 | `game/street.js` | Railings, garden walls, lamps, bus shelters, traffic lights and the viaduct |
+| `game/skate.js` | The shape of The Level's skatepark, for driving on and for drawing |
+| `game/level.js`, `game/leveldata.js` | Draws the skatepark and what stands in The Level; outlines from OpenStreetMap |
+| `game/graffiti.js` | Paints our own graffiti when the game starts |
 | `game/landmarks.js` | The pier, the i360, the Royal Pavilion, the Clock Tower and the West Pier |
 | `game/carmodel.js` | The shape of every car |
 | `game/main.js` | The menu, the cameras and the picture loop |
