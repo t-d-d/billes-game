@@ -36,7 +36,7 @@ test('buses drive their own route on the left, and stop at its stops', () => {
     most = Math.max(most, buses.length);
     if (i % 30) continue;
     for (const c of buses) {
-      const r = city.road(c.x, c.z, 32), on = c.bus.long[c.i] + c.s;
+      const r = city.road(c.x, c.z, 32), on = c.at;
       n++;
       if (!r || r.d > 1.2) off++;
       assert.ok(on >= (far.get(c) ?? 0) - 0.01, 'never backwards'), far.set(c, on);
@@ -63,11 +63,18 @@ test('traffic fills the streets, stays on the road, keeps left and keeps moving'
   for (const c of t.cars) {
     const r = city.road(c.x, c.z, 32);
     if (r.d > 1.5) off++;
-    if (!c.one) two++, (c.off < 0 ? right++ : 0);
+    const road = r.road, P = city.roadPts, u = 1 / city.unit;
+    let best = 9, left = 0;
+    for (let i = city.roadAt[road]; i + 1 < city.roadAt[road + 1]; i++) {
+      const [ax, az, bx, bz] = [P[i * 2] * u, P[i * 2 + 1] * u, P[i * 2 + 2] * u, P[i * 2 + 3] * u], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, t = (c.x - ax) * dx + (c.z - az) * dz, side = (c.x - ax) * dz - (c.z - az) * dx, with_ = dx * c.dx + dz * c.dz;
+      if (t > 0 && t < l && Math.abs(side) < best && Math.abs(with_) > 0.97) (best = Math.abs(side)), (left = side * Math.sign(with_));
+    }
+    if (best < 9 && !(city.roadKind[road] & 32)) two++, (left < -0.3 ? right++ : 0);
     if (c.v > 3) moving++;
     for (const q of t.cars) if (q !== c && Math.hypot(q.x - c.x, q.z - c.z) < 2) pairs++;
   }
   assert.ok(off <= 2, `${off} off the road`);
+  assert.ok(two > 25, two);
   assert.ok(right <= 3, right); // a car or two may be changing sides after a one-way street
   assert.ok(moving > t.cars.length * 0.6, `${moving} moving`);
   assert.ok(pairs <= 4, `${pairs} inside each other`);
@@ -102,4 +109,37 @@ test('a bike fits where the car does not', () => {
   const side = SORTS[0].wide / 2 + 0.65;
   assert.ok(setUp(side).hit > 0);
   for (const ride of ['scooter', 'dirt']) assert.equal(setUp(side, 0, ride).hit, 0), assert.equal(setUp(side, 0, ride).passed.length, 1);
+});
+test('cars and buses turn only by driving, and signal on the right side well before each corner', () => {
+  const me = new Car(city), t = new Traffic(city, 64, random, routes), log = new Map(), turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  let spun = 0, turns = 0, good = 0, idle = 0, straight = 0;
+  for (const [x, z] of [at, [912, 861]]) {
+    me.put(x, z, 0);
+    t.fill(x, z, 25, 0);
+    log.clear();
+    for (let i = 0; i < 30 * 60; i++) {
+      t.update(1 / 30, me);
+      for (const c of t.cars) {
+        if (c.loose) continue;
+        const l = log.get(c) || log.set(c, []).get(c), p = l.at(-1);
+        l.push([c.h, c.x, c.z, c.side, c.v]);
+        if (!p) continue;
+        const by = Math.abs(turn(p[0], c.h));
+        if (by > 0.004 && by > Math.hypot(c.x - p[1], c.z - p[2]) / 2) spun++;
+      }
+    }
+    for (const l of log.values()) for (let i = 90; i + 120 < l.length; i++) {
+      // the middle of a corner: a lot of turning in the four seconds from here, and none in the three before those
+      const by = turn(l[i][0], l[i + 120][0]), before = Math.abs(turn(l[i - 90][0], l[i][0]));
+      if (Math.abs(by) < 0.1 && before < 0.05 && l[i][4] > 5) straight++, l[i][3] && idle++;
+      if (Math.abs(by) < 1.2 || before > 0.1) continue;
+      turns++;
+      if (l[i][3] === Math.sign(by) && l[i + 15][3] === Math.sign(by)) good++;
+      i += 90;
+    }
+  }
+  assert.ok(spun < 10, `${spun} times on the spot`);
+  assert.ok(turns > 25, turns);
+  assert.ok(good / turns > 0.95, `${good} of ${turns} signalled`);
+  assert.ok(idle / straight < 0.3, `${idle} of ${straight} signalling for nothing`);
 });

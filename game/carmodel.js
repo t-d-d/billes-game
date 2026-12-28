@@ -335,8 +335,22 @@ export class TrafficView {
         far.body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(160 * 3).fill(1), 3);
         far.body.castShadow = far.extra.castShadow = false;
       }
-      return { far, body, extra: make(extra.geometry, extra.material), long: L, wide: W };
+      // where its indicators are: x, y, z and how big
+      const lamps = bus ? [[W * 0.46, 0.7, f + 0.06, 0.16, 0.14, 0.2], [W * 0.46, 1.25, b - 0.05, 0.16, 0.2, 0.16], [W * 0.5, 1.02, f + 3, 0.05, 0.1, 0.2]]
+        : [[W * 0.365, hood - 0.2, f + 0.11, 0.2, 0.085, 0.2], [W * (van ? 0.39 : 0.415), hood + (van ? 0.2 : -0.07), b - (van ? 0.05 : 0.09), 0.2, van ? 0.13 : 0.08, van ? 0.14 : 0.18], [W / 2 + 0.05, hood + (van ? 0.26 : 0.09), f + (van ? 1.39 : 1.62), 0.17, 0.045, 0.05]];
+      return { far, lamps, body, extra: make(extra.geometry, extra.material), long: L, wide: W };
     });
+    // indicators: an orange lamp at each corner, and the glow round it
+    const lamp = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#ff8400', toneMapped: false }), 160), dot = document.createElement('canvas'), pen = (dot.width = dot.height = 64) && dot.getContext('2d'), shade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+    [[0, 'rgba(255,150,30,.9)'], [0.25, 'rgba(255,120,10,.35)'], [1, 'rgba(255,100,0,0)']].forEach(q => shade.addColorStop(...q));
+    pen.fillStyle = shade;
+    pen.fillRect(0, 0, 64, 64);
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(480), 3));
+    this.lamp = lamp;
+    this.glow = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, toneMapped: false, map: new THREE.CanvasTexture(dot), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.glow.frustumCulled = lamp.frustumCulled = false;
+    scene.add(lamp, this.glow);
+    this.at = new THREE.Matrix4();
     this.o = new THREE.Object3D();
     this.o.rotation.order = 'YXZ';
     for (const k in LIVERY) LIVERY[k] = LIVERY[k].map(l => l.map(c => new THREE.Color(c)));
@@ -366,12 +380,19 @@ export class TrafficView {
   update(cars, blots) {
     for (const s of this.sorts) s.body.count = s.extra.count = 0;
     this.signs.mesh.count = 0;
+    const now = performance.now() / 1000, dots = this.glow.geometry.attributes.position;
+    let n = 0;
     for (const c of cars) {
       const s = this.sorts[c.sort], i = s.body.count;
       if (i >= s.body.instanceMatrix.count) continue;
       this.stand(c, s.long);
       s.body.setMatrixAt(i, this.o.matrix);
       s.extra.setMatrixAt(i, this.o.matrix);
+      if (c.side && !c.loose && n < 158 && (now * 1.45 + c.tint) % 1 < 0.55) for (const [x, y, z, w, h, d] of s.lamps) {
+        this.lamp.setMatrixAt(n, this.at.makeScale(w, h, d).setPosition(x * c.side, y, z).premultiply(this.o.matrix));
+        const m = this.at.makeTranslation(x * c.side * 1.12, y, z + Math.sign(z) * 0.2).premultiply(this.o.matrix).elements;
+        dots.setXYZ(n++, m[12], m[13], m[14]);
+      }
       blots?.put(c.x, c.y + 0.17, c.z, c.h, this.o.rotation.x, s.wide * 1.35, s.long * 1.16);
       if (c.sort === 3) {
         const l = LIVERY[c.bus?.kind || 'town'], [one, two] = l[(c.tint * l.length) | 0], n = this.signs.mesh.count, strip = c.bus ? this.signs.of(c, cars) : -1;
@@ -381,6 +402,9 @@ export class TrafficView {
       } else s.body.setColorAt(i, this.tint(c));
       s.body.count = s.extra.count = i + 1;
     }
+    this.lamp.count = n;
+    this.glow.geometry.setDrawRange(0, n);
+    this.lamp.instanceMatrix.needsUpdate = dots.needsUpdate = true;
     this.second.needsUpdate = this.signs.strip.needsUpdate = this.signs.mesh.instanceMatrix.needsUpdate = true;
     for (const s of this.sorts) s.body.instanceMatrix.needsUpdate = s.extra.instanceMatrix.needsUpdate = s.body.instanceColor.needsUpdate = true;
   }

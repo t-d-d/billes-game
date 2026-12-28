@@ -71,7 +71,7 @@ function pace(ms) {
 // fewer people for a slower phone
 const CROWD = () => (level >= 6 ? 25 : level >= 4 ? 50 : level >= 2 ? 75 : 100);
 function simpler() {
-  if (people) (people.want = CROWD()), (crowd.mesh.castShadow = level < 3);
+  if (people) (people.want = CROWD()), (crowd.shadows = level < 3);
   const dots = level >= 3 ? 1024 : 2048;
   if (sun.shadow.mapSize.x !== dots) { sun.shadow.mapSize.set(dots, dots); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   world.reach = level >= 5 ? 2.5 : 3.4;
@@ -443,7 +443,7 @@ function frame(now) {
   }
   for (const c of lot) blots.put(c.x, c.y + 0.17, c.z, c.h, c.nose, 2.5, 5);
   view.update([...traffic.cars, ...traffic.still], blots);
-  crowd.update(people.all, blots);
+  crowd.update(people.all, blots, cam.position);
   blots.end();
   world.update(car.x, car.z, 4, Math.sin(car.h) * Math.min(1, car.along / 20), -Math.cos(car.h) * Math.min(1, car.along / 20));
   // the shadows' light follows the car in whole steps of its own dots, so that edges do not crawl

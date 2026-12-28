@@ -95,6 +95,8 @@ export class People {
     if (R() > w * (0.35 + Math.min(1.4, (this.busy.get(k) || 0) * 0.12))) return;
     if (this.inside(i)) return;
     const way = R() < 0.5 ? 1 : -1, p = { i: way > 0 ? i : i + 1, way, s: 0, side: R() < 0.5 ? 1 : -1, keep: R(), pace: 1.05 + R() * 0.55, look: R(), tall: 0.93 + R() * 0.14, v: 0, phase: R() * 6, up: 0, high: 0, over: 0, run: 0, rx: 0, rz: 0, tick: R(), onRoad: false, x: 0, z: 0, h: 0 };
+    // some are out for a run
+    if (R() < 0.07) (p.jog = true), (p.pace = 2.5 + R() * 0.7);
     this.leg(p);
     p.s = p.len * (way > 0 ? t : 1 - t);
     [p.x, p.z] = this.aim(p);
@@ -105,7 +107,7 @@ export class People {
     if (p.y < 0.4) return;
     this.all.push(p);
     // some walk in twos
-    if (R() < 0.35 && this.all.length < this.want) {
+    if (!p.jog && R() < 0.35 && this.all.length < this.want) {
       const q = { ...p, keep: (p.keep + 0.5) % 1, look: R(), tall: 0.93 + R() * 0.14, phase: R() * 6 };
       this.leg(q);
       [q.x, q.z] = this.aim(q);
@@ -155,7 +157,7 @@ export class People {
         p.h += Math.atan2(Math.sin(to - p.h), Math.cos(to - p.h)) * (1 - Math.exp(-7 * dt));
       }
       if (p.over > 0) p.over -= dt, (p.high = Math.sin(clamp(1 - p.over / 0.8) * Math.PI) * 2.7);
-      p.phase += p.v * dt * 4.4;
+      p.phase += p.v * dt * (p.jog ? 3 : 4.4);
       p.up += clamp((p.run > 0 || p.over > 0 ? 1 : p.wait > 0.5 ? 0.8 : 0) - p.up, -3 * dt, 9 * dt);
       if ((p.tick += dt) > 0.3) {
         p.tick = 0;
