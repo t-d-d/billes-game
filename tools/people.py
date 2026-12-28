@@ -219,8 +219,12 @@ def fewer(t, many):
     if len(ix) // 3 <= many: return t['ix']
     p = t['p'].astype('f4').copy(order='C'); at = np.concatenate([t['n'], t['uv'] * 4, t['w'][:, :0]], 1).astype('f4').copy(order='C')
     out = np.zeros(len(ix), 'u4')
-    n = mo.simplify_with_attributes(out, ix, p, at, np.array([0.15] * 3 + [0.35] * 2, 'f4'), target_index_count=int(many) * 3, target_error=0.5)
-    return out[:n].reshape(-1, 3)
+    n = mo.simplify_with_attributes(out, ix, p, at, np.array(([0.15] * 3 + [0.35] * 2) if t.get('sharp') else ([0.04] * 3 + [0.12] * 2), 'f4'), vertex_lock=t.get('keep') if many > 400 else None, options=0, target_index_count=int(many) * 3, target_error=0.5)
+    f = out[:n].reshape(-1, 3)
+    # drop the odd face that got pulled across a gap: large on the body, next to nothing on the picture
+    c = lambda q: np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)
+    flat = c(np.concatenate([t['uv'], np.zeros((len(p), 1))], 1)[f]); big = c(t['p'][f]); k = np.median(big / np.maximum(flat, 1e-12))
+    return f[big < np.maximum(flat, 1e-12) * k * 14]
 
 
 def gather(parts, counts, zones=True):
@@ -241,7 +245,7 @@ def store(a, kind):
     r = [len(blob), a.size, kind]; blob.extend(a.astype(kind).tobytes()); return r
 
 
-def make(name, sex, outfit, shoes, hair=None, skin='young_caucasian_male', eyes='brown', brow='eyebrow001', size=(512, 1024), top='solid', legs='diffuse', levels=((1500, 1700, 500, 900, 220, 60), (250, 420, 90, 200, 0, 0)), bare=False, folds=0.9, normal=False, hairtex='dye', build={}, strip=False, stature=None, extra=None, rough=0):
+def make(name, sex, outfit, shoes, hair=None, skin='young_caucasian_male', eyes='brown', brow='eyebrow001', size=(512, 1024), top='solid', legs='diffuse', levels=((1500, 1700, 500, 900, 220, 60), (250, 420, 90, 200, 0, 0)), bare=False, folds=0.9, normal=False, hairtex='dye', build={}, strip=False, stature=None, extra=None, rough=0, puff=1, cut=0.6):
     if ONLY and name not in ONLY: return
     P = body(sex, **build); drop = np.zeros(NV, bool)
     parts = []
@@ -257,9 +261,11 @@ def make(name, sex, outfit, shoes, hair=None, skin='young_caucasian_male', eyes=
     # the face gets more of the picture than its size says
     if not strip:
         q = {k: v for k, v in t.items()}; f = face[t['ix']].all(1); q['ix'] = t['ix'][f]; t['ix'] = t['ix'][~f]; q['fine'] = 2.6; q['name'] = 'face'; parts.append(q)
+        # not the inside of the mouth and behind the eyes: those have places of their own on the picture
+        isl = islands(q); of = isl[q['ix'][:, 0]]; g, n = np.unique(of, return_counts=True); q['ix'] = q['ix'][of == g[n.argmax()]]
     t = tris(cloth); m = O['material']; im, up = picture(m.get(legs) or m['diffuse']), picture(m.get(top) or m['diffuse'])
     isl = islands(t); z = np.zeros(len(isl)); hip = P[BM['joints']['upperleg01.L____head']].mean(0)[1]
-    for g in np.unique(isl): v = isl == g; z[v] = 1 if t['p'][v, 1].mean() > hip + 0.6 else 2
+    for g in np.unique(isl): v = isl == g; z[v] = 1 if t['p'][v, 1].mean() > hip + cut else 2
     t['zone'] = z
     if m.get('normal'):
         t['nm'] = picture(m['normal'])
@@ -271,12 +277,20 @@ def make(name, sex, outfit, shoes, hair=None, skin='young_caucasian_male', eyes=
     t = tris(shoe); m = S['material']; im = picture(m['diffuse']); t['zone'] = np.full(len(t['p']), 3.0)
     if m.get('normal'): t['nm'] = picture(m['normal']); im = crease(im, m['normal'], 0.6)
     t['im'] = im; t['name'] = 'shoes'; t['fine'] = 1.1; parts.append(t)
+    # skin near cloth goes in a little, so that it never shows through
+    q = parts[0]; c = np.concatenate([t['p'] for t in parts if t['name'] in ('cloth', 'shoes')])
+    away = np.concatenate([np.sqrt(((q['p'][i:i + 500, None] - c[None]) ** 2).sum(-1)).min(1) for i in range(0, len(q['p']), 500)])
+    q['p'] = q['p'] - q['n'] * (np.clip(1 - away / 0.35, 0, 1) * 0.13)[:, None]
     if hair:
-        h = item('hair', hair); t = tris(fit(h['file'], P)); m = h['material']; t['im'] = picture(m.get(hairtex) or m['diffuse']); t['holes'] = True; t['zone'] = np.full(len(t['p']), 4.0); t['name'] = 'hair'; t['fine'] = 1.2; parts.append(t)
+        h = item('hair', hair); o = fit(h['file'], P); t = tris(o); t['p'] = t['p'] + t['n'] * 0.05 * puff; m = h['material']; t['im'] = picture(m.get(hairtex) or m['diffuse']); t['holes'] = True; t['zone'] = np.full(len(t['p']), 4.0); t['name'] = 'hair'; t['fine'] = 1.2; parts.append(t)
     if not strip:
         t = tris(fit(CAT['eyeMesh'], P)); t['im'] = picture(item('eyes', eyes)['material']['diffuse']); t['zone'] = np.zeros(len(t['p'])); t['name'] = 'eyes'; t['fine'] = 3.5
         # only the front of the eyeball
-        t['ix'] = t['ix'][t['n'][t['ix']].mean(1)[:, 2] > 0.2]; parts.append(t)
+        a = np.asarray(t['im'])[..., 3]; at = t['uv'][t['ix']].mean(1); on = a[np.clip(((1 - at[:, 1]) * a.shape[0]).astype(int), 0, a.shape[0] - 1), np.clip((at[:, 0] * a.shape[1]).astype(int), 0, a.shape[1] - 1)] > 128
+        t['ix'] = t['ix'][(t['n'][t['ix']].mean(1)[:, 2] > 0.2) & on]; parts.append(t)
+        # the lids stay as they are when the face gets fewer triangles
+        q = next(o for o in parts if o['name'] == 'face'); mid = [t['p'][t['ix']].reshape(-1, 3)[lambda_ > 0].mean(0) for lambda_ in (t['p'][t['ix']].reshape(-1, 3)[:, 0], -t['p'][t['ix']].reshape(-1, 3)[:, 0])]
+        q['keep'] = np.array(np.min([np.linalg.norm(q['p'] - m, axis=1) for m in mid], 0) < 0.15, 'u1')
         b = item('eyebrows', brow); t = tris(fit(b['file'], P)); t['im'] = picture(b['material']['diffuse']); t['holes'] = True; t['zone'] = np.zeros(len(t['p'])); t['name'] = 'brow'; t['fine'] = 2; parts.append(t)
     for t in parts: t['new'] = np.zeros_like(t['uv'])
     W, H = size; pieces, spots = arrange(parts, W, H)
@@ -293,6 +307,7 @@ def make(name, sex, outfit, shoes, hair=None, skin='young_caucasian_male', eyes=
     order = {'skin': 0, 'cloth': 1, 'shoes': 2, 'hair': 3, 'eyes': 4, 'brow': 5, 'face': 6}
     for lv in levels:
         many = [lv[order[t['name']]] if t['name'] != 'face' else lv[6] if len(lv) > 6 else 1400 if lv[0] > 1000 else 170 for t in parts]
+        for t in parts: t['sharp'] = lv is levels[0]
         p, n, u, j, w, z, ix = gather(parts, many)
         p = place(p); n = np.stack([-n[:, 0], n[:, 1], -n[:, 2]], 1)
         lo, hi = p.min(0), p.max(0); q = np.round((p - lo) / (hi - lo) * 65535)

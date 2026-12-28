@@ -445,7 +445,7 @@ function frame(now) {
   }
   for (const c of lot) blots.put(c.x, c.y + 0.17, c.z, c.h, c.nose, 2.5, 5);
   view.update([...traffic.cars, ...traffic.still], blots);
-  crowd.update(people.all, blots, cam.position);
+  crowd.update(people.all, blots, cam);
   blots.end();
   world.update(car.x, car.z, 4, Math.sin(car.h) * Math.min(1, car.along / 20), -Math.cos(car.h) * Math.min(1, car.along / 20));
   // the shadows' light follows the car in whole steps of its own dots, so that edges do not crawl
@@ -468,7 +468,7 @@ function frame(now) {
   }
   R.render(scene, cam);
 }
-export const game = (window.game = { car, city, world, traffic, people, eye, go, cam, R, hands: null, get level() { return level; } });
+export const game = (window.game = { car, city, world, traffic, people, crowd, eye, go, cam, R, hands: null, get level() { return level; } });
 // the streets round the start are made before the menu shows
 for (let i = 0; i < 400 && world.update(car.x, car.z, 30); i++) if (i % 4 === 0) await wait(0);
 $('load').firstElementChild.style.width = '100%';

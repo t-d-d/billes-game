@@ -1,218 +1,164 @@
-// What the people look like. Two shapes, close to with every detail and further off with few, which walk in the graphics
-// chip. Clothes, hair, skin and height are different for everybody.
+// What the people look like: a dozen bodies with real faces, hair and clothes, in many colours. Every bone of everybody is
+// worked out here for each picture and goes to the graphics chip as one small table, a row for each person.
 import * as THREE from 'three';
-import { person, wrap, rings } from './body.js';
+import { folk, picture } from './folk.js';
 
-const SKIN = ['#e8b996', '#d9a47c', '#c08a60', '#8d5d3c', '#5d3b27', '#efc6a8', '#a87449', '#e3b08c'], HAIR = ['#1d140f', '#38241a', '#5e3f28', '#a37d4a', '#0f0d0d', '#77736e', '#7d3a1f', '#c9a467'],
-  COAT = ['#1f2a3a', '#6e2a2f', '#b9b2a2', '#34493a', '#b98d2c', '#17181b', '#59636d', '#8f4630', '#46344d', '#23595f', '#c9c9c6', '#6d5842', '#2f4f7a', '#a9525f', '#7d8b76'], LEGS = ['#25344e', '#16171a', '#5b5245', '#38465a', '#857b68', '#25232a', '#48688f', '#2c3b33'];
+const HAIR = ['#1b1512', '#2e2018', '#4a3323', '#7a5836', '#121011', '#6e6a66', '#3d241b', '#a98a58'], TOP = ['#27344a', '#7a2c31', '#cfc8b8', '#3c5443', '#b98d2c', '#1c1d20', '#66717b', '#8f4630', '#4b3a55', '#2a5d63', '#d9d8d3', '#75604a', '#33557f', '#a9525f', '#87967e', '#e3e1da'],
+  LEGS = ['#ffffff', '#c9ccd4', '#6f737c', '#3a3b40', '#d8c8a8', '#8f9ab0', '#ffffff', '#55565c'];
+// who may have which hair
+const DARK = [0, 1, 4], GREY = ['#8d8a86', '#b9b6b0', '#cfccc6'];
 const roll = (v, k) => { const x = Math.sin(v * 9871.3 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
 const pick = (l, v) => l[Math.floor(v * l.length) % l.length];
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t, bump = (x, at, w) => Math.exp(-(((x - at) / w) ** 2));
+const WIDE = 27 * 3, ROWS = 160;
 
-// part: 0 body, 1 head, 2 hands, 3 shoes, 4 skirt, 5 bag, 10 and on: hair
-function shape(woman, fine) {
-  const B = person(woman), P = [], N = [], L = [], I = [];
-  const add = ({ p, ix }, part, f, about = B.body) => {
-    const o = P.length / 3, e = 0.004;
-    for (let i = 0; i < p.length; i += 3) {
-      const x = p[i], y = p[i + 1], z = p[i + 2], n = [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)], l = Math.hypot(...n) || 1, a = Math.abs(x);
-      P.push(x, y, z);
-      N.push(n[0] / l, n[1] / l, n[2] / l);
-      // how much it moves with an arm or a leg, and how dark it is in the folds
-      const arm = part === 2 ? 1 : part ? 0 : ease(-0.035, 0.035, Math.min(B.torso(x, y, z), B.leg(x, y, z)) - B.arm(x, y, z)), leg = part === 3 ? 1 : part ? 0 : ease(0.98, 0.8, y) * ease(0, 0.03, a) * (1 - arm);
-      const r = 0.07, shut = clamp((about(x + (n[0] / l) * r, y + (n[1] / l) * r, z + (n[2] / l) * r) / r) * 0.8 + 0.25);
-      L.push(arm * Math.sign(x), leg * Math.sign(x), part, shut);
-    }
-    for (const i of ix) I.push(o + i);
-  };
-  const S = B.shoulder;
-  if (fine) {
-    add(wrap(B.body, [-0.38, 0.06, -0.2, 0.38, 1.54, 0.2], 0.0235), 0, B.body);
-    add(wrap(B.head, [-0.1, 1.47, -0.13, 0.1, 1.81, 0.13], 0.0088), 1, B.head, B.head);
-    add(wrap(B.hand, [S + 0.05, 0.74, -0.075, S + 0.16, 0.935, 0.06], 0.0085), 2, B.hand, B.hand);
-    add(wrap(B.hand, [-S - 0.16, 0.74, -0.075, -S - 0.05, 0.935, 0.06], 0.0085), 2, B.hand, B.hand);
-    add(wrap(B.shoe, [-0.18, -0.03, -0.24, 0.18, 0.13, 0.11], 0.0165), 3, B.shoe, B.shoe);
-    B.hair.forEach((h, i) => add(wrap(h, [-0.16, 1.35, -0.15, 0.16, 1.88, 0.2], 0.0135), 10 + i, h, h));
-    add(wrap(B.pack, [-0.2, 0.98, 0.05, 0.2, 1.52, 0.3], 0.025), 5, B.pack, B.pack);
-  } else {
-    add(rings(B.torso, [0, 0.84, 0.01], [0, 1.5, 0.01], 8, 10), 0, B.torso);
-    add(rings(B.head, [0, 1.48, 0.012], [0, 1.775, 0.008], 6, 8), 1, B.head, B.head);
-    for (const s of [-1, 1]) {
-      const on = f => (x, y, z) => (x * s > 0 ? f(x, y, z) : 1);
-      add(rings(on(B.leg), [s * 0.094, 0.07, 0.008], [s * 0.093, 0.93, 0], 6, 7, 0.1), 0, B.leg);
-      add(rings(on(B.arm), [s * (S + 0.112), 0.91, 0], [s * (S + 0.012), 1.455, 0.01], 5, 6, 0.07), 0, B.arm);
-      add(rings(on(B.hand), [s * (S + 0.11), 0.775, -0.002], [s * (S + 0.114), 0.925, 0], 2, 5, 0.06), 2, B.hand, B.hand);
-      add(rings(on(B.shoe), [s * 0.098, 0.004, -0.06], [s * 0.096, 0.11, 0.005], 2, 7, 0.16), 3, B.shoe, B.shoe);
-    }
-    B.hair.forEach((h, i) => { const low = [1.64, 1.42, 1.56, 1.63, 1.69][i]; add(rings(h, [0, low, i === 1 ? 0.07 : 0.03], [0, i === 3 ? 1.815 : 1.785, 0.015], 4, 7), 10 + i, h, h); });
-    add(rings(B.pack, [0, 1.06, 0.16], [0, 1.44, 0.16], 2, 6), 5, B.pack, B.pack);
-  }
-  // a skirt, or the lower half of a long coat
-  const w = woman ? 0.188 : 0.176, k = fine ? 20 : 9, m = fine ? 6 : 2, p = [], ix = [];
-  for (let i = 0; i <= m; i++) for (let j = 0; j < k; j++) { const t = i / m, h = (j / k) * Math.PI * 2, r = w * (0.92 + 0.32 * Math.sqrt(t)) * (1 + Math.sin(h * 5) * 0.035 * t); p.push(Math.cos(h) * r, 1.06 - t * 0.52, 0.01 + Math.sin(h) * r * 0.78); if (i < m) { const o = i * k, n = (j + 1) % k; ix.push(o + j, o + n, o + k + n, o + j, o + k + n, o + k + j); } }
-  add({ p, ix }, 4, (x, y, z) => Math.hypot(x, z / 0.78) - (1.06 - y) * 0.25, () => 1);
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  g.setAttribute('limb', new THREE.Float32BufferAttribute(L, 4));
-  g.setIndex(I);
-  return g;
-}
-const MOVE = S => `
-attribute vec4 limb,walk,wear;
-attribute vec3 coat,legs,skin,hair;
-varying vec3 vRest,vCoat,vLegs,vSkin,vHair;
-varying vec4 vLimb,vWear;
-vec3 bend(vec3 v,float y,float z,float a){float c=cos(a),s=sin(a);v.yz-=vec2(y,z);return vec3(v.x,v.y*c-v.z*s+y,v.y*s+v.z*c+z);}
-float bump(float x,float at,float w){x=(x-at)/w;return exp(-x*x);}
-// walk: where in the step, how big the steps, arms up in fright, running
-vec3 pose(vec3 v,float at){
-  float y=position.y,arm=abs(limb.x),leg=abs(limb.y),right=step(0.,limb.x+limb.y),t=mod(walk.x+(right>.5?0.:3.14159),6.28318),big=walk.y,run=walk.w;
-  if(leg>0.){
-    float hip=big*(mix(.4,.62,run)*cos(t)+.06+run*.15),knee=.04+big*(.16*bump(t,.7,.5)+mix(1.05,1.75,run)*bump(t,4.35,.85)),foot=big*(.24*bump(t,0.,.5)+.24*bump(t,6.28,.5)-.5*bump(t,3.3,.6));
-    v=bend(v,.09*at,.015*at,foot*smoothstep(.13,.07,y));
-    v=bend(v,.5*at,0.,-knee*smoothstep(.57,.43,y)*step(.001,leg));
-    v=bend(v,.92*at,0.,hip*leg);
-  }
-  if(arm>0.){
-    float side=sign(limb.x),in_=-side*.125*arm,c=cos(in_),s=sin(in_),px=side*${S.toFixed(3)}*at,py=1.42*at;
-    float swing=-cos(t)*big*mix(.42,.75,run);
-    v=bend(v,1.16*at,.01*at,(.16+big*.16-cos(t)*big*.14+run*1.35+walk.z*.4)*smoothstep(1.21,1.1,y)*arm);
-    v.xy-=vec2(px,py);v.xy=vec2(v.x*c-v.y*s,v.x*s+v.y*c)+vec2(px,py);
-    v=bend(v,py,.01*at,(swing-.04+walk.z*2.5)*arm);
-  }
-  // the shoulders turn against the hips
-  float w=cos(walk.x)*big*(.1*smoothstep(1.,1.42,y)*(1.-smoothstep(1.5,1.6,y))-.07*(1.-smoothstep(.9,1.1,y))*(1.-leg)),c=cos(w),s=sin(w);
-  v.xz=vec2(v.x*c-v.z*s,v.x*s+v.z*c);
-  return bend(v,.93*at,0.,-(big*.025+run*.12)*smoothstep(.9,1.1,y));
-}`;
-const LOOK = `
-varying vec3 vRest,vCoat,vLegs,vSkin,vHair;
-varying vec4 vLimb,vWear;
-float hash(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);}
-float soft(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-float oval(vec2 p,vec2 r){float d=length(p/r);return 1.-smoothstep(.75,1.15,d);}
-vec3 dress(){
-  float x=vRest.x,y=vRest.y,z=vRest.z,ax=abs(x),part=vLimb.z,arm=abs(vLimb.x),style=vWear.x;
-  vec3 c;
-  if(part>9.5){c=vHair*(.72+.5*soft(vec2(atan(x,z)*16.,y*9.)));if(part>13.5)c=vCoat*(.7+.3*sin(y*420.))*(y<1.715?.8:1.);return c;}
-  if(part>4.5)return mix(vLegs*.8,vec3(.03),step(.5,fract(style*7.3)))*(1.-.5*smoothstep(.004,.0,abs(y-1.2)));
-  if(part>3.5)return vCoat*(.72+.28*sin(atan(z,x)*5.+1.2))*(.8+.35*soft(vec2(atan(z,x)*4.,y*5.)));
-  if(part>2.5){c=mix(vec3(.55),mix(vec3(.035),vLegs,.3),step(.022,y));c=mix(c,vec3(.7),step(.5,fract(style*3.7))*step(.022,y));return c*(1.-.5*step(.06,y)*step(z,-.0)*step(ax-.1,.012)*step(.088,ax)*step(.5,fract(z*50.)));}
-  if(part>1.5)return vSkin*(1.-.25*smoothstep(.835,.76,y));
-  if(part>.5){
-    c=vSkin*(.93+.14*soft(vRest.xy*60.));
-    if(z<-.02){
-      vec2 q=vec2(ax,y);
-      c=mix(c,vSkin*vec3(1.04,.8,.74),.4*oval(q-vec2(.04,1.632),vec2(.02,.016)));
-      c*=1.-.38*oval(q-vec2(.031,1.674),vec2(.024,.014));
-      float lid=oval(q-vec2(.031,1.6705),vec2(.0138,.0052)),iris=1.-smoothstep(.0045,.006,length(q-vec2(.0305,1.6712)));
-      c=mix(c,mix(vec3(.4,.37,.34)*(.55+.45*smoothstep(1.6755,1.668,y)),mix(vec3(.1,.055,.03),vec3(.12,.2,.24),step(.7,fract(style*5.1))),iris),lid);
-      c=mix(c,vec3(.02),iris*(1.-smoothstep(.002,.003,length(q-vec2(.0305,1.6712))))*lid);
-      c=mix(c,vec3(.03,.02,.015),.85*oval(q-vec2(.0315,1.6778+(.031-ax)*.05),vec2(.0165,.0024)));
-      c=mix(c,vHair*.6,.8*oval(q-vec2(.032,1.6935-abs(ax-.034)*.18),vec2(.02,.0038)));
-      float mouth=oval(vec2(x,y-1.5995),vec2(.0225,.0085));
-      c=mix(c,vSkin*vec3(.86,.5,.47),mouth*.75);
-      c*=1.-.65*oval(vec2(x,y-1.5995-x*x*4.),vec2(.021,.0014));
-      c*=1.-.5*oval(q-vec2(.0075,1.6235),vec2(.0042,.0028));
-      // a beard on some
-      float beard=vWear.w>1.5?smoothstep(1.632,1.6,y+ax*-.25)*smoothstep(1.535,1.555,y)*(1.-mouth)*(1.-oval(vec2(x,y-1.583),vec2(.012,.006))*.5):0.;
-      c=mix(c,vHair*.8,beard*.8);
-    }
-    // the hair begins on the head itself
-    if(vWear.x<4.&&y>1.7+(z<-.03?.018:0.)-max(0.,z)*.8)c=vHair*.8;
-    return c;
-  }
-  // clothes
-  float top=smoothstep(.985,.99,y+arm),sleeve=vWear.y,hem=vWear.z,fold=soft(vec2(x*9.+z*7.,y*13.))*.6+soft(vec2(x*26.-z*21.,y*34.))*.4;
-  // creases where it bends
-  float crease=(exp(-pow((y-.5)*9.,2.))*(1.-arm)+exp(-pow((y-1.16)*11.,2.))*arm+exp(-pow((y-.12)*16.,2.))*(1.-arm)+exp(-pow((y-1.02)*14.,2.))*(1.-arm)*.7)*(.5+.5*sin(y*150.+fold*9.));
-  vec3 up=vCoat,down=vLegs;
-  float kind=fract(style*11.7);
-  if(kind<.22)up*=.62+.55*step(.5,fract(y*13.));                                          // stripes
-  else if(kind<.5&&arm<.5&&z<0.){up*=1.-.7*smoothstep(.0045,.002,ax);up=mix(up,up*.6,step(.03,ax)*step(ax,.12)*smoothstep(.004,.002,abs(y-1.1-ax*.4)));} // a zip and pockets
-  else if(kind<.68&&arm<.5&&z<0.)up=mix(up,vec3(.8),step(ax,.035-(1.47-y)*.17)*step(1.27,y)); // open at the neck
-  else if(kind<.8&&arm<.5)up=mix(up,vec3(.75),step(abs(y-1.27),.03)*step(ax,.07)*step(z,0.)*step(.35,hash(floor(vRest.xy*vec2(90.,60.)))));
-  down*=.85+.3*smoothstep(.09,.0,abs(ax-.1))*step(z,0.);
-  down*=1.-.35*smoothstep(.004,.002,abs(z-.005))*step(.13,ax);
-  c=mix(down,up,top);
-  c*=(.78+.42*fold)*(1.-.3*crease);
-  c*=1.-.5*smoothstep(.014,.0,abs(y-.985))*(1.-arm);
-  // bare arms, legs and neck
-  float bare=max(arm*step(y,sleeve),max(step(y,hem)*(1.-arm),step(1.468+(z<0.?-.02+ax*.5:.012),y)*step(ax,.085)*(1.-step(.5,arm))));
-  if(sleeve>1.35&&arm>.2)bare=1.;
-  return mix(c,vSkin*(.94+.1*fold),bare);
-}`;
+const POSE = `
+attribute vec4 top,legs;attribute vec3 hair;attribute float zone;attribute vec4 skinIndex,skinWeight;
+uniform highp sampler2D bones;
+mat4 bone(float i){int x=int(i+.5)*3,y=int(top.w+.5);vec4 a=texelFetch(bones,ivec2(x,y),0),b=texelFetch(bones,ivec2(x+1,y),0),c=texelFetch(bones,ivec2(x+2,y),0);return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.);}
+mat4 posed(){return bone(skinIndex.x)*skinWeight.x+bone(skinIndex.y)*skinWeight.y+bone(skinIndex.z)*skinWeight.z+bone(skinIndex.w)*skinWeight.w;}`;
 
 export class PeopleView {
-  constructor(scene, max = 110) {
-    this.max = max;
+  constructor(scene) {
     this.close = 17; // how near they have every detail
-    this.sets = [0, 1].map(woman => {
-      const S = person(woman).shoulder;
-      return [24, max].map((many, far) => {
-        const g = shape(woman, !far), m = new THREE.MeshLambertMaterial();
-        m.onBeforeCompile = s => {
-          s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + MOVE(S))
-            .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=pose(normal,0.);')
-            .replace('#include <begin_vertex>', `float part=limb.z,thick=wear.y<1.?.012:.003;
-vec3 at_=position;
-if(part<.5&&!(abs(limb.x)>.5&&position.y<wear.y)&&position.y>wear.z&&position.y<1.47)at_+=normal*thick*smoothstep(.07,.13,position.y);
-if(part<.5&&position.y<.5&&wear.z<.2)at_+=normal*.013*smoothstep(.5,.2,position.y);
-vec3 transformed=pose(at_,1.);
-bool off=part>9.5?abs(part-10.-floor(wear.x))>.5:part>4.5?mod(wear.w,2.)<.5:part>3.5?wear.x*10.-floor(wear.x*10.)<.5:false;
-if(part>3.5&&part<4.5)transformed.z+=walk.y*(1.06-position.y)*cos(walk.x*2.)*.05;
-if(off)transformed=vec3(0.,1.3,0.);
-vRest=position;vLimb=limb;vWear=wear;vCoat=coat;vLegs=legs;vSkin=skin;vHair=hair;`);
-          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + LOOK).replace('#include <color_fragment>', 'diffuseColor.rgb*=dress()*mix(.45,1.,vLimb.w);');
-        };
-        const at = {};
-        for (const [k, n] of [['walk', 4], ['wear', 4], ['coat', 3], ['legs', 3], ['skin', 3], ['hair', 3]]) g.setAttribute(k, (at[k] = new THREE.InstancedBufferAttribute(new Float32Array(many * n), n)));
-        const mesh = new THREE.InstancedMesh(g, m, many);
+    this.kinds = null;
+    this.data = new Float32Array(WIDE * ROWS * 4);
+    this.table = new THREE.DataTexture(this.data, WIDE, ROWS, THREE.RGBAFormat, THREE.FloatType);
+    this.o = new THREE.Object3D();
+    this.c = new THREE.Color();
+    this.dir = new THREE.Vector3();
+    this.ready = folk('people').then(d => this.make(scene, d)).catch(e => console.error('no people', e));
+  }
+  make(scene, d) {
+    const id = Object.fromEntries(d.bones.map((b, i) => [b, i])), V = a => new THREE.Vector3(...a), depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+    depth.onBeforeCompile = s => {
+      s.uniforms.bones = { value: this.table };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + POSE).replace('#include <begin_vertex>', 'vec3 transformed=(posed()*vec4(position,1.)).xyz;');
+    };
+    this.id = id;
+    this.parent = d.parent;
+    this.kinds = d.people.map(p => {
+      const m = new THREE.MeshLambertMaterial({ map: picture(p.name), alphaTest: 0.42, side: THREE.DoubleSide });
+      m.onBeforeCompile = s => {
+        s.uniforms.bones = { value: this.table };
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + POSE + '\nvarying vec3 vDye;')
+          .replace('#include <beginnormal_vertex>', 'mat4 posed_=posed();vec3 objectNormal=mat3(posed_)*normal;')
+          .replace('#include <begin_vertex>', `vec3 transformed=(posed_*vec4(position,1.)).xyz;
+vDye=zone<.5?vec3(1.):zone<1.5?top.rgb:zone<2.5?legs.rgb:zone<3.5?vec3(1.):hair;`);
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDye;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=vDye;');
+      };
+      m.customProgramCacheKey = () => 'people';
+      const J = p.joints.map(V), rest = (a, b) => J[id[b]].clone().sub(J[id[a]]).normalize(), to = (v, x, y, z) => new THREE.Quaternion().setFromUnitVectors(v, new THREE.Vector3(x, y, z).normalize());
+      const fix = {};
+      // from how the body stands in the file, arms out, to hanging down
+      for (const [k, s] of [['R', 1], ['L', -1]]) Object.assign(fix, { ['arm' + k]: to(rest('arm' + k, 'fore' + k), s * 0.13, -1, 0.03), ['fore' + k]: to(rest('fore' + k, 'hand' + k), s * 0.06, -1, -0.02), ['leg' + k]: to(rest('leg' + k, 'shin' + k), s * -0.012, -1, 0), ['shin' + k]: to(rest('shin' + k, 'foot' + k), s * -0.01, -1, 0.02) });
+      const sets = p.levels.map((g, far) => {
+        const many = [10, 24, 48][far], q = new THREE.InstancedBufferGeometry(), at = {};
+        for (const k in g.attributes) q.setAttribute(k, g.attributes[k]);
+        q.setIndex(g.index);
+        for (const [k, n] of [['top', 4], ['legs', 4], ['hair', 3]]) q.setAttribute(k, (at[k] = new THREE.InstancedBufferAttribute(new Float32Array(many * n), n)));
+        const mesh = new THREE.InstancedMesh(q, m, many);
         mesh.frustumCulled = false;
-        mesh.castShadow = true;
+        mesh.castShadow = far < 2 || !!this.dark;
+        mesh.customDepthMaterial = depth;
+        mesh.count = 0;
         scene.add(mesh);
         return { mesh, at, many };
       });
+      return { name: p.name, woman: p.sex === 'female', J, fix, sets, tall: p.tall, foot: J[id.footR].y, toe: J[id.toeR].y };
     });
-    this.o = new THREE.Object3D();
-    this.c = new THREE.Color();
+    const by = n => this.kinds.findIndex(k => k.name === n);
+    this.joggers = ['tee', 'tail', 'afro'].map(by);
+    this.Q = d.bones.map(() => new THREE.Quaternion());
+    this.P = d.bones.map(() => new THREE.Vector3());
+    this.t = [0, 1, 2].map(() => new THREE.Quaternion());
+    this.v = new THREE.Vector3();
   }
-  set shadows(on) { for (const s of this.sets) (s[0].mesh.castShadow = true), (s[1].mesh.castShadow = on); }
-  // what somebody wears: always the same for the same person
+  set shadows(on) { this.dark = on; for (const k of this.kinds || []) k.sets[2].mesh.castShadow = on; }
+  // who somebody is and what they wear: always the same for the same person
   clothes(p) {
     if (p.worn) return p.worn;
-    const r = k => roll(p.look, k), woman = r(1) < 0.5 ? 1 : 0, skin = r(2), dark = [2, 3, 4, 6].includes(Math.floor(skin * SKIN.length)), old = r(3) < 0.14;
-    let hair = woman ? (r(4) < 0.5 ? 1 : 2) : 0;
-    if (dark && r(5) < 0.45) hair = 3;
-    if (!p.jog && r(6) < 0.07) hair = 4;
-    const kind = p.jog ? 9 : r(7), skirt = !p.jog && (woman ? kind < 0.26 : kind < 0.08), warm = !p.jog && kind < 0.72;
-    // sleeve: down to which height of the arm. hem: from which height down the legs are bare
-    const sleeve = p.jog ? (woman ? 1.4 : 1.24) : warm ? 0.5 : r(8) < 0.2 ? 1.18 : 1.25, hem = p.jog ? 0.68 : skirt && woman ? 0.55 : !warm && r(9) < 0.4 ? 0.52 : 0;
-    const col = (l, v) => this.c.set(pick(l, v)).toArray();
+    const r = k => roll(p.look, k), kind = p.jog ? pick(this.joggers, r(1)) : Math.floor(r(1) * this.kinds.length), k = this.kinds[kind], col = c => this.c.set(c).toArray(), n = k.name;
+    const old = n === 'old' || n === 'bob', dark = ['coat', 'afro', 'long', 'work'].includes(n), plain = ['work', 'skirt', 'suit'].includes(n);
+    const top = n === 'suit' ? pick(['#ffffff', '#8d93a3', '#b7aea4', '#d5dae4'], r(3)) : pick(TOP, r(3));
     return (p.worn = {
-      woman, wear: [hair + Math.floor(r(10) * 9) / 10 + (skirt ? 0.07 : 0.02), sleeve, hem, (!p.jog && !hair !== 1 && r(11) < 0.22 && hair !== 1 ? 1 : 0) + (!woman && r(12) < 0.35 ? 2 : 0)],
-      coat: col(COAT, r(13)), legs: col(LEGS, r(14)), skin: col(SKIN, skin), hair: col(old ? ['#8d8a86', '#b9b6b0'] : dark ? [HAIR[0], HAIR[4], HAIR[1]] : HAIR, r(15)), tall: p.tall * (woman ? 0.94 : 1.005), wide: 0.93 + r(16) * 0.2,
+      kind, top: col(top), legs: col(p.jog ? '#3a3b42' : n === 'suit' ? '#b8bcc8' : plain ? '#ffffff' : pick(LEGS, r(4))), hair: col(old ? pick(GREY, r(5)) : dark ? HAIR[pick(DARK, r(5))] : pick(HAIR, r(5))),
+      tall: (p.tall * (k.woman ? 1.66 : 1.77)) / k.tall, wide: 0.96 + r(6) * 0.1, phone: !p.jog && r(7) < 0.13, loose: 0.75 + r(8) * 0.5, turn: r(9) * 6,
     });
   }
-  update(all, blots, eye) {
-    for (const s of this.sets) for (const q of s) q.mesh.count = 0;
+  // every joint of one person, into row `row` of the table
+  pose(p, w, row) {
+    const { Q, P, id, parent, v } = this, k = this.kinds[w.kind], [a, b, c] = this.t, J = k.J, big = p.run > 0 || p.over > 0 ? 1.3 : Math.min(1, p.v / (p.jog ? 2 : 1.1)), run = p.jog ? big : 0, up = p.up, ph = p.phase;
+    const X = (q, x) => q.set(Math.sin(x / 2), 0, 0, Math.cos(x / 2)), turn = (q, x, y, z) => { const c1 = Math.cos(x / 2), c2 = Math.cos(y / 2), c3 = Math.cos(z / 2), s1 = Math.sin(x / 2), s2 = Math.sin(y / 2), s3 = Math.sin(z / 2); return q.set(s1 * c2 * c3 + c1 * s2 * s3, c1 * s2 * c3 - s1 * c2 * s3, c1 * c2 * s3 - s1 * s2 * c3, c1 * c2 * c3 + s1 * s2 * s3); };
+    const twist = Math.cos(ph) * big, sway = Math.sin(ph) * big, still = 1 - big, calm = Math.sin(ph * 0.2 + w.turn + performance.now() / 1400) * still;
+    turn(Q[id.hips], -run * 0.08 - 0.01, twist * 0.1, sway * 0.035);
+    turn(Q[id.spine], -run * 0.12 - big * 0.02 - calm * 0.006, -twist * 0.03, -sway * 0.02);
+    turn(Q[id.chest], -run * 0.16 - big * 0.035 - up * 0.05, -twist * 0.11, -sway * 0.03);
+    turn(Q[id.neck], 0.05 - run * 0.02, -twist * 0.05, -sway * 0.015);
+    const look = Math.sin(w.turn * 3 + performance.now() / 2600) * 0.22 * (1 - run);
+    turn(Q[id.head], (w.phone ? -0.42 : 0.03) + up * 0.1 + run * 0.06, w.phone ? 0.1 : look, 0);
+    for (const s of [1, -1]) {
+      const S = s > 0 ? 'R' : 'L', t = (((ph + (s > 0 ? 0 : Math.PI)) % 6.28318) + 6.28318) % 6.28318, f = k.fix, call = w.phone && s > 0;
+      const hip = big * (mix(0.4, 0.62, run) * Math.cos(t) + 0.06 + run * 0.15), knee = 0.05 + big * (0.16 * bump(t, 0.7, 0.5) + mix(1.05, 1.75, run) * bump(t, 4.35, 0.85)), foot = big * (0.24 * bump(t, 0, 0.5) + 0.24 * bump(t, 6.283, 0.5) - 0.62 * bump(t, 3.5, 0.55));
+      a.copy(Q[id.hips]).multiply(turn(b, hip, 0, 0));
+      Q[id['leg' + S]].copy(a).multiply(f['leg' + S]);
+      Q[id['shin' + S]].copy(a.multiply(X(b, -knee))).multiply(f['shin' + S]);
+      turn(Q[id['foot' + S]], foot, twist * 0.05, 0);
+      turn(Q[id['toe' + S]], foot + Math.max(0, -foot) * 0.7, twist * 0.05, 0);
+      const swing = call ? 0.5 : (-Math.cos(t) * big * mix(0.42, 0.75, run) * w.loose - 0.03) * (1 - up) + up * 2.5, elbow = call ? 1.5 : 0.18 + (big * 0.16 - Math.cos(t) * big * 0.16) * (1 - up) + run * 1.3 * (1 - up) + up * 0.55, out = 0.03 + run * 0.1 + up * 0.35;
+      turn(Q[id['clav' + S]], 0, -twist * 0.11, 0);
+      a.copy(Q[id.chest]).multiply(turn(b, swing, 0, s * out));
+      Q[id['arm' + S]].copy(a).multiply(f['arm' + S]);
+      Q[id['fore' + S]].copy(a.multiply(turn(b, elbow, s * (call ? 0.5 : run * 0.4 + 0.12), 0))).multiply(f['fore' + S]);
+      Q[id['hand' + S]].copy(a.multiply(turn(b, 0.06, 0, s * -0.05))).multiply(f['fore' + S]);
+      Q[id['fing' + S]].copy(Q[id['hand' + S]]); Q[id['tip' + S]].copy(Q[id['hand' + S]]); Q[id['thumb' + S]].copy(Q[id['hand' + S]]);
+      // half closed, thumbs forward
+      c.copy(a).multiply(turn(b, 0, 0, s * -(0.35 + run * 0.6 + (call ? 0.5 : 0)))).multiply(f['fore' + S]); Q[id['fing' + S]].copy(c);
+      c.copy(a).multiply(turn(b, 0, 0, s * -(0.85 + run * 1.0 + (call ? 0.7 : 0)))).multiply(f['fore' + S]); Q[id['tip' + S]].copy(c);
+    }
+    let low = 1;
+    for (let i = 0; i < Q.length; i++) {
+      const h = parent[i];
+      if (h < 0) P[i].copy(J[i]);
+      else P[i].copy(J[i]).sub(J[h]).applyQuaternion(Q[h]).add(P[h]);
+    }
+    // the lower foot is on the ground
+    for (const S of ['R', 'L']) low = Math.min(low, P[id['foot' + S]].y - k.foot, P[id['toe' + S]].y - k.toe);
+    const rise = run * (Math.abs(Math.sin(ph + 0.4)) * 0.07) - low, D = this.data;
+    let o = row * WIDE * 4;
+    for (let i = 0; i < Q.length; i++) {
+      const q = Q[i], x2 = q.x + q.x, y2 = q.y + q.y, z2 = q.z + q.z, xx = q.x * x2, xy = q.x * y2, xz = q.x * z2, yy = q.y * y2, yz = q.y * z2, zz = q.z * z2, wx = q.w * x2, wy = q.w * y2, wz = q.w * z2, j = J[i], e = P[i];
+      const m0 = 1 - yy - zz, m1 = xy - wz, m2 = xz + wy, m4 = xy + wz, m5 = 1 - xx - zz, m6 = yz - wx, m8 = xz - wy, m9 = yz + wx, m10 = 1 - xx - yy;
+      D[o] = m0; D[o + 1] = m1; D[o + 2] = m2; D[o + 3] = e.x - (m0 * j.x + m1 * j.y + m2 * j.z);
+      D[o + 4] = m4; D[o + 5] = m5; D[o + 6] = m6; D[o + 7] = e.y + rise - (m4 * j.x + m5 * j.y + m6 * j.z);
+      D[o + 8] = m8; D[o + 9] = m9; D[o + 10] = m10; D[o + 11] = e.z - (m8 * j.x + m9 * j.y + m10 * j.z);
+      o += 12;
+    }
+  }
+  update(all, blots, cam) {
+    if (!this.kinds) return;
+    for (const k of this.kinds) for (const q of k.sets) q.mesh.count = 0;
+    const eye = cam?.position, dir = cam?.getWorldDirection(this.dir);
+    let row = 0;
     for (const p of all) {
-      const w = this.clothes(p), near = !eye || (p.x - eye.x) ** 2 + (p.z - eye.z) ** 2 < this.close ** 2, set = this.sets[w.woman], q = near && set[0].mesh.count < set[0].many ? set[0] : set[1], i = q.mesh.count;
+      const w = this.clothes(p), x = eye ? p.x - eye.x : 0, z = eye ? p.z - eye.z : 0, d = x * x + z * z;
+      if (row >= ROWS) break;
+      if (d > 500 && x * dir.x + z * dir.z < 0) continue; // far behind
+      const sets = this.kinds[w.kind].sets, n = d < (this.close * 0.5) ** 2 ? 0 : d < (this.close * 1.8) ** 2 ? 1 : 2, q = sets.slice(n).find(q => q.mesh.count < q.many) || sets[2], i = q.mesh.count;
       if (i >= q.many) continue;
-      const big = p.run > 0 || p.over > 0 ? 1.4 : Math.min(1, p.v / (p.jog ? 2 : 1.1)), run = p.jog ? big : 0;
-      // lowest when both feet are down; a runner is in the air for a moment instead
-      this.o.position.set(p.x, p.y + 0.075 + p.high + (run ? Math.abs(Math.sin(p.phase + 0.4)) * 0.07 - 0.03 : -0.022 - Math.cos(p.phase * 2) * 0.02) * big, p.z);
+      this.pose(p, w, row);
+      this.o.position.set(p.x, p.y + 0.055 + p.high, p.z);
       this.o.rotation.y = -p.h;
       this.o.scale.set(w.tall * w.wide, w.tall, w.tall * w.wide);
       this.o.updateMatrix();
       q.mesh.setMatrixAt(i, this.o.matrix);
       if (p.high < 0.1) blots?.put(p.x, p.y + 0.18, p.z, p.h, 0, 0.75, 0.75);
-      q.at.walk.setXYZW(i, p.phase, big, p.up, run);
-      q.at.wear.setXYZW(i, ...w.wear);
-      for (const k of ['coat', 'legs', 'skin', 'hair']) q.at[k].array.set(w[k], i * 3);
+      q.at.top.setXYZW(i, ...w.top, row++);
+      q.at.legs.setXYZW(i, ...w.legs, 1);
+      q.at.hair.setXYZ(i, ...w.hair);
       q.mesh.count = i + 1;
     }
-    for (const s of this.sets) for (const q of s) if (q.mesh.count) { q.mesh.instanceMatrix.needsUpdate = true; for (const k in q.at) q.at[k].needsUpdate = true; }
+    this.table.needsUpdate = true;
+    for (const k of this.kinds) for (const q of k.sets) if (q.mesh.count) { q.mesh.instanceMatrix.needsUpdate = true; for (const n in q.at) q.at[n].needsUpdate = true; }
   }
 }
