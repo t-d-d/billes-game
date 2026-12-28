@@ -75,6 +75,8 @@ function simpler() {
   const dots = level >= 3 ? 1024 : 2048;
   if (sun.shadow.mapSize.x !== dots) { sun.shadow.mapSize.set(dots, dots); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   world.reach = level >= 5 ? 2.5 : 3.4;
+  world.simple = level >= 4;
+  if (crowd) crowd.close = level >= 5 ? 8 : 17;
   sun.castShadow = level < 7;
 }
 

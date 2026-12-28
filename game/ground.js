@@ -73,9 +73,27 @@ float k = floor(vCell.x + .5), lat = (vCell.y - 128.) / 8., mid = vCell.z / 8., 
 float blot = wide.g * .6 + vast.g * .4;
 // strong grain, pale chips of stone, blotches, and long streaks the way the traffic goes
 float streak = texture2D(map, vec2(lat * .06 + mid * .37, (w.x + w.y) * .006)).g;
-vec3 tar = vec3(.078, .09, .1) * (.02 + 2. * near1.r) * (.66 + blot * .45 + smoothstep(.2, .8, streak) * .5);
-tar += vec3(.12) * smoothstep(.93, 1., wide.a) * smoothstep(.45, .7, near1.a);
-tar *= 1. - 0.42 * wide.b * smoothstep(.5, .75, vast.g);
+#ifdef LIGHT
+vec3 tar = vec3(.118, .116, .112) * (.02 + 2. * near1.r) * (.62 + blot * .5 + smoothstep(.2, .8, streak) * .5);
+tar *= 1. - .5 * wide.b * smoothstep(.42, .62, vast.g);
+#else
+// coarse stones of different greys pressed into the tar, each lit from one side
+vec4 chip = texture2D(map, w.yx / 1.9 + .37);
+float stone = smoothstep(.52, .8, chip.r * .6 + near1.r * .5);
+vec3 tar = mix(vec3(.075, .076, .077), vec3(.4, .385, .36), stone * (.45 + .75 * chip.g)) * (.35 + 1.3 * near1.r) * (.62 + blot * .6 + smoothstep(.2, .8, streak) * .55);
+tar += vec3(.17, .165, .15) * smoothstep(.74, .9, chip.r) * smoothstep(.4, .62, near1.g);
+// mended places: a darker square of newer tar with a sealed edge, here and there
+vec2 plot = vec2(vMapUv.x * 6. / 7., vMapUv.y * 6. / 5.), in_ = fract(plot), who = floor(plot);
+float has = step(.86, luck(who)), edge = min(min(in_.x - .12, .8 - in_.x) * 7., min(in_.y - .2, .75 - in_.y) * 5.);
+if (k < 2.5) {
+  tar *= 1. - has * .3 * smoothstep(-.02, .03, edge);
+  tar *= 1. - has * .55 * line(edge, .07);
+}
+// cracks, and the black bands they are filled with
+tar *= 1. - .62 * wide.b * smoothstep(.42, .62, vast.g);
+vec4 band = texture2D(map, w.yx / 41. + .2);
+tar *= 1. - .5 * band.b * smoothstep(.48, .66, vast.g);
+#endif
 vec3 c = vColor;`)
       .replace('#include <color_fragment>', `
 if (k < 2.5) {
@@ -84,7 +102,7 @@ if (k < 2.5) {
     // where wheels run it is worn smooth and paler, with a dark drip of oil between, and dirt gathers at the edge
     float t = abs(al - mid * .5), d = mid - al;
     c *= 1. + .13 * exp(-pow((t - .8) / .3, 2.)) - .22 * exp(-pow(t / .34, 2.)) * (.4 + blot);
-    c *= 1. - .34 * smoothstep(.5, .0, d);
+    c *= 1. - .3 * smoothstep(.6, .0, d) - .4 * smoothstep(.12, .0, d);
     if (k > 1.5) c = mix(c, vec3(.52, .36, .07) * (.7 + .5 * near1.r), (line(d - .3, .09) + line(d - .52, .09)) * smoothstep(.12, .5, near1.r * .55 + wide.g * .5) * .85);
   }
 } else if (k < 3.5) {
@@ -96,8 +114,8 @@ if (k < 2.5) {
     float row = floor(e / .6), a = vCell.w + .5 * mod(row, 2.), g = max(line(fract(e / .6 + .5) - .5, .03), line(fract(a + .5) - .5, .025));
     if (k < 4.5 && d < .17) {
       // the kerb: long pale stones, and the shadow line under them
-      c = vec3(.34, .33, .315) * (.55 + .9 * near1.r) * (.85 + .3 * blot) * (1. - .5 * line(fract(vCell.w / 1.5 + .5) - .5, .03));
-      c *= 1. - .6 * smoothstep(.05, .0, d) - .35 * smoothstep(.13, .17, d);
+      c = vec3(.43, .42, .39) * (.55 + .9 * near1.r) * (.8 + .4 * blot) * (1. - .5 * line(fract(vCell.w / 1.5 + .5) - .5, .03));
+      c *= 1. - .78 * smoothstep(.065, .03, d) - .4 * smoothstep(.13, .17, d);
     } else c *= (.76 + .48 * luck(vec2(row, floor(a) + floor(w.x / 7.)))) * mix(vec3(1.), mix(vec3(.3), vec3(.3, .42, .18), smoothstep(.45, .7, vast.g)), g);
   }
 } else if (k < 7.5) c = vColor * (.45 + 1.1 * near1.r) * (.55 + blot * .7);
@@ -135,11 +153,11 @@ export function solidMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = s => {
     s.uniforms.grit = { value: GRIT };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 at = (modelMatrix * vec4(position, 1.)).xyz; vOn = abs(normal.y) > .6 ? at.xz : vec2(at.x + at.z, at.y);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 at = (modelMatrix * vec4(position, 1.)).xyz; vOn = abs(normal.y) > .6 ? at.xz : vec2(dot(at.xz, normalize(vec2(-normal.z, normal.x) + 1e-4)), at.y);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; uniform sampler2D grit;').replace('#include <color_fragment>', `#include <color_fragment>
 float leafy = smoothstep(.0, .05, vColor.g - max(vColor.r, vColor.b) * 1.04) * step(vColor.g, .3);
 vec4 g1 = texture2D(grit, vOn * mix(.55, .8, leafy)), g2 = texture2D(grit, vOn * .07);
-diffuseColor.rgb *= mix(.78 + .44 * g1.r, .1 + 1.8 * g1.r * g1.r * 1.6, leafy) * (.8 + .4 * g2.g);`);
+diffuseColor.rgb *= mix(.78 + .44 * g1.r, .08 + 3.4 * g1.r * g1.r * g1.r * 1.7, leafy) * (.8 + .4 * g2.g);`);
   };
   return m;
 }

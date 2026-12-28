@@ -3,8 +3,26 @@ import { col, mix } from './paint.js';
 import { CELL, SINGLE } from './walls.js';
 import { rail } from './house.js';
 
-const SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#5f7440'), WOOD = col('#8b7359'), GREY = col('#a29d92'), WHITE = col('#e6e4dc');
+const SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#6d8449'), WOOD = col('#8b7359'), STONE = col('#cfc8b8'), LEAF = col('#a6b480'), GREY = col('#a29d92'), WHITE = col('#e6e4dc');
 const WALL = ['#b98a72', '#d9d3c6', '#a56a52', '#e6e1d6', '#9b9588'].map(col);
+
+// a low flat bar along the top of a wall, a little wider than it
+function cope(S, ax, az, bx, bz, ya, yb, nx, nz, o, h, color) {
+  const V = (e, s, up) => [(e ? bx : ax) + nx * o * s, (e ? yb : ya) + up, (e ? bz : az) + nz * o * s];
+  S.quad(V(1, 1, 0), V(0, 1, 0), V(0, 1, h), V(1, 1, h), color, 0.9);
+  S.quad(V(0, -1, 0), V(1, -1, 0), V(1, -1, h), V(0, -1, h), color, 0.9);
+  S.quad(V(1, 1, h), V(0, 1, h), V(0, -1, h), V(1, -1, h), color);
+}
+// a hedge: a solid dark middle with rounded shoulders, and leaves sticking out all over
+function leafy(F, S, ax, az, bx, bz, ya, yb, nx, nz, o, h, color, seed) {
+  const V = (e, s, up) => [(e ? bx : ax) + nx * o * s, (e ? yb : ya) + up, (e ? bz : az) + nz * o * s], ring = [[1, -0.2], [1, h * 0.78], [0.6, h], [-0.6, h], [-1, h * 0.78], [-1, -0.2]];
+  for (let q = 0; q < 5; q++) { const [a, b] = [ring[q], ring[q + 1]]; S.quad(V(1, a[0], a[1]), V(0, a[0], a[1]), V(0, b[0], b[1]), V(1, b[0], b[1]), color, q === 2 ? 1.1 : 0.85); }
+  const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 1.1));
+  for (let q = 0; q < n; q++) for (const [s, up] of [[1, 0.3], [1, 0.72], [-1, 0.3], [-1, 0.72], [0, 0.98]]) {
+    const t = (q + 0.5 + (mix(seed * 9 + q * 3 + s + up * 50, 100) - 50) / 160) / n, r = 0.62 + mix(seed + q, 100) / 500, lean = s ? 0.2 : 0.9, x = ax + (bx - ax) * t + nx * o * s * 0.98, z = az + (bz - az) * t + nz * o * s * 0.98, y = ya + (yb - ya) * t + h * up, tx = ((bx - ax) / l) * r * 1.15, tz = ((bz - az) / l) * r * 1.15, k = mix(seed + q * 7 + s, 2) / 2;
+    for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) F.v(x + tx * e + nx * f * r * lean * (s ? -s * 0.6 : 0.6), y + f * r * (s ? 0.85 : 0.35), z + tz * e + nz * f * r * lean * (s ? -s * 0.6 : 0.6), nx * s * 0.7, 0.6, nz * s * 0.7, LEAF, 0.55 + up * 0.55, k + (e + 1) / 4, 0.75 + f / 4);
+  }
+}
 
 export function* street(C, k, x0, z0, { W, S, F }, R) {
   const u = 1 / C.unit, P = C.linePts, y = (x, z) => C.surface(x, z);
@@ -26,9 +44,29 @@ export function* street(C, k, x0, z0, { W, S, F }, R) {
         S.quad(V(fx, fz, 1, y1 + h), V(ex, ez, 1, y0 + h), V(ex, ez, -1, y0 + h), V(fx, fz, -1, y1 + h), color);
       };
       const own = mix(C.lineOf[i], 100);
-      if (kind === 1) slab(0.25, 0.3, 0.8 + own / 160, WALL[own % WALL.length]);
-      if (kind === 2) slab(0.08, 0.2, 1.3 + own / 200, WOOD);
-      if (kind === 3) slab(0.9, 0.2, 1.1 + own / 110, HEDGE);
+      // stands on the line, t of the way along this piece
+      const post = (t, w, h, color, cap) => {
+        const x = ex + (fx - ex) * t - x0, z = ez + (fz - ez) * t - z0, g = y0 + (y1 - y0) * t;
+        S.box(x, g - 0.3, z, w, h + 0.3, w, color);
+        if (cap) S.box(x, g + h, z, w + 0.12, 0.09, w + 0.12, cap);
+      };
+      if (kind === 1) {
+        // a garden wall: pillars with flat caps, and a coping stone along the top
+        const h = 0.8 + own / 160, wall = WALL[own % WALL.length];
+        slab(0.22, 0.3, h, wall);
+        cope(S, ex - x0, ez - z0, fx - x0, fz - z0, y0 + h, y1 + h, nx, nz, 0.17, 0.07, STONE);
+        for (const t of l / parts > 5 ? [0, 0.5] : [0]) post(t, 0.4, h + 0.28, wall, STONE);
+        // a hedge looks over some of them
+        if (own % 5 < 2) leafy(F, S, ex - x0 + nx * 0.6, ez - z0 + nz * 0.6, fx - x0 + nx * 0.6, fz - z0 + nz * 0.6, y0, y1, nx, nz, 0.4, h + 0.55, HEDGE, i * 8 + q);
+      }
+      if (kind === 2) {
+        // boards between posts
+        const h = 1.3 + own / 200;
+        slab(0.06, 0.2, h, WOOD);
+        for (const t of [0, 0.25, 0.5, 0.75]) post(t, 0.13, h + 0.1, WOOD);
+        for (const a of [0.25, 0.8]) cope(S, ex - x0, ez - z0, fx - x0, fz - z0, y0 + h * a, y1 + h * a, nx, nz, 0.06, 0.09, WOOD);
+      }
+      if (kind === 3) leafy(F, S, ex - x0, ez - z0, fx - x0, fz - z0, y0, y1, nx, nz, 0.5, 1.15 + own / 110, HEDGE, i * 8 + q);
       if (kind === 4) slab(1.8, 5, Math.max(0, 1.3 - Math.max(y0, y1)) + 0.9, GREY);
       if (kind === 5) {
         // brick arches with a parapet, level from one hillside to the other

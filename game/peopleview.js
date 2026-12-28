@@ -147,6 +147,7 @@ vec3 dress(){
 export class PeopleView {
   constructor(scene, max = 110) {
     this.max = max;
+    this.close = 17; // how near they have every detail
     this.sets = [0, 1].map(woman => {
       const S = person(woman).shoulder;
       return [24, max].map((many, far) => {
@@ -197,7 +198,7 @@ vRest=position;vLimb=limb;vWear=wear;vCoat=coat;vLegs=legs;vSkin=skin;vHair=hair
   update(all, blots, eye) {
     for (const s of this.sets) for (const q of s) q.mesh.count = 0;
     for (const p of all) {
-      const w = this.clothes(p), near = !eye || (p.x - eye.x) ** 2 + (p.z - eye.z) ** 2 < 17 * 17, set = this.sets[w.woman], q = near && set[0].mesh.count < set[0].many ? set[0] : set[1], i = q.mesh.count;
+      const w = this.clothes(p), near = !eye || (p.x - eye.x) ** 2 + (p.z - eye.z) ** 2 < this.close ** 2, set = this.sets[w.woman], q = near && set[0].mesh.count < set[0].many ? set[0] : set[1], i = q.mesh.count;
       if (i >= q.many) continue;
       const big = p.run > 0 || p.over > 0 ? 1.4 : Math.min(1, p.v / (p.jog ? 2 : 1.1)), run = p.jog ? big : 0;
       // lowest when both feet are down; a runner is in the air for a moment instead

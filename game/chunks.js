@@ -6,7 +6,8 @@ import { wallMaterial } from './walls.js';
 import { house } from './house.js';
 import { street } from './street.js';
 import { Marks } from './marks.js';
-import { roadMaterial, groundMaterial, solidMaterial, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
+import { SUN } from './sky.js';
+import { roadMaterial, groundMaterial, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030');
@@ -14,15 +15,31 @@ const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WH
 const leaves = () => paint(1024, 1024, (g, w, h) => {
   let r = 5;
   const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  for (let k = 0; k < 2; k++)
-    for (let i = 0; i < 3600; i++) {
-      const a = rnd() * 6.283, d = Math.sqrt(rnd()), wob = 0.78 + 0.13 * Math.sin(a * (3 + k * 2) + k) + 0.09 * Math.sin(a * (8 + k * 3) + 2), x = 256 + 512 * k + Math.cos(a) * d * 226 * wob, y = 252 + Math.sin(a) * d * 226 * wob * (k ? 0.98 : 0.88), clump = Math.sin(x * 0.045 + k) * Math.sin(y * 0.06 + k * 2), l = 74 + (1 - y / 512) * 88 + rnd() * 62 + clump * 26;
-      const warm = 0.86 + rnd() * 0.16;
-      g.fillStyle = `rgb(${l * warm},${l},${l * 0.62})`;
+  // two leafy branches: twigs that fork outwards, and leaves along them, dark inside and light at the ends
+  for (let k = 0; k < 2; k++) {
+    const ends = [], twig = (x, y, h, l, w) => {
+      const X = x + Math.cos(h) * l, Y = y + Math.sin(h) * l;
+      g.strokeStyle = '#4a3c2e';
+      g.lineWidth = w;
+      g.beginPath(), g.moveTo(x, y), g.lineTo(X, Y), g.stroke();
+      ends.push([X, Y, h], [(x + X) / 2, (y + Y) / 2, h]);
+      if (w > 1.6) for (let q = 0; q < 3; q++) twig(X, Y, h + (q - 1) * 0.55 + (rnd() - 0.5) * 0.5, l * (0.62 + rnd() * 0.2), w * 0.6);
+    };
+    for (let q = 0; q < 9; q++) twig(256 + 512 * k, 256, (q / 9) * 6.283 + rnd() * 0.4, 84 + rnd() * 14, 7);
+    const spots = [];
+    for (const [x, y, h] of ends) for (let q = 0; q < 9; q++) spots.push([x + (rnd() - 0.5) * 34, y + (rnd() - 0.5) * 34, h + (rnd() - 0.5) * 2.4]);
+    spots.sort((a, b) => Math.hypot(a[0] - 256 - 512 * k, a[1] - 256) - Math.hypot(b[0] - 256 - 512 * k, b[1] - 256) + (rnd() - 0.5) * 60);
+    for (const [x, y, h] of spots) {
+      const X = x - 256 - 512 * k, d = Math.hypot(X, y - 256) / 240, way = Math.atan2(y - 256, X), edge = 0.78 + 0.17 * Math.sin(way * 5 + k * 2) + 0.12 * Math.sin(way * 9 + 1 + k) + 0.06 * Math.sin(way * 17);
+      if (d > edge * 0.8 && rnd() < (d - edge * 0.8) * 5) continue;
+      if (d > 0.98) continue;
+      const l = 74 + d * 70 + (1 - y / 512) * 46 + rnd() * 58, warm = 0.84 + rnd() * 0.22;
+      g.fillStyle = `rgb(${l * warm},${l},${l * 0.5})`;
       g.beginPath();
-      g.ellipse(x, y, 3 + rnd() * 6, 2 + rnd() * 3.5, rnd() * 3, 0, 7);
+      g.ellipse(x, y, 7 + rnd() * 5, 2.6 + rnd() * 2.4, h, 0, 7);
       g.fill();
     }
+  }
   g.fillStyle = g.strokeStyle = '#fff';
   // seafront: posts, two thick rails and uprights
   for (const y of [530, 590, 740]) g.fillRect(0, y, w, 14);
@@ -119,8 +136,24 @@ export class World {
       solid: solidMaterial(),
     };
     // a leaf is lit the same from both sides
-    this.mats.leaf.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'));
+    this.mats.leaf.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <opaque_fragment>', 'if (vMapUv.y > .5) outgoingLight += diffuseColor.rgb * vec3(.34, .38, .19); // the sun shining through them\n#include <opaque_fragment>'));
+    // Sun comes through the leaves in spots. The holes go right through a tree the way the light does, so they reach the ground
+    const n = this.mats.leaf, d = (this.dapple = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: n.map, alphaTest: 0.45, side: THREE.DoubleSide }));
+    const right = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), up = SUN.clone().cross(right);
+    d.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { across: { value: right }, along: { value: up }, grit: { value: GRIT } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 across, along; varying vec2 vBeam;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 at = (modelMatrix * vec4(position, 1.)).xyz; vBeam = vec2(dot(at, across), dot(at, along));');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D grit; varying vec2 vBeam;').replace('#include <map_fragment>', `#include <map_fragment>
+if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.yx / 14. + .3).g * .5 > .53) discard;`);
+    };
     this.farMesh();
+  }
+  // less to draw, for a slower phone. Trees that are already there stay as they are
+  set simple(on) {
+    if (this.light === on) return;
+    this.light = on;
+    this.mats.road.defines = on ? { LIGHT: 1 } : {};
+    this.mats.road.needsUpdate = true;
   }
   key(i, j) {
     return j * this.city.roadChunks.nx + i;
@@ -168,6 +201,7 @@ export class World {
         if (!m) return;
         m.receiveShadow = mat !== this.mats.leaf;
         m.castShadow = !!cast;
+        if (mat === this.mats.leaf) m.customDepthMaterial = this.dapple;
         group.add(m);
       };
     group.position.set(x0, 0, z0);
@@ -269,17 +303,37 @@ export class World {
     yield;
     // trees: a trunk, and pictures of leaves standing across each other
     c = 0;
-    const T = C.trees, bark = col('#5b4c3e'), green = cols('#8d9870', '#7f8f69', '#9a9f74', '#758568');
+    const T = C.trees, bark = col('#6a5b4a'), green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
     for (const i of C.treeChunks.in(k)) {
       const x = T[i] * u - x0, z = T[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = 0.75 + mix(i, 100) / 130, g = green[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
-      S.box(x, y - 0.3, z, 0.34 * s, 3.6 * s, 0.34 * s, bark);
-      for (let q = 0; q < 3; q++) {
-        const a = mix(i + 9, 100) / 30 + (q * Math.PI) / 3, dx = Math.cos(a) * 3.5 * s, dz = Math.sin(a) * 3.5 * s, lo = y + 1.5 * s, hi = y + 8.6 * s;
-        const v = (e, h) => F.v(x + dx * e, h ? hi : lo, z + dz * e, (dx * e) / (9 * s), h ? 0.85 : 0.35, (dz * e) / (9 * s), g, h ? 1.08 : 0.62, kind + (e + 1) / 4, 0.5 + h / 2);
-        v(-1, 0), v(1, 0), v(1, 1), v(-1, 0), v(1, 1), v(-1, 1);
-        // and three smaller clumps leaning out, so that no side is flat
-        const b = a + 0.5 + q * 2.1, ex = Math.cos(b), ez = Math.sin(b), r = 2.3 * s, my = y + (4.1 + q * 1.1) * s, w = (e, h) => F.v(x + ex * (1.5 * s - h * r * 0.35) - ez * e * r, my + h * r, z + ez * (1.5 * s - h * r * 0.35) + ex * e * r, ex * 0.75, 0.55 + h * 0.3, ez * 0.75, g, 0.98 + h * 0.16, kind + (e + 1) / 4, 0.75 + h / 4);
-        w(-1, -1), w(1, -1), w(1, 1), w(-1, -1), w(1, 1), w(-1, 1);
+      // a trunk that leans a little and forks into limbs
+      const rnd = n => mix(i * 31 + n, 1000) / 1000, limb = (a, b, r0, r1, n = 4) => {
+        for (let q = 0; q < n; q++) {
+          const [c0, s0, c1, s1] = [q, q + 1].flatMap(t => [Math.cos((t / n) * 6.283), Math.sin((t / n) * 6.283)]);
+          S.quad([b[0] + c0 * r1, b[1], b[2] + s0 * r1], [b[0] + c1 * r1, b[1], b[2] + s1 * r1], [a[0] + c1 * r0, a[1], a[2] + s1 * r0], [a[0] + c0 * r0, a[1], a[2] + s0 * r0], bark);
+        }
+      };
+      const fork = [x + (rnd(1) - 0.5) * 0.5 * s, y + (2.1 + rnd(2) * 0.6) * s, z + (rnd(3) - 0.5) * 0.5 * s], turn = rnd(4) * 6.283, mid = y + 5.1 * s;
+      limb([x, y - 0.3, z], [x + (fork[0] - x) * 0.2, y + 0.35 * s, z + (fork[2] - z) * 0.2], 0.27 * s, 0.19 * s, 6);
+      limb([x + (fork[0] - x) * 0.2, y + 0.35 * s, z + (fork[2] - z) * 0.2], fork, 0.19 * s, 0.14 * s, 6);
+      const spray = (px, py, pz, r, q) => {
+        // leaves face outwards and are lit like a round crown
+        let nx = px - x, ny = (py - mid) * 1.1, nz = pz - z;
+        const l = Math.hypot(nx, ny, nz) || 1, a = Math.atan2(nz, nx) + (rnd(q + 40) - 0.5) * 2.4, tilt = clampTo(ny / l, -0.5, 0.8) * 0.9 + (rnd(q + 60) - 0.5) * 1.1, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt), flip = rnd(q + 80) < 0.5 ? -1 : 1, spin = rnd(q + 90) * 6.283, cs = Math.cos(spin), ss = Math.sin(spin), light = 0.62 + 0.5 * clampTo((py - y - 2.4 * s) / (5 * s), 0, 1);
+        (nx /= l), (nz /= l), (ny = Math.min(0.95, ny / l + 0.35));
+        for (const [e, h] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+          const U = (e * cs - h * ss) * r, V = (e * ss + h * cs) * r;
+          F.v(px - sa * U - ca * st * V, py + ct * V, pz + ca * U - sa * st * V, nx * 0.9, ny, nz * 0.9, g, light, kind + (e * flip + 1) / 4, 0.75 + h / 4);
+        }
+      };
+      for (let q = 0; q < 5; q++) {
+        const a = turn + q * 1.257 + rnd(q + 5) * 0.5, out = (q ? 1.7 + rnd(q + 10) * 0.8 : 0.3) * s, tip = [x + Math.cos(a) * out, y + (q ? 4 + rnd(q + 15) * 1.5 : 6.2) * s, z + Math.sin(a) * out], half = [fork[0] + (tip[0] - fork[0]) * 0.55, fork[1] + (tip[1] - fork[1]) * 0.42, fork[2] + (tip[2] - fork[2]) * 0.55];
+        limb(fork, half, 0.1 * s, 0.07 * s), limb(half, tip, 0.07 * s, 0.025 * s);
+        spray(...tip, 1.75 * s, q);
+      }
+      for (let q = 0, n = this.light ? 8 : 15; q < n; q++) {
+        const a = turn + q * 2.4, h = q / (n - 1), w = Math.sin(0.5 + h * 2.4) * 2.7 * s;
+        spray(x + Math.cos(a) * w, y + (3.5 + h * 3.7) * s, z + Math.sin(a) * w, ((this.light ? 1.7 : 1.35) + rnd(q + 20) * 0.55) * s, q + 20);
       }
       if (++c % 20 === 0) yield;
     }
