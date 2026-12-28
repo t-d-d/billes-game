@@ -220,7 +220,7 @@ function how() {
   body.dataset.way = set.way;
   press('ways', set.way);
   press('feels', set.feel);
-  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map.' : set.way === 'tilt' ? 'Tilt the phone left or right to steer, and hold it level to go straight. The arrows at the top make any other way of holding it straight. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
+  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map, F is full screen.' : set.way === 'tilt' ? 'Tilt the phone left or right to steer, and hold it level to go straight. The arrows at the top make any other way of holding it straight. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
 }
 $('ways').onclick = e => { if (e.target.dataset.v) (set.way = e.target.dataset.v), save(), how(); };
 $('feels').onclick = e => { if (e.target.dataset.v) (set.feel = e.target.dataset.v), save(), how(); };
@@ -249,6 +249,32 @@ PAINTS.forEach((c, i) => { const b = document.createElement('button'); b.dataset
 dye(PAINTS.includes(store('bg-paint')) ? store('bg-paint') : PAINTS[0]);
 how();
 
+// ---- full screen. iPhones have it for videos only: there the game has to be started from the Home Screen instead
+const page = document.documentElement, filling = () => document.fullscreenElement || document.webkitFullscreenElement, canFull = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+const noBars = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !filling());
+async function full(on) {
+  try {
+    if (!canFull || !!filling() === on) return;
+    if (!on) return void (await (document.exitFullscreen || document.webkitExitFullscreen).call(document));
+    await (page.requestFullscreen || page.webkitRequestFullscreen).call(page, { navigationUI: 'hide' });
+    if (touchy) await screen.orientation?.lock?.('landscape');
+  } catch {}
+}
+const fullNow = () => { const f = !!filling(); document.body.classList.toggle('is-full', f); $('m-full').textContent = f ? 'Leave full screen' : 'Full screen'; $('b-full').setAttribute('aria-label', $('m-full').textContent); };
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, fullNow);
+const toggleFull = () => {
+  if (!canFull) {
+    if (at() === 'drive') pause();
+    $('home').hidden = false;
+    $('home').scrollIntoView({ block: 'center' });
+    return;
+  }
+  const f = !filling();
+  store('bg-full', f ? 'on' : 'off');
+  full(f);
+};
+$('b-full').onclick = $('m-full').onclick = toggleFull;
+document.body.classList.toggle('no-bars', noBars());
 let awake = null, turn = 0;
 const stayAwake = async () => { try { awake = await navigator.wakeLock?.request('screen'); } catch {} };
 const say = h => ($('say').innerHTML = h);
@@ -256,7 +282,7 @@ $('drive').onclick = async () => {
   startSound();
   // both must be asked for straight from the tap
   const asked = touchy && set.way === 'tilt' ? askTilt() : null;
-  if (touchy) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  if (touchy && store('bg-full') !== 'off') full(true);
   const ok = await asked;
   if (asked) {
     for (let i = 0; ok && i < 15 && !tiltWorks(); i++) await wait(100);
@@ -291,7 +317,7 @@ addEventListener('resize', () => at() === 'map' && drawBig());
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (e.repeat) return;
-  if (at() === 'drive') { if (k === 'c') $('b-cam').click(); if (k === 'r') $('b-back').click(); if (k === 'm') openMap(); if (k === 'escape' || k === 'p') pause(); }
+  if (at() === 'drive') { if (k === 'c') $('b-cam').click(); if (k === 'r') $('b-back').click(); if (k === 'm') openMap(); if (k === 'f') toggleFull(); if (k === 'escape' || k === 'p') pause(); }
   else if (at() === 'map' && (k === 'escape' || k === 'm')) play();
 });
 document.addEventListener('visibilitychange', () => { quiet(document.hidden); if (document.hidden && at() === 'drive') pause(); });

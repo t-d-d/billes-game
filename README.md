@@ -4,6 +4,7 @@ Drive a fast car, a big scooter or an electric trail bike through traffic in the
 
 - **Steer:** tilt the phone left or right, like a steering wheel. A little tilt steers a little, and level is straight on. The arrows at the top make any other way of holding it straight. Tilt settings in the menu has a gentler and a sharper choice.
 - **Go and stop:** Go is under the right thumb, Stop under the left. Hold Stop to reverse.
+- **Full screen:** the button on the menu or beside the pause button, or F on a computer. An iPhone allows it only for a game started from the Home Screen: in Safari, tap Share, then Add to Home Screen.
 - **No tilt?** Choose Thumbs in the menu to steer by sliding a thumb, or use the arrow keys on a computer. C changes the view, R puts you back on the road, M opens the map.
 - Tap the round map to go to any street.
 

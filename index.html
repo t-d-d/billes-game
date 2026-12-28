@@ -11,6 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Bille's Game">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -25,6 +27,7 @@
   <div id="level"><i></i></div>
   <nav>
     <button id="b-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="b-full" class="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path class="grow" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="shrink" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
     <button id="b-mid" aria-label="Make how the phone is held now straight on"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h5M21 12h-5M6 9l3 3-3 3M18 9l-3 3 3 3"/></svg></button>
     <button id="b-cam" aria-label="Change the view"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <button id="b-back" aria-label="Back on the road"><svg viewBox="0 0 24 24"><path d="M5 5v5h5M5.5 10a7.5 7.5 0 1 1-1 5"/></svg></button>
@@ -47,6 +50,8 @@
       <div class="row" id="ways"><button data-v="tilt">Tilt</button><button data-v="touch">Thumbs</button></div>
       <div class="row" id="paints" aria-label="Colour"></div>
       <p id="how"></p>
+      <div class="row full"><button id="m-full">Full screen</button></div>
+      <p id="home" hidden>An iPhone only does this from the Home Screen. Open this page in Safari, tap Share, then Add to Home Screen, and start the game from its new icon.</p>
       <details><summary>Tilt settings</summary>
         <div class="row" id="feels"><button data-v="gentle">Gentle</button><button data-v="normal">Normal</button><button data-v="sharp">Sharp</button></div>
         <label><input type="checkbox" id="f-steer"> Swap left and right</label>
