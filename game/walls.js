@@ -251,7 +251,7 @@ if (tint > .5 && vColor.r > vColor.b * 2.1 && vColor.r < .45 && !isRoof) bricks 
 if (bricks > 0. && tint > 0.) tint *= 1. - bricks;
 shine = mix(.92, .05, glassy); seen = vec3(0.); bump = 0.;
 vec3 out_ = normalize(vOut), side_ = normalize(vec3(out_.z, 0., -out_.x) + 1e-5), look = vOn - cameraPosition; float far = length(look), close = 1. - smoothstep(30., 90., far);
-vec2 on = vec2(dot(vOn, side_), vOn.y);
+vec2 on = vec2(dot(vOn, side_), vOn.y); if (abs(out_.y) > .7) on = vOn.xz; // the underside of an arch
 // the shop's name
 if (isShop) {
   vec2 n = vec2((mod(at.x, 2.) + in1.x) * .5, (1. - in1.y) * 256.);

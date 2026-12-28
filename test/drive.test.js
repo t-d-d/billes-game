@@ -21,7 +21,7 @@ test('the town is made of the right kinds of building', () => {
   assert.ok(near(-0.1392, 50.8265, 120).shop > 15, 'North Laine');
   assert.ok(near(-0.185, 50.845, 500).suburb > 50, 'Hangleton side');
   assert.equal(city.wallSide.length, city.buildPts.length / 2);
-  assert.ok(city.viaductHigh > 35 && city.lineKind.includes(0));
+  assert.ok(Math.max(...Object.values(city.high5)) > 35 && city.lineKind.includes(0));
 });
 test('hills are inland and the sea is wet', () => {
   assert.ok(city.floor(...at(-0.15, 50.812)) < -2);
@@ -184,3 +184,23 @@ test('the whole seafront race can be driven, by the real roads', () => {
 
 // a flat road without end
 const open = { x0: -1e6, x1: 1e6, z0: -1e6, z1: 1e6, pierHigh: 99, names: [''], roadName: [0], roadKind: [0], roadWide: [100], indoors: () => false, surface: () => 1, floor: () => 1, onPier: () => false, kindAt: () => 1, solid() {}, road: () => ({ d: -5, road: 0, x: 0, z: 0, dx: 0, dz: -1 }) };
+test('the railway goes over the roads: nothing of a bridge stands in the way of a car', () => {
+  const u = 1 / city.unit;
+  let seen = 0;
+  for (let l = 0; l < city.lineLen.length; l++) {
+    if (city.lineKind[l] < 5) continue;
+    seen++;
+    const a = city.lineAt[l], n = city.lineKind[l] === 5 ? city.lineLen[l] : 2;
+    for (let i = a; i + 1 < a + n; i++) {
+      const [x, z, X, Z] = [0, 1, 2, 3].map(k => city.linePts[i * 2 + k] * u);
+      for (let t = 0; t <= 1; t += 0.02) {
+        const r = city.road(x + (X - x) * t, z + (Z - z) * t);
+        if (!r || r.d > 0 || (city.roadKind[r.road] & 31) > 7) continue;
+        let free = true;
+        for (const [px, pz, pr] of city.posts) if (pr === 0.9 && Math.hypot(px - r.x, pz - r.z) < pr + 1.6) free = false;
+        assert.ok(free, `a pier in the road at ${r.x | 0}, ${r.z | 0}`);
+      }
+    }
+  }
+  assert.equal(seen, 10);
+});

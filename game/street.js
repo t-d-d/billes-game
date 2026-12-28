@@ -1,6 +1,6 @@
-// What stands along the streets: railings, garden walls, hedges, lamps with lights between them, bus shelters, traffic lights, groynes and the viaduct.
+// What stands along the streets: railings, garden walls, hedges, lamps with lights between them, bus shelters, traffic lights, groynes and bridges.
 import { col, mix } from './paint.js';
-import { CELL, SINGLE } from './walls.js';
+import { arch, span } from './bridge.js';
 import { rail } from './house.js';
 
 const SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#6d8449'), WOOD = col('#8b7359'), STONE = col('#cfc8b8'), LEAF = col('#a6b480'), GREY = col('#a29d92'), WHITE = col('#e6e4dc');
@@ -24,13 +24,22 @@ function leafy(F, S, ax, az, bx, bz, ya, yb, nx, nz, o, h, color, seed) {
   }
 }
 
-export function* street(C, k, x0, z0, { W, S, F }, R) {
+export function* street(C, k, x0, z0, { W, S, F }, R, light) {
   const u = 1 / C.unit, P = C.linePts, y = (x, z) => C.surface(x, z);
   let c = 0;
   for (const i of C.lineChunks.in(k)) {
     const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), kind = C.lineKind[C.lineOf[i]];
     if (l < 0.1) continue;
-    const parts = Math.ceil(l / (kind === 5 ? 11 : 9));
+    if (kind > 4) {
+      const L = C.lineOf[i], mx = (ax + bx) / 2 - x0, mz = (az + bz) / 2 - z0, first = i === C.lineAt[L];
+      if (mx < 0 || mz < 0 || mx >= 256 || mz >= 256 || (kind === 6 && !first)) continue;
+      const floor = (x, z) => C.floor(x + x0, z + z0), a = [ax - x0, az - z0], b = [bx - x0, bz - z0];
+      if (kind === 5) arch({ W, S }, floor, a, b, C.high5[L], light, first, i + 2 === C.lineAt[L + 1]);
+      else span({ W, S }, floor, a, b, Math.hypot(P[i * 2 + 4] * u - bx, P[i * 2 + 5] * u - bz), floor((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) + 6.1);
+      yield;
+      continue;
+    }
+    const parts = Math.ceil(l / 9);
     for (let q = 0; q < parts; q++) {
       const [ex, ez, fx, fz] = [q / parts, (q + 1) / parts].flatMap(t => [ax + (bx - ax) * t, az + (bz - az) * t]), mx = (ex + fx) / 2, mz = (ez + fz) / 2;
       if (mx < x0 || mz < z0 || mx >= x0 + 256 || mz >= z0 + 256) continue;
@@ -68,19 +77,6 @@ export function* street(C, k, x0, z0, { W, S, F }, R) {
       }
       if (kind === 3) leafy(F, S, ex - x0, ez - z0, fx - x0, fz - z0, y0, y1, nx, nz, 0.5, 1.15 + own / 110, HEDGE, i * 8 + q);
       if (kind === 4) slab(1.8, 5, Math.max(0, 1.3 - Math.max(y0, y1)) + 0.9, GREY);
-      if (kind === 5) {
-        // brick arches with a parapet, level from one hillside to the other
-        const top = C.viaductHigh, w = 4.4, low = Math.min(y0, y1) - 1, V = (x, z, s) => [x - x0 + nx * w * s, z - z0 + nz * w * s];
-        for (const s of [1, -1]) {
-          const a = V(s > 0 ? ex : fx, s > 0 ? ez : fz, s), b = V(s > 0 ? fx : ex, s > 0 ? fz : ez, s);
-          W.tag = [...CELL.arches, 0, SINGLE];
-          const N = [nx * s, nz * s], v = (p, y, U, T) => W.v(p[0], y, p[1], N[0], 0, N[1], BROWN, 1, U, T);
-          // the picture's arch is stretched over the whole height; its dark opening is what is seen through it
-          v(b, low, 0, 0), v(a, low, 1, 0), v(a, top, 1, 1), v(b, low, 0, 0), v(a, top, 1, 1), v(b, top, 0, 1);
-        }
-        const a = [V(ex, ez, 1), V(fx, fz, 1), V(fx, fz, -1), V(ex, ez, -1)].map(v => [v[0], top, v[1]]);
-        S.quad(a[1], a[0], a[3], a[2], GREY);
-      }
     }
     if (++c % 16 === 0) yield;
   }
@@ -135,4 +131,4 @@ export function* street(C, k, x0, z0, { W, S, F }, R) {
     }
   }
 }
-const pos = (p, y) => [p[0], y, p[1]], BROWN = col('#94684e');
+const pos = (p, y) => [p[0], y, p[1]];

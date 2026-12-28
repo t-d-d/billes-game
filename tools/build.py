@@ -6,7 +6,7 @@ The file is gzip. Inside: a 4 byte length, a JSON header, then plain number arra
 Places are metres from the middle of the map, x to the east and z to the south, kept in fifths of a metre.
 """
 import gzip, heapq, json, math, pathlib, re
-import numpy as np, pyarrow.parquet as pq, shapely
+import numpy as np, pyarrow.parquet as pq, shapely, shapely.ops
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = pathlib.Path(__file__).parent.parent
@@ -380,7 +380,7 @@ if len(run) > 4: rails.append(run)
 free = lambda l: [g for g in [l.difference(shapely.union_all([solid.geometries[i] for i in solid.query(l, 'intersects')]))] for g in getattr(g, 'geoms', [g]) if g.geom_type == 'LineString' and g.length > 2]
 print(len(festoon), 'seafront lamps,', round(sum(shapely.LineString(r).length for r in rails)), 'm of railings')
 
-# ---- lines: 0 railings, 1 garden wall, 2 fence, 3 hedge, 4 groyne, 5 railway viaduct
+# ---- lines: 0 railings, 1 garden wall, 2 fence, 3 hedge, 4 groyne, 5 railway viaduct (a point at each pier), 6 railway bridge over a road
 
 lines_ = []
 for q in rails: lines_ += [(0, g) for g in free(shapely.LineString(q).simplify(.4))]
@@ -390,11 +390,59 @@ for g, r in zip(ig, ir):
     if g.geom_type != 'LineString': continue
     k = SORT.get(r['class'])
     if r['class'] == 'pier' and 25 < g.length < 260 and any(cover_at(*np.clip(c, [X0, Z0], [-X0, -Z0])) == 4 for c in g.coords) and -0.22 < LON + g.centroid.x / MX < -0.11: k = 4
-    if r['class'] == 'viaduct' and name(r) == 'East Coastway Line' and g.length > 250: k = 5
     if k is None or not view.contains(g) or g.length < 1.5: continue
-    if k == 5 and any(x == 5 for x, _ in lines_): continue
-    lines_ += [(k, c) for c in ([g] if k == 5 else free(g.simplify(.3)))]
-print({k: sum(x == k for x, _ in lines_) for k in range(6)}, 'lines')
+    lines_ += [(k, c) for c in free(g.simplify(.3))]
+
+
+def piers(l):
+    """where a viaduct stands on the ground: one wide arch over each road, the others about 13 m apart"""
+    wide = []
+    for r in roads:
+        if r['k'] > 7: continue
+        q = shapely.LineString(r['p'])
+        for c in getattr(x := q.intersection(l), 'geoms', [x]):
+            if c.geom_type != 'Point': continue
+            d, e = l.project(c), q.project(c)
+            u, v = (np.subtract(o.interpolate(t + 2).coords[0], o.interpolate(t - 2).coords[0]) for o, t in ((l, d), (q, e)))
+            slant = abs(u[0] * v[1] - u[1] * v[0]) / np.hypot(*u) / np.hypot(*v)
+            wide.append((d, min(11, max(7.5, (r['w'] / 2 + 2.6) / max(slant, .5) + .9))))
+    wide.sort()
+    at_, start = [0.], 0.
+    for d, h in wide + [(l.length, 0)]:
+        if d - h - start > 4:
+            n = max(1, round((d - h - start) / 13.1))
+            at_ += [start + (d - h - start) * i / n for i in range(1, n + 1)]
+        if h: at_.append(d + h)
+        start = d + h
+    return shapely.LineString([l.interpolate(d) for d in at_])
+
+
+long_way = max((g for g, r in zip(ig, ir) if r['class'] == 'viaduct' and name(r) == 'East Coastway Line'), key=lambda g: g.length)
+m = np.asarray(next(g for g, r in zip(ig, ir) if name(r) == 'Hodshrove Viaduct').minimum_rotated_rectangle.exterior.coords)[:4]
+if math.dist(m[0], m[1]) > math.dist(m[1], m[2]): m = np.roll(m, -1, 0)
+short_way = shapely.LineString([(m[0] + m[1]) / 2, (m[2] + m[3]) / 2])
+lines_ += [(5, piers(long_way)), (5, piers(short_way))]
+# bridges that carry the railway over a road, side by side tracks as one: its two ends, and a corner that says how wide it is
+over, cars_ = [], shapely.STRtree([shapely.LineString(r['p']) for r in roads if r['k'] < 8])
+for g, r in zip(sg, seg.select(['subtype', 'class', 'rail_flags']).to_pylist()):
+    if r['subtype'] != 'rail' or r['class'] != 'standard_gauge': continue
+    for q in r['rail_flags'] or []:
+        a, b = q['between'] or (0, 1)
+        if 'is_bridge' not in q['values']: continue
+        l = shapely.ops.substring(g, a, b, normalized=True)
+        if l.length < 60 and view.contains(l) and len(cars_.query(l, 'intersects')): over.append(l)
+for g in polygons(shapely.union_all([l.buffer(2.6, cap_style='flat') for l in over]).buffer(3).buffer(-3)):
+    near_ = [l for l in over if l.intersects(g)]
+    u = sum((np.subtract(l.coords[-1], l.coords[0]) * (1 if np.dot(np.subtract(l.coords[-1], l.coords[0]), np.subtract(near_[0].coords[-1], near_[0].coords[0])) > 0 else -1) for l in near_), np.zeros(2))
+    u /= np.hypot(*u)
+    p = np.asarray(g.exterior.coords)
+    v, c = np.array([-u[1], u[0]]), np.asarray(g.centroid.coords[0])
+    t, w = (p - c) @ u, (p - c) @ v
+    c, half, deep = c + v * (w.max() + w.min()) / 2, (w.max() - w.min()) / 2, np.median([l.length for l in near_]) / 2 + 1
+    a, b = c - u * deep, c + u * deep
+    lines_.append((6, shapely.LineString([a, b, b + v * half])))
+    print('bridge', np.round(c), 'long', round(deep * 2), 'wide', round(half * 2), 'ground', [round(ground_at(*q), 1) for q in (a, c, b)])
+print({k: sum(x == k for x, _ in lines_) for k in range(7)}, 'lines')
 # ---- things that stand on a spot: 0 lamp with lights, 1 bus shelter, 2 traffic light, 3 crossing, 4 post box, 5 bench
 THING = dict(bus_stop=1, traffic_signals=2, crossing=3, post_box=4, bench=5)
 things = [(0, tuple(p)) for p in festoon]

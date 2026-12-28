@@ -343,7 +343,7 @@ for (const [o, w, cx, sz] of [[b, r1, c0, s0], [b, r1, c1, s1], [a, r0, c1, s1],
       const up = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) < 0;
       for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.floor(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
     });
-    yield* street(C, k, x0, z0, pens, R);
+    yield* street(C, k, x0, z0, pens, R, this.light);
     add(W, this.mats.wall, null, true);
     add(R, this.mats.road);
     add(F, this.mats.leaf, null, true);

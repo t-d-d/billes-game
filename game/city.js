@@ -143,9 +143,23 @@ export class City {
     this.thingChunks = bins(CHUNK);
     for (let i = 0; i < this.thingKind.length; i++) this.thingChunks.add(i, this.things[i * 2] * u, this.things[i * 2 + 1] * u, this.things[i * 2] * u, this.things[i * 2 + 1] * u);
     this.thingChunks.done();
-    // the viaduct is as high as the higher of its two ends
-    const v = this.lineKind.indexOf(5);
-    this.viaductHigh = v < 0 ? 0 : Math.max(...[this.lineAt[v], this.lineAt[v + 1] - 1].map(i => this.floor(L[i * 2] * u, L[i * 2 + 1] * u))) + 1;
+    // a viaduct is a little higher than the higher of its two ends, and its widest arch starts above the ground. What bridges stand on stops a car
+    this.high5 = {};
+    for (let l = 0; l < this.lineLen.length; l++) {
+      if (this.lineKind[l] < 5) continue;
+      const a = this.lineAt[l], e = this.lineAt[l + 1] - 1, at = i => [L[i * 2] * u, L[i * 2 + 1] * u], wall = (i, [ax, az], [bx, bz], half) => {
+        const [x, z] = at(i), n = Math.hypot(bx - ax, bz - az), m = Math.ceil(half / 0.85);
+        for (let q = -m; q <= m; q++) { const o = (q / m) * (half - 0.9); this.post(x - ((bz - az) / n) * o, z + ((bx - ax) / n) * o, 0.9); }
+      };
+      if (this.lineKind[l] === 6) {
+        const half = Math.hypot(at(e)[0] - at(a + 1)[0], at(e)[1] - at(a + 1)[1]);
+        wall(a, at(a), at(a + 1), half), wall(a + 1, at(a), at(a + 1), half);
+        continue;
+      }
+      this.high5[l] = Math.max(this.floor(...at(a)), this.floor(...at(e))) + 4;
+      for (let i = a; i < e; i++) this.high5[l] = Math.max(this.high5[l], this.floor(...at(i)) + Math.hypot(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1]) / 2 + 2);
+      for (let i = a + 1; i < e; i++) wall(i, at(i - 1), at(i + 1), 4.4);
+    }
     // the pier is a deck above the sea
     const p = this.pier;
     this.pierBox = [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))];
