@@ -76,6 +76,8 @@ export class City {
     for (let j = 0, i = 0; j < nz; j++) for (let k = 0, s = 0; k < nx; k++, i++) g[i] = (s += this.ground[i]) / 10;
     this.x1 = this.x0 + (nx - 1) * cell;
     this.z1 = this.z0 + (nz - 1) * cell;
+    this.signsOn = new Map();
+    for (const s of this.signs) this.signsOn.get(s[0])?.push(s) ?? this.signsOn.set(s[0], [s]);
     this.roadAt = starts(this.roadLen);
     this.buildAt = starts(this.buildLen);
     const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),

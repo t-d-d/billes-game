@@ -7,6 +7,7 @@ Places are metres from the middle of the map, x to the east and z to the south, 
 """
 import gzip, heapq, json, math, pathlib, re
 import numpy as np, pyarrow.parquet as pq, shapely, shapely.ops
+import signs
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = pathlib.Path(__file__).parent.parent
@@ -264,13 +265,13 @@ lines = shapely.STRtree([shapely.LineString(r['p']) for r in roads if r['k'] < 8
 deck = max(pick(ig, ir, 'pier'), key=lambda g: g.area if g.geom_type == 'Polygon' else 0)
 west = next(g for g, r in zip(ig, ir) if name(r) == 'West Pier')
 deck = next(g for g, r in zip(ig, ir) if name(r) == 'Brighton Pier' and g.geom_type == 'Polygon')
-rows = B.select(['height', 'num_floors', 'class', 'names', 'is_underground', 'min_height', 'facade_material', 'facade_color']).to_pylist()
+rows = B.select(['height', 'num_floors', 'class', 'subtype', 'names', 'is_underground', 'min_height', 'facade_material', 'facade_color']).to_pylist()
 # which walls face a street, and which are shared with next door: 1 street, 2 shared
 walls_of = shapely.STRtree([g.buffer(0) for g in bg])
 tall_of = np.array([r['height'] or (r['num_floors'] or 0) * 3.1 or TALL.get(r['class'], 7.5) for r in rows])
 streets = [r for r in roads if r['k'] < 8]
 street_lines = shapely.STRtree([shapely.LineString(r['p']) for r in streets])
-# a building with a shop, cafe or pub in it. Only that there is one is kept, not whose it is
+# a building with a shop, cafe or pub in it
 trade = table('place')
 sells = re.compile('store|shop|restaurant|bar|cafe|eatery|pub|coffee|bakery|beauty|real_estate|food|market|barber|pharmacy|laundry')
 open_shops = shapely.STRtree([g for g, c in zip(shapes(trade), trade['basic_category'].to_pylist()) if sells.search(c or '')])
@@ -310,6 +311,9 @@ def sides(q, me, h):
 
 
 places, builds, guessed = {}, [], 0
+named = signs.group(signs.places(RAW, at, trade), [g.buffer(0) for g in bg], rows)
+ways = shapely.STRtree([shapely.LineString(r['p']) for r in roads])
+boards = []
 front = shapely.union_all(seas).buffer(260)
 shapely.prepare(front)
 for me, (g, r) in enumerate(zip(bg, rows)):
@@ -358,11 +362,18 @@ for me, (g, r) in enumerate(zip(bg, rows)):
         shop = look not in ('hut', 'shed', 'church', 'pavilion', 'works') and flags.any() and h > 4.5 and (
             c == 'retail' or (street in SHOPS and c not in ('detached', 'semidetached_house')) and len(open_shops.query(p.buffer(6), 'intersects')) > 0 or
             (big < 700 and look != 'suburb' and len(open_shops.query(p, 'intersects')) > 1))
+        if look in ('hut', 'shed') and me in named and big > 14: look = 'terrace' if big < 60 else 'works'
+        put = signs.hang(q / U, flags, [o for o in named.get(me, []) if g.geom_type == 'Polygon' or p.distance(shapely.Point(o[0], o[1])) < 8 or o[5] == 'building' and p.area > g.area / 2], ways) if me in named and look != 'hut' else []
+        for i, t, s, n in put:
+            flags[i] = 1
+            boards.append([len(builds), i, t, s, n])
+        shop = shop or any(s == signs.FRONT for _, _, s, _ in put)
         # a road that goes through a building goes under it: that one does not stop a car
         open_ = len(lines.query(p.buffer(-.5), 'intersects')) > 0
         builds.append((q, min(250, round(h * 2)), LOOK.index(look) + (16 if open_ else 0) + (32 if shop else 0), flags))
 import collections
 print(collections.Counter(LOOK[b[2] & 15] for b in builds), sum(b[2] > 31 for b in builds), 'shops')
+print(len(boards), 'names on', len({b[0] for b in boards}), 'buildings,', sum(b[3] == 0 for b in boards), 'of them shop fronts')
 print(len(builds), 'buildings,', guessed, 'with a guessed height')
 
 far_ = np.zeros_like(H)
@@ -544,7 +555,7 @@ arrays = dict(
     things=flat([[p for _, p in things]]), thingKind=np.array([k for k, _ in things], 'u1'))
 head = dict(cell=CELL, nx=NX, nz=NZ, x0=X0, z0=Z0, unit=U, drive=DRIVE, kinds=KIND, looks=LOOK, names=names,
             pier=ring(deck), westPier=ring(west), places={k: [round(c, 1) for c in v] for k, v in places.items()},
-            route=[[round(x, 1), round(y, 1)] for x, y in route], gates=gates, arrays=[])
+            signs=boards, route=[[round(x, 1), round(y, 1)] for x, y in route], gates=gates, arrays=[])
 body, off = b'', 0
 for k, v in arrays.items():
     b = v.tobytes()

@@ -172,19 +172,6 @@ function sheets() {
   return t;
 }
 
-// what stands on the boards of the shops: plain words, no real shop
-const NAMES = ['BAKERY', 'CAFÉ', 'BARBER', 'BOOKS', 'FLOWERS', 'FISH & CHIPS', 'NEWSAGENT', 'PHARMACY', 'LAUNDERETTE', 'OPTICIAN', 'TOYS & GAMES', 'CYCLES', 'RECORDS', 'SHOE REPAIRS', 'VINTAGE', 'PIZZA'];
-function names() {
-  const c = document.createElement('canvas'), g = c.getContext('2d');
-  c.width = 1024; c.height = 512;
-  g.fillRect(0, 0, 1024, 512);
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const F = ['bold 50px Georgia, serif', 'bold 48px Arial, sans-serif', 'italic bold 52px Georgia, serif', '600 46px "Trebuchet MS", sans-serif', 'bold 46px "Courier New", monospace'];
-  NAMES.forEach((n, i) => { g.font = F[(i * 3) % 5]; g.fillText(i % 3 ? n : n[0] + n.slice(1).toLowerCase(), 256 + 512 * (i % 2), 34 + 64 * (i >> 1), 440); });
-  const t = new THREE.CanvasTexture(c);
-  t.anisotropy = 4;
-  return t;
-}
 const photo = (n, colour) => { const t = new THREE.TextureLoader().load(import.meta.resolve(`data/walls/${n}.webp`)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
 export const DETAIL = { get value() { return (this.t ??= photo('detail')); } };
 
@@ -193,11 +180,11 @@ export const PLAINER = { value: 0 }; // 1 on phones that cannot keep up: no room
 export function wallMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: sheets(), roughness: 1, metalness: 0 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { grit: { value: GRIT }, detail: { value: DETAIL.value }, brick: { value: photo('brick', true) }, names: { value: names() }, plainer: PLAINER });
+    Object.assign(s.uniforms, { grit: { value: GRIT }, detail: { value: DETAIL.value }, brick: { value: photo('brick', true) }, plainer: PLAINER });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 cell; varying vec4 vCell; varying vec3 vOn, vOut;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCell = cell; vOn = (modelMatrix * vec4(position, 1.)).xyz; vOut = normal;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec4 vCell; varying vec3 vOn, vOut; float shine, bump; vec3 seen; uniform sampler2D grit, detail, brick, names; uniform float plainer;
+varying vec4 vCell; varying vec3 vOn, vOut; float shine, bump; vec3 seen; uniform sampler2D grit, detail, brick; uniform float plainer;
 float luck(float a, float b) { return fract(sin(a * 12.9898 + b * 78.233) * 43758.5453); }
 float in_(float x, float a, float b) { float w = fwidth(x) + .001; return smoothstep(a - w, a + w, x) * (1. - smoothstep(b - w, b + w, x)); }
 // the room behind a window. p: place in it, z into the house; d: the way one looks; big: its size
@@ -234,7 +221,7 @@ vec3 shop(vec3 p, vec3 d, float a) {
 }`)
       .replace('#include <map_fragment>', `
 // vCell: column, floors in the wall (or row), house number, sort of wall
-vec4 q = floor(vCell + .5); vec2 at = floor(vMapUv), in1 = fract(vMapUv); float col = q.x, row, two = floor(at.x / 2.), sort = luck(q.z, two + 7.);
+vec4 q = floor(vCell + .5); vec2 at = floor(vMapUv), in1 = fract(vMapUv); float col = q.x, row, two = floor(at.x / 2.), sort = luck(q.z, (q.w > .5 ? 0. : two) + 7.); if (q.w > .5) two = 0.; // one shop is the same all along
 if (q.w > 1.5) row = q.y;
 else if (at.y < .5) { if (q.w > .5) { row = 5.; col = floor(luck(q.z, two) * 4.) * 2. + mod(at.x, 2.); } else row = mod(at.x + q.z, 3.) < .5 ? 0. : 1.; }
 else row = at.y > q.y - 1.5 ? 4. : at.y < 1.5 ? 2. : 3.;
@@ -244,7 +231,7 @@ vec4 tx = textureGrad(map, to, vec2(gx.x, -gx.y), vec2(gy.x, -gy.y));
 bool isShop = row == 5. && q.w < 1.5, isRoof = q.w > 1.5 && row == 7. && col == 5.;
 float isDoor = smoothstep(.1, .04, tx.a), who = luck(at.x + q.z * 3.1, at.y * 7.7 + q.z), down = luck(at.y + q.z, at.x * 5.3);
 vec3 paintOf = .06 + .5 * pow(isShop ? vec3(luck(q.z, two + 1.), luck(q.z, two + 2.), luck(q.z, two + 3.)) : vec3(luck(q.z, 1.), luck(q.z, 2.), luck(q.z, 3.)), vec3(2.2));
-if (isShop) { paintOf *= .5; paintOf = mix(vec3(dot(paintOf, vec3(.4, .45, .15))), paintOf, .5) * vec3(1.05, 1., .92); }
+if (isShop) { paintOf *= .5; paintOf = mix(vec3(dot(paintOf, vec3(.4, .45, .15))), paintOf, .5) * vec3(1.05, 1., .92); paintOf *= min(1., .1 / dot(paintOf, vec3(.3, .55, .15))); } // dark enough for pale letters
 diffuseColor.rgb = tx.rgb * mix(vec3(1.), paintOf, isDoor);
 float tint = smoothstep(.72, .92, tx.a), glassy = tx.a > .12 && tx.a < .3 ? 1. : 0., bricks = (row < 5. && (col == 2. || (col == 3. && row < 2.))) || (row == 6. && col == 3.) || (row == 7. && (col == 2. || col == 4. || col == 7.)) ? smoothstep(.09, .03, abs(tx.a - .667)) : 0.;
 if (tint > .5 && vColor.r > vColor.b * 2.1 && vColor.r < .45 && !isRoof) bricks = tint; // a wall in the colour of brick is brick
@@ -252,12 +239,6 @@ if (bricks > 0. && tint > 0.) tint *= 1. - bricks;
 shine = mix(.92, .05, glassy); seen = vec3(0.); bump = 0.;
 vec3 out_ = normalize(vOut), side_ = normalize(vec3(out_.z, 0., -out_.x) + 1e-5), look = vOn - cameraPosition; float far = length(look), close = 1. - smoothstep(30., 90., far);
 vec2 on = vec2(dot(vOn, side_), vOn.y); if (abs(out_.y) > .7) on = vOn.xz; // the underside of an arch
-// the shop's name
-if (isShop) {
-  vec2 n = vec2((mod(at.x, 2.) + in1.x) * .5, (1. - in1.y) * 256.);
-  float k = floor(sort * 16.), w = texture2D(names, vec2((clamp((n.x - .5) * 1.25 + .5, .02, .98) + mod(k, 2.)) * .5, 1. - (floor(k / 2.) + clamp((n.y - 16.) / 48., .03, .97)) / 8.)).r * in_(n.y, 16., 64.) * in_(n.x, .1, .9);
-  diffuseColor.rgb = mix(diffuseColor.rgb, dot(paintOf, vec3(.33)) > .2 ? vec3(.02) : vec3(.8, .74, .58), w);
-}
 // brick and plaster, from photographs
 vec4 fine = texture2D(detail, on * .42);
 if (bricks > 0.) {

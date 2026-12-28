@@ -42,7 +42,7 @@ A computer has no tilt sensor, so use the keys there.
 
 ## What is real and what is not
 
-Streets, street names, building outlines, most trees, garden walls, bus stops and the hills are real. So is which buildings are brick or plaster, for about a fifth of them, and which have a shop in them. The map does not say what a building looks like, so each gets the style that is usual for its street: Regency along the seafront and round the squares, painted terraces in the old town, brick and render further out. About 60% of the buildings have no height in the map, so theirs is a guess from the kind of building. House colours, windows, shop signs and traffic are made up. Bridges and flyovers are drawn at ground level.
+Streets, street names, building outlines, most trees, garden walls, bus stops and the hills are real. So is which buildings are brick or plaster, for about a fifth of them, and the names of shops, pubs, hotels and other buildings. The map does not say what a building looks like, so each gets the style that is usual for its street: Regency along the seafront and round the squares, painted terraces in the old town, brick and render further out. About 60% of the buildings have no height in the map, so theirs is a guess from the kind of building. House colours, windows, what is in the shops, the look of the signs and traffic are made up. Bridges and flyovers are drawn at ground level.
 
 The bus routes, their numbers, where they go and most of their stops are real, from OpenStreetMap as it was on 21 December 2026. Numbers that the main operator no longer listed on 27 December 2026 are left out, and so are night buses. Routes 20, 37, 47, 52 and 79 and most school buses are missing, because OpenStreetMap does not have them. How often each bus comes, how long it waits and the colours are made up. Nothing is live.
 
@@ -51,7 +51,7 @@ The people are made up. They walk on the real pavements, paths, promenade and pi
 ## Credits
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), by way of the [Overture Maps Foundation](https://overturemaps.org), with some building outlines from Microsoft. `data/city.bin` is made from it and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/).
-- Which buildings have shops: Overture Maps places, from Meta, Microsoft and others, under [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/). Only a yes or no is kept, no names.
+- Names of shops, pubs, hotels and other buildings: OpenStreetMap as it was on 21 December 2026 (`tools/shops.py` fetches them, `tools/signs.py` puts them on the walls), and where it has none, a few from Overture Maps places, from Meta and others, under [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/). The lettering is plain and no logos are used. Homes and private people are left out. A shop that has no name in the data has a blank board. Some names will be out of date.
 - Heights: [AWS Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - [three.js](https://threejs.org), MIT licence, in `vendor/`.
 

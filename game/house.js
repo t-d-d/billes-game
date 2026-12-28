@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { col, cols, mix } from './paint.js';
 import { STYLE, CELL, PLAIN, SHOP, SINGLE } from './walls.js';
+import { hash } from './signs.js';
 
 const WALLS = {
   regency: cols('#efe6cf', '#f2ead6', '#eadfc3', '#f3eee0', '#f0e3c2', '#f1ece2'),
@@ -20,6 +21,7 @@ const WALLS = {
   crescent: cols('#2b2a2c'), // black shiny tiles
 };
 const SLATE = cols('#5b5d63', '#676566', '#54575f', '#6e6660'), TILE = cols('#80503f', '#70493c', '#87584a', '#665650'), FLAT = cols('#8f8c86', '#a19d95', '#83858a'), LEAD = col('#8a8d90');
+const BOARD = cols('#1d2a3a', '#23302a', '#3a1f22', '#26272b', '#2b2438');
 const TRIM = col('#f1ece0'), IRON = col('#23272a'), COPPER = col('#5f8f86'), POT = col('#9c6a53'), BRICK = col('#7f5c4e');
 const FLOOR = { regency: 3.5, crescent: 3.2, pavilion: 4.6, church: 1e9 };
 const BOARDS = cols('#23272a', '#8f2f2a', '#c9972c', '#2f5a46'), LEAFY = col('#4c6a34'), CRATE = col('#8a6a45');
@@ -58,8 +60,9 @@ function pipe(S, x, z, d, n, y0, y1, r, color) {
 const strip = (S, a, b, w, c) => { const q = [a, b, [b[0] + w[0], b[1] + w[1], b[2] + w[2]], [a[0] + w[0], a[1] + w[1], a[2] + w[2]]]; S.quad(...q, c), S.quad(...q.reverse(), c); };
 const DISH = col('#7b7f82'), STEEL = col('#8f9498'), PIPE = cols('#23272a', '#d9d6cc', '#3a3d40', '#6b5a4c'), ALARM = cols('#d8b32a', '#e8e8e4', '#2b57a0', '#b8322c');
 
-export function house({ W, S, F }, { b, p, side, lo, hi, look, shop, tall }) {
-  const N = p.length, color = WALLS[look][mix(b * 31 + 7, WALLS[look].length)], seed = mix(b, 251), base = lo - 0.2, top = Math.max(lo + tall, hi + (look === 'hut' ? 1.7 : 1.8));
+// signs: the names on it, each [building, wall, how far along in hundredths, 0 for a shop's board or 1 for letters on the wall, name]
+export function house({ W, S, F, T, letters }, { b, p, side, lo, hi, look, shop, tall, ground, signs = [] }) {
+  const N = p.length, color = WALLS[look][mix(b * 31 + 7, WALLS[look].length)], seed = mix(b, 251), base = lo - 0.2, top = Math.max(lo + tall, hi + (look === 'hut' ? 1.7 : shop ? 3.4 : 1.8));
   let area = 0;
   const L = p.map((a, i) => { const q = p[(i + 1) % N]; area += (a[0] * q[1] - q[0] * a[1]) / 2; return Math.hypot(q[0] - a[0], q[1] - a[1]); });
   const each = FLOOR[look] || 2.95, floors = Math.max(1, Math.round((top - base) / each)), high = (top - base) / floors;
@@ -78,9 +81,39 @@ export function house({ W, S, F }, { b, p, side, lo, hi, look, shop, tall }) {
       face(W, ...a, ...q, base, top, 0, l < 1.4 && look !== 'hut' ? 0.02 : u, 0, look === 'church' ? Math.max(1, Math.round(tall / 9)) : 1, color);
       continue;
     }
-    W.tag = [faces || all ? front : STYLE.back, floors, seed, faces && shop ? SHOP : PLAIN];
+    // On a hill the shops go up in steps, each with its floor at the pavement. from, to, floor, and where its upstairs begins
+    const level = t => ground[i] + ((ground[(i + 1) % N] - ground[i]) * t) / l, steps = [], upTo = (t, f) => { const s = steps.find(s => t <= s[1]) || steps.at(-1), u = s ? s[3] : base + high; return u + ((top - u) * (f - 1)) / Math.max(1, floors - 1); };
+    const mine = signs.filter(s => s[1] === i), boards = mine.filter(s => s[3] === 0).sort((s, t) => s[2] - t[2]);
+    W.tag = [faces || all ? front : STYLE.back, floors, seed, PLAIN];
     if (!bays) W.tag = [...CELL.blank, seed, SINGLE];
-    face(W, ...a, ...q, base, top, 0, bays, 0, floors, color);
+    if (bays && faces && shop) {
+      // the ground floor is shops, one beside the other: each has its own colours, which go with its name
+      const ends = [0, ...boards.slice(1).map((s, k) => ((s[2] + boards[k][2]) / 200) * l), l];
+      for (let k = 1; k < ends.length - 1; k++) ends[k] = Math.max(ends[k - 1] + 2.4, Math.min(ends[k], l - 2.4 * (ends.length - 1 - k)));
+      for (let k = 0; k + 1 < ends.length; k++) {
+        const [e, f] = [ends[k], ends[k + 1]], name = boards[k]?.[4], units = Math.max(1, Math.round((f - e) / 6)), P = t => [a[0] + d[0] * t, a[1] + d[1] * t], parts = Math.max(1, Math.min(Math.floor((f - e) / 4), Math.ceil(Math.abs(level(f) - level(e)) / 0.45)));
+        let sign = null;
+        for (let j = 0; j < parts; j++) {
+          const g = e + ((f - e) * j) / parts, h = e + ((f - e) * (j + 1)) / parts, y = Math.max(level(g), level(h)) - 0.12, up = floors > 1 ? y + high : top, wide = Math.max(1, Math.round(units / parts));
+          steps.push([g, h, y, up]);
+          W.tag = [front, floors, name ? hash(name) % 251 : signs[0] ? hash(signs[0][4]) % 251 : seed, SHOP];
+          face(W, ...P(g), ...P(h), y, up, 0, wide * 2, 0, 1, color);
+          W.tag = [front, floors, seed, PLAIN];
+          if (floors > 1) face(W, ...P(g), ...P(h), up, top, 0, Math.max(1, Math.round((h - g) / 3)), 1, floors, color, 0.9);
+          W.tag = [...CELL.blank, seed, SINGLE];
+          if (y > base) face(W, ...P(g), ...P(h), base, y, 0, 0.3, 0, 0.1, color, 0.7);
+          if (j === parts >> 1) sign = [(g + h) / 2, y + (up - y) * 0.845, h - g, Math.min(0.34, (up - y) * 0.1)];
+        }
+        // read from outside, the wall runs from its far end to its near one
+        if (name) letters.write(T, name, [a[0] + d[0] * sign[0] + n[0] * 0.05, sign[1], a[1] + d[1] * sign[0] + n[1] * 0.05], [-d[0], -d[1]], n, sign[3], sign[2] * 0.86, letters.color(name));
+      }
+    } else face(W, ...a, ...q, base, top, 0, bays, 0, floors, color);
+    for (const s of mine) if (s[3] === 1 && bays) {
+      // letters on a dark board, over the door
+      const big = Math.min(0.42, l * 0.05 + 0.12), w = Math.min(l * 0.92, s[4].length * big * 0.78 + 0.7), grand = ['regency', 'crescent', 'metropole'].includes(look), t = l / 2, y = floors < 2 ? top - 0.55 : base + high + (grand ? 0.45 : look === 'flats' ? -0.02 : 0), out = grand ? 1.84 : look === 'flats' && floors > 3 ? 0.96 : 0.1; // on the front of the balcony, if there is one
+      shelf(S, a, d, n, t - w / 2, t + w / 2, y - big * 0.95, big * 1.9, out, BOARD[hash(s[4]) % BOARD.length]);
+      letters.write(T, s[4], [a[0] + d[0] * t + n[0] * (out + 0.03), y, a[1] + d[1] * t + n[1] * (out + 0.03)], [-d[0], -d[1]], n, big, w - 0.4, letters.color(s[4]));
+    }
     if (l > 3 && look !== 'pavilion' && look !== 'church') {
       // what a wall gathers: a pipe down from the gutter, the gutter, a dish, an alarm
       const at = mix(b * 3 + i, 2) ? 0.16 : l - 0.16, c = PIPE[mix(b * 5, 4)], flat = look === 'regency' || look === 'flats' || look === 'crescent' || look === 'metropole';
@@ -102,16 +135,16 @@ export function house({ W, S, F }, { b, p, side, lo, hi, look, shop, tall }) {
     }
     if (!faces || l < 3) continue;
     if (shop) {
-      shelf(S, a, d, n, 0, l, base + high * 0.98, 0.18, 0.35, TRIM);
+      for (const [g, h, y, up] of steps) shelf(S, a, d, n, g, h, y + (up - y) * 0.98, 0.18, 0.35, TRIM);
       for (let t = 0.3, k = 0; t + 2.6 < l; t += 6, k++)
         if (mix(b + k * 7, 5) < 2) { // an awning, let down over the pavement
-          const c = AWNING[mix(b + k, AWNING.length)], w = Math.min(4.6, l - t - 0.3), P = (s, o, y) => [a[0] + d[0] * s + n[0] * o, y, a[1] + d[1] * s + n[1] * o], y = base + high * 0.76;
+          const c = AWNING[mix(b + k, AWNING.length)], w = Math.min(4.6, l - t - 0.3), P = (s, o, y) => [a[0] + d[0] * s + n[0] * o, y, a[1] + d[1] * s + n[1] * o], [, , y0, up] = steps.find(s => t + w / 2 <= s[1]) || steps.at(-1), y = y0 + (up - y0) * 0.76;
           for (const f of [[P(t + w, 1.5, y - 0.55), P(t, 1.5, y - 0.55), P(t, 0.05, y), P(t + w, 0.05, y)], [P(t, 0.05, y), P(t, 1.5, y - 0.55), P(t + w, 1.5, y - 0.55), P(t + w, 0.05, y)], [P(t + w, 1.5, y - 0.8), P(t, 1.5, y - 0.8), P(t, 1.5, y - 0.55), P(t + w, 1.5, y - 0.55)]]) S.quad(...f, c);
         }
     }
     if (shop) for (let t = 1.1, k = 0; t < l - 0.8; t += 3.1, k++) {
       // what shops put outside: boards, tubs with plants, bins, crates
-      const id = mix(b * 13 + k * 5, 9), P = o => [a[0] + d[0] * t + n[0] * o, base + 0.2, a[1] + d[1] * t + n[1] * o], at = (o, w, h, z, c, up = 0) => { const q = P(o); S.box(q[0], q[1] + up, q[2], w, h, z, c); };
+      const id = mix(b * 13 + k * 5, 9), P = o => [a[0] + d[0] * t + n[0] * o, level(t), a[1] + d[1] * t + n[1] * o], at = (o, w, h, z, c, up = 0) => { const q = P(o); S.box(q[0], q[1] + up, q[2], w, h, z, c); };
       if (id === 0) at(0.9, 0.5, 0.95, 0.5, BOARDS[mix(b + k, 4)]), at(0.9, 0.52, 0.06, 0.52, TRIM, 0.95);
       if (id === 1 || id === 2) at(0.45, 0.6, 0.45, 0.6, POT), at(0.45, 0.62, 0.65, 0.62, LEAFY, 0.42);
       if (id === 3) at(0.6, 0.5, 1.05, 0.5, IRON), at(0.6, 0.56, 0.1, 0.56, COPPER, 1.05);
@@ -140,12 +173,12 @@ export function house({ W, S, F }, { b, p, side, lo, hi, look, shop, tall }) {
         for (let t = 0.2; t <= l; t += Math.max(2.8, (l - 0.4) / Math.max(1, Math.round(l / 3.2)))) S.box(a[0] + d[0] * t + n[0] * (o - 0.06), y, a[1] + d[1] * t + n[1] * (o - 0.06), 0.07, high * 0.8, 0.07, c);
       }
       if (look === 'metropole') for (let f = 2; f < floors - 1; f++) shelf(S, a, d, n, 0.15, l - 0.15, base + f * high - 0.12, 0.12, 0.9, TRIM), rail(F, ...[A, B].flatMap(v => [v[0] + n[0] * 0.9, v[1] + n[1] * 0.9]), base + f * high, base + f * high, 0.95, IRON, ...BALCONY, 3.2);
-    } else if ((look === 'terrace' || look === 'cream' || look === 'brick' || look === 'suburb') && i === main && l < 40 && (!shop || floors > 1)) {
+    } else if ((look === 'terrace' || look === 'cream' || look === 'brick' || look === 'suburb') && i === main && l < 40 && (!shop || floors > 1) && !mine.some(s => s[3] === 1)) {
       // bay windows, one to a house
       const count = Math.max(1, Math.round(l / 5.6)), step = l / count, w = Math.min(look === 'suburb' ? 3.1 : 2.7, step * 0.6), tallBay = mix(b * 3, 4) > 0 || look === 'suburb' ? Math.min(2, floors) : 1;
       if (l > 3.8 && mix(b * 7 + 2, 8) > 0 && tallBay > from)
         for (let k = 0; k < count; k++) {
-          const m = step * (k + (seed % 2 ? 0.36 : 0.64)), y0 = base + from * high, y1 = base + tallBay * high - 0.1, o = 0.8, pt = [[0, 0], [0.24, o], [0.76, o], [1, 0]].map(([t, e]) => [a[0] + d[0] * (m - w / 2 + w * t) + n[0] * e, a[1] + d[1] * (m - w / 2 + w * t) + n[1] * e]);
+          const m = step * (k + (seed % 2 ? 0.36 : 0.64)), y0 = shop ? upTo(m, 1) : base + from * high, y1 = (shop ? upTo(m, tallBay) : base + tallBay * high) - 0.1, o = 0.8, pt = [[0, 0], [0.24, o], [0.76, o], [1, 0]].map(([t, e]) => [a[0] + d[0] * (m - w / 2 + w * t) + n[0] * e, a[1] + d[1] * (m - w / 2 + w * t) + n[1] * e]);
           W.tag = [look === 'suburb' ? 4 : look === 'brick' ? 3 : 2, 6, seed, SINGLE];
           for (let j = 0; j < 3; j++) face(W, ...pt[j], ...pt[j + 1], y0, y1, j === 1 ? 0 : 0.2, j === 1 ? 1 : 0.8, from, tallBay, color);
           const e = pt.map(v => [v[0], y1, v[1]]), c = [a[0] + d[0] * m, y1 + 0.55, a[1] + d[1] * m], rc = look === 'suburb' ? TILE[0] : SLATE[0];

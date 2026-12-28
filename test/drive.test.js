@@ -241,3 +241,18 @@ test('cycle lanes and paths are where they are in Brighton, and not under a road
   for (const n of ['Preston Road', 'London Road', 'Lewes Road', 'Old Shoreham Road', 'Dyke Road', 'Ditchling Road', 'Edward Street']) assert.ok(on[n], n);
   assert.ok(far > 30000 && bad / far < 0.05, `${bad} of ${far} m`);
 });
+
+test('shops and other buildings have their real names, on a wall that faces a street', () => {
+  const by = {};
+  for (const [b, i, t, sort, name] of city.signs) {
+    assert.ok(b < city.buildLen.length && i < city.buildLen[b] && t >= 0 && t <= 100 && sort < 2, name);
+    assert.ok(name.length > 1 && name.length <= 40, name);
+    // nobody's own name or front door
+    assert.ok(!/^(mr|mrs|ms|miss|dr|prof)\.? |^flat \d+|https?:|www\./i.test(name), name);
+    assert.equal(city.wallSide[city.buildAt[b] + i], 1, name + ' faces a street');
+    const k = (city.buildAt[b] + i) * 2, r = city.road(city.buildPts[k] / 5, city.buildPts[k + 1] / 5, 32);
+    if (r) (by[city.names[city.roadName[r.road]]] ??= new Set()).add(name);
+  }
+  assert.ok(city.signs.length > 3500);
+  for (const [street, ...names] of [['George Street', 'Superdrug', 'Timpson'], ['Gardner Street', 'Vegetarian Shoes', 'Infinity Foods'], ['Church Road', 'Lloyds Bank']]) for (const n of names) assert.ok(by[street]?.has(n), `${n} in ${street}`);
+});

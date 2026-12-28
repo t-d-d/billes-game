@@ -4,6 +4,7 @@ import { CHUNK } from './city.js';
 import { col, cols, mix, paint } from './paint.js';
 import { wallMaterial, DETAIL } from './walls.js';
 import { house } from './house.js';
+import { Letters } from './signs.js';
 import { street } from './street.js';
 import { Marks } from './marks.js';
 import { SUN } from './sky.js';
@@ -124,6 +125,7 @@ export class World {
     this.city = city;
     this.scene = scene;
     this.live = new Map();
+    this.letters = new Letters(city.signs.map(s => s[4]));
     this.marks = new Marks(city);
     this.job = null;
     this.reach = 3.4;
@@ -327,27 +329,29 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     }
     yield;
     // buildings
-    const W = new Pen(true, true), S = new Pen(false), F = new Pen(true), Q = C.buildPts, pens = { W, S, F };
+    const W = new Pen(true, true), S = new Pen(false), F = new Pen(true), T = new Pen(true), Q = C.buildPts, pens = { W, S, F, T, letters: this.letters };
     c = 0;
     for (const b of C.buildChunks.in(k)) {
       const s = C.buildAt[b], e = C.buildAt[b + 1], p = [];
+      const ground = [];
       let lo = 1e9, hi = -1e9;
       for (let i = s; i < e; i++) {
         const x = Q[i * 2] * u, z = Q[i * 2 + 1] * u, y = C.surface(x, z);
+        ground.push(y);
         lo = Math.min(lo, y);
         hi = Math.max(hi, y);
         p.push([x - x0, z - z0]);
       }
-      house(pens, { b, p, side: C.wallSide.subarray(s, e), lo, hi, look: C.looks[C.buildLook[b] & 15], shop: !!(C.buildLook[b] & 32), tall: C.buildTall[b] / 2, x: p[0][0] + x0, z: p[0][1] + z0 });
+      house(pens, { b, p, ground, side: C.wallSide.subarray(s, e), lo, hi, look: C.looks[C.buildLook[b] & 15], shop: !!(C.buildLook[b] & 32), tall: C.buildTall[b] / 2, signs: C.signsOn.get(b), x: p[0][0] + x0, z: p[0][1] + z0 });
       apron(p, C.wallSide.subarray(s, e), C.looks[C.buildLook[b] & 15]);
       if (++c % 2 === 0) yield;
     }
     yield;
     // trees: a trunk, and pictures of leaves standing across each other
     c = 0;
-    const T = C.trees, bark = BARK, green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
+    const at = C.trees, bark = BARK, green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
     for (const i of C.treeChunks.in(k)) {
-      const x = T[i] * u - x0, z = T[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = 0.75 + mix(i, 100) / 130, g = green[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
+      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = 0.75 + mix(i, 100) / 130, g = green[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
       // a trunk that leans a little and forks into limbs
       const rnd = n => mix(i * 31 + n, 1000) / 1000, limb = (a, b, r0, r1, n = 4) => {
         for (let q = 0; q < n; q++) {
@@ -390,6 +394,7 @@ for (const [o, w, cx, sz] of [[b, r1, c0, s0], [b, r1, c1, s1], [a, r0, c1, s1],
     add(R, this.mats.road);
     add(F, this.mats.leaf, null, true);
     add(S, this.mats.solid, null, true);
+    add(T, this.letters.material);
     group.traverse(o => o.updateMatrix());
     return group;
   }
