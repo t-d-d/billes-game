@@ -80,7 +80,7 @@ export const ARM = Array.from({ length: 13 }, (_, i) => { const k = (i / 12) * 1
 const AVENUE = [[-4.6, 7], [4.3, 5.6], [-4.4, 13], [4.3, 14.5], [-4.3, 19.5], [4.2, 21]];
 // the old wall along Union Road: b along it from its gateway (east first), a out of it towards the road. It starts at Park Crescent,
 // is of brick from the second number on, and ends by the houses in the east; the gateway is this far to each side (see unionroad.js)
-export const roadside = (b, a) => [1764.7 + 0.9886 * b - 0.1507 * a, -92.35 + 0.1507 * b + 0.9886 * a], WALLED = [-98.6, -85.25, 85.25], GATEWAY = 2.75;
+export const roadside = (b, a) => [1757.2855 + 0.9886 * b - 0.1507 * a, -93.48025 + 0.1507 * b + 0.9886 * a], WALLED = [-91.1, -77.75, 92.75], GATEWAY = 2.75;
 const LOOKOUT = toXZ(39.6, -91.9); // the wooden tower in the playground
 export class City {
   constructor(buf) {
@@ -257,8 +257,8 @@ export class City {
     for (let i = big.length; i--; ) { const X = big[i][0] - 1601.2, Z = big[i][1] - 189.2, b = X * 0.9104 + Z * 0.4137, a = X * 0.4137 - Z * 0.9104; if (b > -11 && b < 17.5 && a > -9 && a < 6) big.splice(i, 1); }
     big.push(...AVENUE.map(q => doorway(...q)));
     // trees stand close behind the wall along Union Road, but not in it nor in the drive
-    for (let i = keep.length - 2; i >= 0; i -= 2) { const X = keep[i] * u - 1764.7, Z = keep[i + 1] * u + 92.35, b = X * 0.9886 + Z * 0.1507, a = Z * 0.9886 - X * 0.1507; if (Math.abs(b) < 100 && ((a > -2.4 && a < 6) || (Math.abs(b) < 3.6 && a > -17 && a < 6))) keep.splice(i, 2); }
-    for (let b = -80, i = 0; b < 84; b += 12.5, i++) if (Math.abs(b) > 4.5) big.push(roadside(b + mix(i * 7, 10) / 5, -3.2 - mix(i * 3, 5) / 2.5));
+    for (let i = keep.length - 2; i >= 0; i -= 2) { const X = keep[i] * u - 1757.2855, Z = keep[i + 1] * u + 93.48025, b = X * 0.9886 + Z * 0.1507, a = Z * 0.9886 - X * 0.1507; if (Math.abs(b) < 100 && ((a > -2.4 && a < 6) || (Math.abs(b) < 3.6 && a > -17 && a < 6))) keep.splice(i, 2); }
+    for (let b = WALLED[1] + 5, i = 0; b < WALLED[2] - 1; b += 12.5, i++) if (Math.abs(b) > 4.5) big.push(roadside(b + mix(i * 7, 10) / 5, -3.2 - mix(i * 3, 5) / 2.5));
     this.bigTrees = keep.length;
     this.trees = Int16Array.from([...keep, ...big.flat().map(v => Math.round(v * this.unit))]);
     // the other paths in the park are pale and sandy, and the walk along the hedges is wide
