@@ -12,14 +12,14 @@ const GROUND = {
   shingle: { grip: 3, drag: 3.2, top: 0.28 },
 };
 // What can be driven. top is where the pull runs out, in metres a second; half is half its width, ends where its two ends
-// touch things; tight is how small a circle it turns when slow, hold how hard it corners when fast, slide how loose the back
+// touch things; tight is how small a circle it turns when slow with the wheel right over, calm the same for small tilts, hold how hard it corners when fast, slide how loose the back
 // gets under hard braking. The scooter reaches 200 miles an hour and the trail
 // bike 120, far more than real ones. fade says how late the pull runs out: a high number pulls hard nearly to the top
 const MUD = { road: { grip: 8, drag: 0, top: 1 }, paving: { grip: 7.5, drag: 0.1, top: 1 }, grass: { grip: 6.6, drag: 0.4, top: 0.94 }, shingle: { grip: 5, drag: 1.2, top: 0.7 } };
 export const RIDES = {
-  car: { top: TOP, go: 13, stop: 27, back: 10, half: 0.92, wall: 1, ends: [1.3, -1.2], tight: 6, hold: 2.3, slide: 0.3, quick: 1, ground: GROUND, weight: 1 },
-  scooter: { bike: true, top: 92.6, go: 13.5, fade: 4, stop: 27, back: 2.5, half: 0.4, wall: 0.42, ends: [0.72, -0.72], tight: 4.4, hold: 2.5, slide: 0.65, quick: 1.15, ground: GROUND, weight: 0.3 },
-  dirt: { bike: true, electric: true, top: 55.1, go: 14, fade: 4, stop: 24, back: 2.5, half: 0.36, wall: 0.4, ends: [0.68, -0.68], tight: 3.5, hold: 2.7, slide: 0.35, quick: 1.35, ground: MUD, weight: 0.2 },
+  car: { top: TOP, go: 13, stop: 27, back: 10, half: 0.92, wall: 1, ends: [1.3, -1.2], calm: 6, tight: 3.9, hold: 2.3, slide: 0.3, quick: 1, ground: GROUND, weight: 1 },
+  scooter: { bike: true, top: 92.6, go: 13.5, fade: 4, stop: 27, back: 2.5, half: 0.4, wall: 0.42, ends: [0.72, -0.72], calm: 4.4, tight: 2.8, hold: 2.5, slide: 0.65, quick: 1.15, ground: GROUND, weight: 0.3 },
+  dirt: { bike: true, electric: true, top: 55.1, go: 14, fade: 4, stop: 24, back: 2.5, half: 0.36, wall: 0.4, ends: [0.68, -0.68], calm: 3.5, tight: 2.2, hold: 2.7, slide: 0.35, quick: 1.35, ground: MUD, weight: 0.2 },
 };
 const NAMES = ['grass', 'paving', 'grass', 'grass', 'shingle', 'grass'];
 
@@ -116,7 +116,10 @@ export class Car {
       } else this.still = 0;
       // turning: tight when slow, and calmer the faster it goes, so that the same tilt never throws it off the road
       const fast = Math.abs(v),
-        most = Math.min(fast / I.tight, (g.grip * I.hold) / Math.max(4, fast) + 0.02),
+        calm = Math.min(fast / I.calm, (g.grip * I.hold) / Math.max(4, fast) + 0.02),
+        // the wheel right over turns much tighter than that, most of all below 45 miles an hour. A small tilt stays calm
+        full = Math.min(fast / I.tight, ((g.grip * I.hold) / Math.max(4, fast) + 0.02) * (1.15 + 0.5 * clamp((48 - fast) / 28))),
+        most = calm + (full - calm) * Math.abs(this.steer) ** 1.4,
         // braking hard in a bend lets the back slide out; the grip comes back bit by bit, so it can be caught
         slide = brake > 0.4 && Math.abs(this.steer) > 0.45 && v > 12;
       this.hold += clamp((slide ? I.slide : 1) - this.hold, -4 * dt, 1.6 * dt);

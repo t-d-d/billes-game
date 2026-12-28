@@ -204,3 +204,21 @@ test('the railway goes over the roads: nothing of a bridge stands in the way of 
   }
   assert.equal(seen, 10);
 });
+test('the wheel right over turns in a small circle, and a small tilt stays calm', () => {
+  const circle = (ride, mph, steer) => {
+    const car = new Car(open), v = mph / 2.237;
+    car.become(ride);
+    car.vz = -v;
+    let turned = 0, gone = 0;
+    for (let t = 0; t < 2.5; t += 1 / 60) {
+      car.update(1 / 60, { steer, gas: (car.along || v) < v ? 0.8 : 0 });
+      if (t > 1) (turned += car.yaw / 60), (gone += Math.hypot(car.vx, car.vz) / 60);
+    }
+    return gone / turned;
+  };
+  for (const [ride, slow, mid] of [['car', 4.5, 14.5], ['scooter', 3.4, 13.5], ['dirt', 2.8, 12.5]]) {
+    assert.ok(circle(ride, 15, 1) < slow, `${ride} at 15 mph: ${circle(ride, 15, 1)} m`);
+    assert.ok(circle(ride, 45, 1) < mid, `${ride} at 45 mph: ${circle(ride, 45, 1)} m`);
+    assert.ok(circle(ride, 100, 0.25) > 330, `${ride} at 100 mph with a small tilt: ${circle(ride, 100, 0.25)} m`);
+  }
+});
