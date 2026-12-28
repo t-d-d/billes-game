@@ -35,6 +35,8 @@ export class Letters {
     const t = new THREE.CanvasTexture(c);
     t.anisotropy = 4;
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, alphaMap: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // letters are easier to read than their light would make them, on the shady side of a street
+    this.material.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * .22;\n#include <opaque_fragment>'));
   }
   // text in the middle of a wall: m the middle of it, d along the wall as it is read, n out of the wall, big the height of a
   // capital, room how wide it may be

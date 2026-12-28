@@ -41,6 +41,7 @@ def places(raw, to_local, table):
     f = raw / 'shops.json'
     for r in json.loads(f.read_text()) if f.exists() else []:
         t = r['tags']
+        if 'name' not in t: continue
         n = tidy(t['name'])
         level = re.match(r'-?\d+', t.get('level', '0'))
         if not good(n) or (level and int(level[0]) != 0): continue

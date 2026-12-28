@@ -410,7 +410,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     }
     yield;
     // buildings
-    const W = new Pen(true, true), S = new Pen(false), F = new Pen(true), T = new Pen(true), Q = C.buildPts, pens = { W, S, F, T, letters: this.letters };
+    const W = new Pen(true, true), S = new Pen(false), F = new Pen(true), T = new Pen(true), Q = C.buildPts, pens = { W, S, F, T, letters: this.letters, light: this.light };
     c = 0;
     for (const b of C.buildChunks.in(k)) {
       if (C.byHand.has(b)) continue;

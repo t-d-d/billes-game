@@ -245,6 +245,7 @@ test('cycle lanes and paths are where they are in Brighton, and not under a road
 test('shops and other buildings have their real names, on a wall that faces a street', () => {
   const by = {};
   for (const [b, i, t, sort, name] of city.signs) {
+    if (!name) continue; // only what it sells is known
     assert.ok(b < city.buildLen.length && i < city.buildLen[b] && t >= 0 && t <= 100 && sort < 2, name);
     assert.ok(name.length > 1 && name.length <= 40, name);
     // nobody's own name or front door

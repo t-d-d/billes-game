@@ -31,6 +31,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/chunks.js` | Draws streets, houses and trees near the car |
 | `game/ground.js`, `game/shade.js` | Asphalt, paint, paving and grass, all worked out from one small picture of grit that the game makes itself, and the dark patches under cars and people |
 | `game/walls.js`, `game/house.js` | What each kind of building looks like: windows, shop fronts, bays, balconies and roofs |
+| `game/shops.js` | How each shop is dressed: its colours, front, awning and what stands outside |
 | `game/bikes.js` | The scooter, the trail bike and their rider |
 | `game/people.js`, `game/peopleview.js` | The people on foot: where they walk, how they jump clear, and what they look like |
 | `game/street.js` | Railings, garden walls, lamps, bus shelters, traffic lights and the viaduct |
@@ -45,10 +46,11 @@ A computer has no tilt sensor, so use the keys there.
 | `game/main.js` | The menu, the cameras and the picture loop |
 | `tools/fetch.py`, `tools/build.py` | Download the map and pack it into `data/city.bin` |
 | `tools/buses.py`, `tools/routes.py` | Download the bus routes and lay them along the map's roads, into `data/buses.json`. Run `buses.py` between the other two |
+| `tools/shops.py`, `tools/kinds.py` | Find the shops and what each one sells. Run `kinds.py` after every `build.py`: it adds that to `data/city.bin` |
 
 ## What is real and what is not
 
-Streets, street names, building outlines, most trees, garden walls, bus stops and the hills are real. So is which buildings are brick or plaster, for about a fifth of them, and the names of shops, pubs, hotels and other buildings. The map does not say what a building looks like, so each gets the style that is usual for its street: Regency along the seafront and round the squares, painted terraces in the old town, brick and render further out. About 60% of the buildings have no height in the map, so theirs is a guess from the kind of building. House colours, windows, what is in the shops, the look of the signs and traffic are made up. Bridges and flyovers are drawn at ground level.
+Streets, street names, building outlines, most trees, garden walls, bus stops and the hills are real. So is which buildings are brick or plaster, for about a fifth of them, and the names of shops, pubs, hotels and other buildings. The map does not say what a building looks like, so each gets the style that is usual for its street: Regency along the seafront and round the squares, painted terraces in the old town, brick and render further out. About 60% of the buildings have no height in the map, so theirs is a guess from the kind of building. What most shops sell is real too (a café, a hairdresser, an estate agent), and it decides what is behind the glass. House colours, windows, dormers and skylights, the things in the shops, the look of the signs and traffic are made up. Big chains have about their own colour on the board. Bridges and flyovers are drawn at ground level.
 
 The bus routes, their numbers, where they go and most of their stops are real, from OpenStreetMap as it was on 21 December 2026. Numbers that the main operator no longer listed on 27 December 2026 are left out, and so are night buses. Routes 20, 37, 47, 52 and 79 and most school buses are missing, because OpenStreetMap does not have them. How often each bus comes, how long it waits and the colours are made up. Nothing is live.
 
@@ -59,7 +61,7 @@ The people are made up. They walk on the real pavements, paths, promenade and pi
 ## Credits
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), by way of the [Overture Maps Foundation](https://overturemaps.org), with some building outlines from Microsoft. `data/city.bin` is made from it and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/).
-- Names of shops, pubs, hotels and other buildings: OpenStreetMap as it was on 21 December 2026 (`tools/shops.py` fetches them, `tools/signs.py` puts them on the walls), and where it has none, a few from Overture Maps places, from Meta and others, under [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/). The lettering is plain and no logos are used. Homes and private people are left out. A shop that has no name in the data has a blank board. Some names will be out of date.
+- Names of shops, pubs, hotels and other buildings: OpenStreetMap as it was on 21 December 2026 (`tools/shops.py` fetches them, `tools/signs.py` puts them on the walls), and where it has none, some from Overture Maps places: from Meta, BrightQuery and others under [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/), and from Foursquare under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). The lettering is plain and no logos are used. Homes and private people are left out. A shop that has no name in the data has a blank board. Some names will be out of date.
 - Heights: [AWS Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - [three.js](https://threejs.org), MIT licence, in `vendor/`.
 

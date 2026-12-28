@@ -127,23 +127,29 @@ function sheets() {
   const pillars = t => { for (const x of [0, 236]) t.light(x, 0, 20, N, 0.5), t.shade(x + 16, 0, 5, N, 0.25); };
   for (let w = 0; w < 3; w++) cell(7, w, t => (t.stucco(), pointed(t, 40, 216), pillars(t), t.shade(0, 0, N, 5)));
   for (const w of [3, 4]) cell(7, w, t => { t.stucco(); pointed(t, 100, 156); t.box('#d9ccac', 0, 0, N, 70, 255); for (let x = 8; x < N; x += 24) for (const y of [12, 40]) t.path('#4d4636', g => (g.moveTo(x + 8, y), g.lineTo(x + 16, y + 10), g.lineTo(x + 8, y + 20), g.lineTo(x, y + 10)), 100); t.shade(0, 70, N, 10, 0.35); pillars(t); });
-  // row 5: shop fronts
-  // Each takes two squares: the left one has the door. The board above gets its colour and its name in the shader
+  // row 5: shop fronts, four sorts. Each takes two squares: the left one has the door. What is white here gets the shop's colour.
+  // The board above stands out from the wall (house.js)
   for (let c = 0; c < 8; c++) cell(c, 5, t => {
-    const b = '#ffffff', entry = c % 2 === 0, tiles = c > 5;
+    const b = '#ffffff', entry = c % 2 === 0, sort = c >> 1, FRAME = '#d8d5cb';
     t.box(b, 0, 0, N, N, 0);
-    t.shade(0, 66, N, 10, 0.5), t.light(0, 10, N, 4, 0.3), t.shade(0, 62, N, 3, 0.25);
-    if (tiles) for (let y = 218; y < N; y += 9) for (let x = 0; x < N; x += 18) t.box(`rgb(${190 + rnd() * 30},${186 + rnd() * 30},${172 + rnd() * 30})`, x + 1, y + 1, 16, 7);
-    const pane = (x, w) => {
-      t.box('#d8d5cb', x - 4, 80, w + 8, 140), t.glass(x, 84, w, 132);
-      if (w > 200) t.box('#d8d5cb', x + w / 2 - 2, 84, 4, 132);
-      t.box('#d8d5cb', x, 108, w, 3);
-      // a poster, opening times and stickers in the corner of the glass
-      if (rnd() < 0.7) t.box(`hsl(${rnd() * 360},55%,52%)`, x + w - 34, 124, 22, 30), t.box('#f0ece0', x + w - 31, 130, 16, 4), t.box('#f0ece0', x + w - 31, 138, 11, 3);
-      t.box('#e9e6da', x + 5, 196, 10, 13);
-    };
-    if (entry) pane(12, 138), t.box('#d8d5cb', 166, 80, 78, 176), t.glass(172, 84, 66, 164), t.box('#d8d5cb', 172, 108, 66, 4), t.box('#c9b06a', 176, 160, 4, 34), t.box('#d8d5cb', 172, 228, 66, 20), t.box('#8f8b82', 160, 250, 90, 6);
-    else pane(12, 232);
+    t.shade(0, 62, N, 14, 0.45);
+    const paint = (x, y, w, h) => (t.box('#f4f4f4', x, y, w, h, 0), t.light(x, y, w, 1.5, 0.5), t.shade(x, y + h - 1.5, w, 1.5, 0.35), t.shade(x + w - 1.5, y, 1.5, h, 0.25));
+    const panel = (x, y, w, h) => (t.shade(x, y, w, 3, 0.4), t.shade(x, y, 3, h, 0.35), t.light(x, y + h - 2, w, 2, 0.4), t.light(x + w - 2, y, 2, h, 0.3), t.shade(x + 8, y + 7, w - 16, 2, 0.2));
+    if (sort === 0) { // an old timber front: small lights along the top, panels underneath, all in the shop's colour
+      const pane = (x, w) => { paint(x - 5, 74, w + 10, 146); t.glass(x, 104, w, 110); const n = Math.round(w / 34); for (let i = 0; i < n; i++) t.glass(x + (w * i) / n + 1.5, 80, w / n - 3, 19); if (w > 200) paint(x + w / 2 - 3, 100, 6, 116); for (let i = 0, m = w > 200 ? 3 : 2; i < m; i++) panel(x + (w * i) / m + 3, 224, w / m - 6, 26); };
+      entry ? (pane(14, 134), paint(164, 74, 82, 182), t.glass(170, 80, 70, 19), t.shade(170, 102, 70, 4, 0.4), t.glass(180, 112, 50, 84), panel(180, 204, 50, 40), t.box('#c9a552', 233, 168, 4, 16), t.box('#c9a552', 192, 212, 26, 5)) : pane(14, 228);
+    } else if (sort === 1) { // a new one: glass nearly to the ground in thin metal
+      const pane = (x, w) => { t.box(FRAME, x - 3, 76, w + 6, 170); t.glass(x, 79, w, 164); if (w > 200) t.box(FRAME, x + w / 2 - 1.5, 79, 3, 164); };
+      entry ? (pane(8, 118), t.box(FRAME, 134, 76, 114, 180), t.glass(138, 79, 106, 22), t.glass(138, 104, 51, 148), t.glass(193, 104, 51, 148), t.box('#b9bdc0', 182, 150, 3, 52), t.box('#b9bdc0', 197, 150, 3, 52)) : pane(8, 240);
+      t.shade(0, 246, N, 10, 0.35);
+    } else if (sort === 2) { // tiles under the window
+      for (let y = 214; y < N; y += 14) for (let x = (y / 14) & 1 ? -14 : 0; x < N; x += 28) t.box(`hsl(0,0%,${88 + rnd() * 10}%)`, x + 1, y + 1, 26, 12, 0), t.light(x + 2, y + 2, 24, 2, 0.35);
+      const pane = (x, w) => { t.box(FRAME, x - 5, 76, w + 10, 138); t.glass(x, 81, w, 128); t.box(FRAME, x, 104, w, 3); if (w > 200) t.box(FRAME, x + w / 2 - 2, 81, 4, 128); t.shade(x - 5, 214, w + 10, 4, 0.5); if (rnd() < 0.8) t.box(`hsl(${rnd() * 360},45%,46%)`, x + w - 30, 126, 20, 28), t.box('#f0ece0', x + w - 27, 131, 14, 4), t.box('#f0ece0', x + w - 27, 138, 10, 3); };
+      entry ? (pane(12, 138), t.box(FRAME, 166, 76, 80, 180), t.glass(172, 82, 68, 162), t.box(FRAME, 172, 104, 68, 4), t.box('#c9b06a', 177, 158, 4, 36), t.box(FRAME, 172, 226, 68, 20)) : pane(12, 232);
+    } else { // a pub: many small panes over deep panels, and a door with a glass top
+      const pane = (x, w) => { paint(x - 6, 74, w + 12, 106); t.glass(x, 80, w, 94); const n = Math.round(w / 32); for (let i = 1; i < n; i++) paint(x + (w * i) / n - 2, 80, 4, 94); for (const y of [108, 140]) paint(x, y, w, 4); for (let i = 0, m = w > 200 ? 3 : 2; i < m; i++) panel(x + (w * i) / m + 3, 188, w / m - 6, 58); };
+      entry ? (pane(14, 134), paint(164, 74, 82, 182), t.glass(170, 80, 70, 18), t.shade(170, 101, 70, 4, 0.4), t.shade(204, 104, 2, 152, 0.6), t.glass(174, 112, 24, 58), t.glass(212, 112, 24, 58), panel(172, 180, 28, 66), panel(210, 180, 28, 66), t.box('#c9a552', 199, 172, 3, 20), t.box('#c9a552', 208, 172, 3, 20)) : pane(14, 228);
+    }
   });
   // row 6: the fronts of bow and bay windows
   cell(0, 6, t => (t.stucco(), t.shade(0, 246, N, 6), t.sash(40, 36, 176, 182, { bars: 3, rows: 2, sill: true })));
@@ -203,36 +209,73 @@ vec3 room(vec3 p, vec3 d, vec3 big, float a, float b) {
 }
 // the colour of a thing on a shelf: mostly cream, brown, dark and blue, now and then a bright one
 vec3 wares(float h) { float g = .1 + .7 * luck(h, 1.); vec3 c = vec3(g, g * (.72 + .28 * luck(h, 2.)), g * (.45 + .5 * luck(h, 3.))); return luck(h, 4.) > .78 ? (luck(h, 5.) > .5 ? vec3(.6, .09, .07) : vec3(.08, .2, .45)) : c; }
-// the inside of a shop: goods on shelves round the walls, a counter, strips of light
-vec3 shop(vec3 p, vec3 d, float a) {
+// the inside of a shop. s: what it sells, as in shops.js. a: a number of its own
+vec3 shop(vec3 p, vec3 d, float a, float s) {
+  bool cafe = s == 1., wear = s == 2., hair = s == 3., desk = s == 4., fry = s == 5., pub = s == 6., food = s == 7., full = s == 0. || s > 6.5;
   vec3 big = vec3(6., 2.75, 5.), i = 1. / (abs(d) + 1e-4) * sign(d + 1e-6), t = (step(0., d) * big - p) * i;
-  float o = min(t.x, min(t.y, t.z)); vec3 e = p + d * o, c, tone = .3 + .45 * luck(a, 3.) + .22 * vec3(luck(a, 4.), luck(a, 5.) * .8, luck(a, 6.) * .6);
-  if (o == t.y) c = d.y > 0. ? vec3(.42) + vec3(2.2, 2.1, 1.9) * step(abs(fract(e.x / 2.) - .5), .05) * step(.2, fract(e.z / 1.6)) : vec3(.3, .27, .23) * (.75 + .25 * mod(floor(e.x * 2.) + floor(e.z * 2.), 2.));
-  else {
-    vec2 w = o == t.z ? e.xy : e.zy; float row = floor(w.y / .42), n = floor(w.x / .17 + row * .37), h = luck(n, row + a), up = fract(w.y / .42);
-    c = tone * .5;
-    if (w.y < 2.1) { c = vec3(.09, .07, .05); if (up < .05) c = vec3(.45, .4, .33); else if (up < .35 + .5 * h && fract(w.x / .17 + row * .37) > .1) c = mix(tone, wares(h), .75) * (.5 + .5 * step(.3, fract(up * 3. + h))); }
+  float o = min(t.x, min(t.y, t.z)), l1 = luck(a, 4.), l2 = luck(a, 5.); vec3 e = p + d * o, c, tone = .3 + .45 * luck(a, 3.) + .22 * vec3(l1, l2 * .8, luck(a, 6.) * .6);
+  if (pub) tone = vec3(.2, .11, .06) * (.8 + .5 * l1); if (hair || wear || desk || fry) tone = mix(vec3(.78, .77, .74), tone, .25); if (cafe) tone = mix(tone, vec3(.5, .33, .2), .5);
+  if (o == t.y) {
+    if (d.y > 0.) c = (pub ? vec3(.2, .15, .1) : vec3(.42)) + (cafe || pub ? vec3(3.2, 2.2, 1.1) * step(length(fract(e.xz / vec2(1.5, 1.7)) - .5), .1) : wear || hair ? vec3(2.8, 2.7, 2.5) * step(length(fract(e.xz / 1.1) - .5), .09) : vec3(2.2, 2.1, 1.9) * step(abs(fract(e.x / 2.) - .5), .05) * step(.2, fract(e.z / 1.6)));
+    else c = cafe || pub || wear ? vec3(.34, .21, .12) * (.75 + .35 * luck(floor(e.x * 6.), floor(e.z * .8 + luck(floor(e.x * 6.), 2.) * 3.))) : vec3(.34, .31, .27) * (.75 + .25 * mod(floor(e.x * 2.) + floor(e.z * 2.), 2.));
+  } else {
+    vec2 w = o == t.z ? e.xy : e.zy;
+    if (full) { // shelves
+      float wide = food ? .11 : .17, row = floor(w.y / .42), n = floor(w.x / wide + row * .37), h = luck(n, row + a), up = fract(w.y / .42);
+      c = tone * .5;
+      if (w.y < 2.1) { c = vec3(.09, .07, .05); if (up < .05) c = vec3(.45, .4, .33); else if (up < .35 + .5 * h && fract(w.x / wide + row * .37) > .1) c = mix(tone, food ? .15 + .75 * vec3(luck(floor(n / 4.), row + a), luck(floor(n / 4.), row + a + 1.), luck(floor(n / 4.), row + a + 2.)) : wares(h), .8) * (.5 + .5 * step(.3, fract(up * 3. + h))); }
+    } else {
+      c = tone * (.62 + .1 * step(1., w.y));
+      if (wear) { // clothes on two rails
+        float r = w.y < 1.25 ? 0. : 1., y = w.y - r * 1.2, n = floor(w.x / .075), h = luck(n, r + a); if (y < 1.12 && y > .3 + .25 * luck(floor(n / 6.), r + a) && fract(w.x / 1.9) > .06) c = wares(luck(floor(n / 5.), r + a)) * (.55 + .6 * h); if (abs(y - 1.14) < .02) c = vec3(.6);
+      } else if (hair) { // mirrors with a light round them
+        vec2 m = abs(vec2(fract(w.x / 1.5) - .5, w.y - 1.5) * vec2(1.5, 1.)); if (m.x < .42 && m.y < .62) c = m.x > .37 || m.y > .57 ? vec3(1.9, 1.7, 1.4) : vec3(.42, .47, .5) + .25 * step(.0, w.y - 1.5 - (fract(w.x / 1.5) - .5)); if (abs(w.y - .82) < .05) c = vec3(.2, .15, .11);
+      } else if (desk) { vec2 m = abs(vec2(fract(w.x / 1.2) - .5, w.y - 1.65) * vec2(1.2, 1.)); if (m.x < .4 && m.y < .3) c = m.x > .37 || m.y > .27 ? vec3(.06) : .5 * vec3(luck(floor(w.x / 1.2), a), luck(floor(w.x / 1.2), a + 1.), luck(floor(w.x / 1.2), a + 2.)) + .1; }
+      else if (fry) { // white tiles, and the menu in lights
+        c = mix(vec3(.72), tone * vec3(.5, .5, .55), step(w.y, 1.1)) * (.75 + .25 * step(.08, min(fract(w.x * 6.), fract(w.y * 6.)))); vec2 m = vec2(fract(w.x / 1.25), (w.y - 1.35) / .72); if (m.y > 0. && m.y < 1. && m.x > .04 && m.x < .96) { float n = floor(w.x / 1.25); c = m.x < .4 ? vec3(1.9, .95, .3) * (.35 + luck(floor(m.x * 9.) + n, floor(m.y * 5.) + a)) : mix(vec3(.12), vec3(1.7), step(.55, fract(m.y * 7.)) * step(m.x, .55 + .35 * luck(floor(m.y * 7.), n))); }
+      } else { // cafe and pub: bottles or cups on lit shelves, a blackboard
+        float row = floor(w.y / .36), n = floor(w.x / .1), h = luck(n, row + a), up = fract(w.y / .36);
+        if (w.x > 2.3 && w.x < 5.4 && w.y > 1.05 && w.y < 2.15) { c = pub ? vec3(1.1, .62, .22) : vec3(.6, .42, .26); if (up < .08) c = vec3(.16, .09, .05); else if (up < .45 + .4 * h && abs(fract(w.x / .1) - .5) < (up < .5 ? .36 : .15)) c = pub ? vec3(.3 * h, .22 * luck(n, 3.), .06) : mix(vec3(.8), wares(h), .5); }
+        else if (cafe && abs(w.x - 1.25) < .75 && abs(w.y - 1.7) < .45) c = vec3(.035) + .5 * step(.6, fract(w.y * 9.)) * step(luck(floor(w.y * 9.), floor(w.x * 14.) + a), .55);
+      }
+    }
   }
-  float k = (2.6 - p.z) * i.z; vec3 q = p + d * k; // the counter, and things to look at in the window
-  if (k > 0. && k < o && q.y < 1.05 && abs(q.x - 4.1) < 1.3) { c = mix(tone, vec3(.4, .3, .2), .6) * (q.y > .98 ? 1.6 : .7); o = k; }
-  k = (.45 - p.z) * i.z; q = p + d * k;
-  if (k > 0. && k < o && p.x < 6.) { float n = floor(q.x / .5), h = luck(n, a + 2.), f = abs(fract(q.x / .5) - .5); if (f < .2 + .25 * h && q.y < .75 + .5 * h) c = .85 * wares(h + .3) * (.6 + .4 * step(f, .16)); if (q.y < .55) c = vec3(.35, .3, .24); }
-  return c * vec3(1., .93, .8) * .62;
+  float k = (2.6 - p.z) * i.z; vec3 q = p + d * k; // the counter
+  if (k > 0. && k < o && !hair && !wear && q.y < 1.05 && abs(q.x - (cafe || pub || fry ? 3.6 : 4.1)) < (cafe || pub ? 1.7 : fry ? 2.6 : 1.3)) { c = mix(tone, vec3(.4, .3, .2), .6) * (q.y > .98 ? 1.6 : .7) * (pub || cafe ? .6 + .4 * step(.06, fract(q.x * 2.)) : 1.); o = k; }
+  k = (1.5 - p.z) * i.z; q = p + d * k; // chairs and tables in the middle of the room
+  if (k > 0. && k < o && p.x < 6.) {
+    float n = floor(q.x / 1.5), h = luck(n, a + 8.), x = (fract(q.x / 1.5) - .5) * 1.5;
+    if ((cafe || pub) && ((abs(q.y - .74) < .03 && abs(x) < .38) || (q.y < .74 && abs(x) < .03) || (q.y < .9 && abs(abs(x) - .56) < .03) || (abs(q.y - .46) < .03 && abs(abs(x) - .44) < .14))) c = vec3(.2, .12, .07) * (.7 + h);
+    if (hair && ((q.y > .5 && q.y < 1.05 && abs(x) < .27) || (q.y < .5 && abs(x) < .05))) c = vec3(.05, .05, .06);
+    if (wear && q.y < 1.35 && q.y > .5 && h > .35 && abs(x) < .5) c = wares(luck(floor(x / .07), n + a)) * .8;
+  }
+  k = (.45 - p.z) * i.z; q = p + d * k; // what stands in the window
+  if (k > 0. && k < o && p.x < 6.) {
+    if (full) { float n = floor(q.x / .5), h = luck(n, a + 2.), f = abs(fract(q.x / .5) - .5); if (f < .2 + .25 * h && q.y < .75 + .5 * h) c = .85 * (food ? vec3(.2 + .6 * luck(n, a), .45 * h + .15, .08) * (.6 + .8 * luck(floor(q.x / .08), floor(q.y / .08))) : wares(h + .3)) * (.6 + .4 * step(f, .16)); if (q.y < .55) c = vec3(.35, .3, .24); }
+    if (wear) { // dressed figures
+      float n = floor(q.x / 1.1), h = luck(n, a + 2.), x = abs((fract(q.x / 1.1) - .5) * 1.1), y = q.y - .25, w = y > 1.42 ? .0 : y > 1.1 ? .19 : y > .85 ? .13 : mix(h > .5 ? .3 : .17, .14, y / .85); if (h > .2) { if (length(vec2(x, (y - 1.58) * .8)) < .085 || (x < .045 && y > 1.38 && y < 1.55)) c = vec3(.8, .77, .72); else if (y > .32 && x < w) c = wares(luck(n, y > .88 ? a : a + 6.)) * (1.2 - x * 2.2); else if (y > 0. && y < .4 && abs(x - .07) < .035) c = vec3(.75, .7, .64); } if (q.y < .25) c = vec3(.6, .57, .52);
+    }
+  }
+  k = (.12 - p.z) * i.z; q = p + d * k;
+  if (desk && k > 0.) { vec2 u = vec2(q.x / .31, (q.y - .8) / .27), n = floor(u), f = fract(u); if (n.y >= 0. && n.y < 5. && mod(n.x, 7.) < 4.5 && f.x > .08 && f.x < .92 && f.y > .1 && f.y < .9) c = f.y > .42 ? vec3(.3, .42, .55) * (.6 + luck(n.x + a, n.y)) + vec3(.2, .1, 0.) * step(f.y, .6) : vec3(1.15); }
+  if (s == 9.) c = mix(vec3(.72, .72, .7) * (.7 + .5 * texture2D(grit, p.xy * .35 + a).r), c * .25, smoothstep(.62, .7, texture2D(grit, p.xy * .11 + a).g)); // nobody in it: whitened glass
+  return c * (pub ? vec3(1., .8, .55) * .9 : cafe ? vec3(1., .88, .7) : vec3(1., .95, .87)) * .66;
 }`)
       .replace('#include <map_fragment>', `
 // vCell: column, floors in the wall (or row), house number, sort of wall
-vec4 q = floor(vCell + .5); vec2 at = floor(vMapUv), in1 = fract(vMapUv); float col = q.x, row, two = floor(at.x / 2.), sort = luck(q.z, (q.w > .5 ? 0. : two) + 7.); if (q.w > .5) two = 0.; // one shop is the same all along
+vec4 q = floor(vCell + .5); vec2 at = floor(vMapUv), in1 = fract(vMapUv); float col = q.x, row, sort = luck(q.z, 7.); bool isShop = q.w > .5 && q.w < 1.5; if (isShop && at.y > .5) in1.y = .994; // for a shop: what it sells, which front
 if (q.w > 1.5) row = q.y;
-else if (at.y < .5) { if (q.w > .5) { row = 5.; col = floor(luck(q.z, two) * 4.) * 2. + mod(at.x, 2.); } else row = mod(at.x + q.z, 3.) < .5 ? 0. : 1.; }
+else if (isShop) { row = 5.; col = q.y * 2. + mod(at.x, 2.); }
+else if (at.y < .5) row = mod(at.x + q.z, 3.) < .5 ? 0. : 1.;
 else row = at.y > q.y - 1.5 ? 4. : at.y < 1.5 ? 2. : 3.;
 vec2 to = (vec2(col, 0.) + clamp(vec2(in1.x, 1. - in1.y), .006, .994) + vec2(0., row)) / 8.;
 vec2 gx = dFdx(vMapUv) / 8., gy = dFdy(vMapUv) / 8.;
 vec4 tx = textureGrad(map, to, vec2(gx.x, -gx.y), vec2(gy.x, -gy.y));
-bool isShop = row == 5. && q.w < 1.5, isRoof = q.w > 1.5 && row == 7. && col == 5.;
+bool isRoof = q.w > 1.5 && row == 7. && col == 5.;
 float isDoor = smoothstep(.1, .04, tx.a), who = luck(at.x + q.z * 3.1, at.y * 7.7 + q.z), down = luck(at.y + q.z, at.x * 5.3);
-vec3 paintOf = .06 + .5 * pow(isShop ? vec3(luck(q.z, two + 1.), luck(q.z, two + 2.), luck(q.z, two + 3.)) : vec3(luck(q.z, 1.), luck(q.z, 2.), luck(q.z, 3.)), vec3(2.2));
-if (isShop) { paintOf *= .5; paintOf = mix(vec3(dot(paintOf, vec3(.4, .45, .15))), paintOf, .5) * vec3(1.05, 1., .92); paintOf *= min(1., .1 / dot(paintOf, vec3(.3, .55, .15))); } // dark enough for pale letters
+vec3 paintOf = isShop ? vColor : .06 + .5 * pow(vec3(luck(q.z, 1.), luck(q.z, 2.), luck(q.z, 3.)), vec3(2.2));
 diffuseColor.rgb = tx.rgb * mix(vec3(1.), paintOf, isDoor);
+if (isShop && tx.a > .3 && tx.a < .5) diffuseColor.rgb *= mix(vec3(1.), vec3(.07, .075, .085), step(.45, luck(q.z, 12.))); // window frames, white or dark
 float tint = smoothstep(.72, .92, tx.a), glassy = tx.a > .12 && tx.a < .3 ? 1. : 0., bricks = (row < 5. && (col == 2. || (col == 3. && row < 2.))) || (row == 6. && col == 3.) || (row == 7. && (col == 2. || col == 4. || col == 7.)) ? smoothstep(.09, .03, abs(tx.a - .667)) : 0.;
 if (tint > .5 && vColor.r > vColor.b * 2.1 && vColor.r < .45 && !isRoof) bricks = tint; // a wall in the colour of brick is brick
 if (bricks > 0. && tint > 0.) tint *= 1. - bricks;
@@ -251,10 +294,10 @@ bump += fine.r * .006 * tint;
 if (isRoof) {
   // rows of tiles, each over the one below, some darker, some slipped, with moss low down on them
   vec2 u = vMapUv * vec2(4. / .21, 4. / .17); float line = floor(u.y); u.x += .5 * mod(line, 2.); vec2 n = vec2(floor(u.x), line), f = fract(u);
-  float h = luck(n.x * .37 + q.z, n.y * 1.7), slip = step(.985, h) * .3, e = fwidth(u.y), near_ = 1. - smoothstep(.25, .8, e);
+  float h = luck(n.x * .37 + q.z, n.y * 1.7), slip = step(.985, h) * .3, e = fwidth(u.y), near_ = 1. - smoothstep(.2, .55, max(e, fwidth(u.x)));
   float gap = max(1. - smoothstep(.02, .06 + fwidth(u.x), min(f.x, 1. - f.x)), 1. - smoothstep(.0, .13 + e, f.y - slip));
   float moss = smoothstep(.5, .72, texture2D(grit, on * .13 + q.z).g) * luck(q.z, 5.);
-  diffuseColor.rgb = vec3(.9) * mix(1., (.68 + .5 * h) * (1. - .62 * gap), near_ + (1. - near_) * .0) * (.6 + .5 * fine.r);
+  diffuseColor.rgb = vec3(.9) * mix(.74, (.68 + .5 * h) * (1. - .62 * gap), near_) * (.6 + .5 * fine.r);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .5, .25) * (.5 + fine.g), moss * .7);
   bump = (1. - f.y) * .02 * near_ + h * .004 * near_; tint = 1.;
 }
@@ -266,7 +309,7 @@ diffuseColor.rgb *= mix(worn, 1., glassy);
 if (glassy > .5) {
   vec3 d = vec3(dot(look, side_), look.y, -dot(look, out_)) / far, c; float bright = dot(tx.rgb, vec3(.33)), x = in1.x - .5;
   if (plainer > .5 || far > 140.) c = isShop ? vec3(.2, .17, .13) * (.6 + .8 * luck(floor(in1.x * 9.), floor(in1.y * 7.) + sort)) : vec3(.07, .075, .085) + .3 * step(.7, who) * step(down, in1.y);
-  else if (isShop) c = shop(vec3((1. - (mod(at.x, 2.) + in1.x) * .5) * 6., in1.y * 3., 0.), d, sort * 97.);
+  else if (isShop) c = shop(vec3((1. - (mod(at.x, 2.) + in1.x) * .5) * 6., in1.y * 3., 0.), d, sort * 97., q.x);
   else {
     c = room(vec3((1. - in1.x) * 3., in1.y * 2.9, 0.), d, vec3(3., 2.6, 3. + 2. * down), q.z + at.y, at.x + 1.);
     // curtains, a blind, or a net over the lower half
@@ -281,7 +324,7 @@ if (glassy > .5) {
   seen = mix(c * smoothstep(.0, .035, bright), tx.rgb * .5, smoothstep(.12, .3, bright));
   diffuseColor.rgb = vec3(.012);
 }`)
-      .replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vec3(min(1., max(vColor.r, max(vColor.g, vColor.b)) + .35)), vColor, tint);')
+      .replace('#include <color_fragment>', 'if (!isShop) diffuseColor.rgb *= mix(vec3(min(1., max(vColor.r, max(vColor.g, vColor.b)) + .35)), vColor, tint);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = shine;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if (close > 0. && plainer < .5) { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(bump) * r1 + dFdy(bump) * r2); normal = normalize(abs(det) * normal + g * close); }`)

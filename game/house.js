@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { col, cols, mix } from './paint.js';
 import { STYLE, CELL, PLAIN, SHOP, SINGLE } from './walls.js';
 import { hash } from './signs.js';
+import { dress, SORT } from './shops.js';
 
 const WALLS = {
   regency: cols('#efe6cf', '#f2ead6', '#eadfc3', '#f3eee0', '#f0e3c2', '#f1ece2'),
@@ -25,7 +26,7 @@ const BOARD = cols('#1d2a3a', '#23302a', '#3a1f22', '#26272b', '#2b2438');
 const TRIM = col('#f1ece0'), IRON = col('#23272a'), COPPER = col('#5f8f86'), POT = col('#9c6a53'), BRICK = col('#7f5c4e');
 const FLOOR = { regency: 3.5, crescent: 3.2, pavilion: 4.6, church: 1e9 };
 const BOARDS = cols('#23272a', '#8f2f2a', '#c9972c', '#2f5a46'), LEAFY = col('#4c6a34'), CRATE = col('#8a6a45');
-const AWNING = cols('#7d2c2c', '#24483f', '#23395a', '#d9cfb8', '#c08a2c');
+const CHALK = col('#e9e4d6'), GLASS = col('#1d262d'), PANEL = col('#141c30'), LAMP = col('#2a2d30'), BRASS = col('#b9a26a'), FRUIT = cols('#b8322c', '#d98a1e', '#5f8a2c', '#d9b930', '#7a2f4a'), WOOD = col('#7a5538'), RIDGE = cols('#7d4635', '#5a5552', '#8a5540');
 
 // a wall from a to c, its outside to the right of someone looking from c to a
 function face(W, ax, az, cx, cz, y0, y1, u0, u1, v0, v1, color, low = 0.8) {
@@ -60,8 +61,9 @@ function pipe(S, x, z, d, n, y0, y1, r, color) {
 const strip = (S, a, b, w, c) => { const q = [a, b, [b[0] + w[0], b[1] + w[1], b[2] + w[2]], [a[0] + w[0], a[1] + w[1], a[2] + w[2]]]; S.quad(...q, c), S.quad(...q.reverse(), c); };
 const DISH = col('#7b7f82'), STEEL = col('#8f9498'), PIPE = cols('#23272a', '#d9d6cc', '#3a3d40', '#6b5a4c'), ALARM = cols('#d8b32a', '#e8e8e4', '#2b57a0', '#b8322c');
 
-// signs: the names on it, each [building, wall, how far along in hundredths, 0 for a shop's board or 1 for letters on the wall, name]
-export function house({ W, S, F, T, letters }, { b, p, side, lo, hi, look, shop, tall, ground, signs = [] }) {
+// signs: the names on it, each [building, wall, how far along in hundredths, 0 for a shop's board or 1 for letters on the wall, name,
+// what it sells: a number from shops.js]
+export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look, shop, tall, ground, signs = [] }) {
   const N = p.length, color = WALLS[look][mix(b * 31 + 7, WALLS[look].length)], seed = mix(b, 251), base = lo - 0.2, top = Math.max(lo + tall, hi + (look === 'hut' ? 1.7 : shop ? 3.4 : 1.8));
   let area = 0;
   const L = p.map((a, i) => { const q = p[(i + 1) % N]; area += (a[0] * q[1] - q[0] * a[1]) / 2; return Math.hypot(q[0] - a[0], q[1] - a[1]); });
@@ -91,21 +93,33 @@ export function house({ W, S, F, T, letters }, { b, p, side, lo, hi, look, shop,
       const ends = [0, ...boards.slice(1).map((s, k) => ((s[2] + boards[k][2]) / 200) * l), l];
       for (let k = 1; k < ends.length - 1; k++) ends[k] = Math.max(ends[k - 1] + 2.4, Math.min(ends[k], l - 2.4 * (ends.length - 1 - k)));
       for (let k = 0; k + 1 < ends.length; k++) {
-        const [e, f] = [ends[k], ends[k + 1]], name = boards[k]?.[4], units = Math.max(1, Math.round((f - e) / 6)), P = t => [a[0] + d[0] * t, a[1] + d[1] * t], parts = Math.max(1, Math.min(Math.floor((f - e) / 4), Math.ceil(Math.abs(level(f) - level(e)) / 0.45)));
+        const [e, f] = [ends[k], ends[k + 1]], name = boards[k]?.[4], D = dress(name, boards[k]?.[5], b * 3 + k), units = Math.max(1, Math.round((f - e) / 6)), P = t => [a[0] + d[0] * t, a[1] + d[1] * t], parts = Math.max(1, Math.min(Math.floor((f - e) / 4), Math.ceil(Math.abs(level(f) - level(e)) / 0.45)));
         let sign = null;
         for (let j = 0; j < parts; j++) {
           const g = e + ((f - e) * j) / parts, h = e + ((f - e) * (j + 1)) / parts, y = Math.max(level(g), level(h)) - 0.12, up = floors > 1 ? y + high : top, wide = Math.max(1, Math.round(units / parts));
-          steps.push([g, h, y, up]);
-          W.tag = [front, floors, name ? hash(name) % 251 : signs[0] ? hash(signs[0][4]) % 251 : seed, SHOP];
-          face(W, ...P(g), ...P(h), y, up, 0, wide * 2, 0, 1, color);
+          steps.push([g, h, y, up, D]);
+          W.tag = [D.kind, D.front, D.seed, SHOP];
+          face(W, ...P(g), ...P(h), y, up, 0, wide * 2, 0, 1, D.paint, 0.9);
+          shopfront(W, S, a, d, n, g, h, y, up, D, j === 0, j === parts - 1, !!name);
           W.tag = [front, floors, seed, PLAIN];
           if (floors > 1) face(W, ...P(g), ...P(h), up, top, 0, Math.max(1, Math.round((h - g) / 3)), 1, floors, color, 0.9);
           W.tag = [...CELL.blank, seed, SINGLE];
           if (y > base) face(W, ...P(g), ...P(h), base, y, 0, 0.3, 0, 0.1, color, 0.7);
-          if (j === parts >> 1) sign = [(g + h) / 2, y + (up - y) * 0.845, h - g, Math.min(0.34, (up - y) * 0.1)];
+          if (j === parts >> 1) sign = [(g + h) / 2, y + (up - y) * 0.845, h - g, Math.min(0.34, (up - y) * 0.105)];
         }
         // read from outside, the wall runs from its far end to its near one
-        if (name) letters.write(T, name, [a[0] + d[0] * sign[0] + n[0] * 0.05, sign[1], a[1] + d[1] * sign[0] + n[1] * 0.05], [-d[0], -d[1]], n, sign[3], sign[2] * 0.86, letters.color(name));
+        if (name) letters.write(T, name, [a[0] + d[0] * sign[0] + n[0] * (BOARD_OUT + 0.02), sign[1], a[1] + d[1] * sign[0] + n[1] * (BOARD_OUT + 0.02)], [-d[0], -d[1]], n, sign[3], sign[2] * 0.84, D.ink);
+        // a sign that hangs out over the pavement; a pub's has its name on it
+        if (D.blade && floors > 1 && f - e > 3.4) {
+          const pub = D.kind === SORT.pub, t = mix(D.seed, 2) ? e + 0.35 : f - 0.35, [w, h] = pub ? [0.95, 1.15] : [0.62, 0.62], up = steps.at(-1)[3] + (pub ? 0.5 : 0.12), Q = (o, y, s) => [a[0] + d[0] * (t + s * 0.035) + n[0] * o, y, a[1] + d[1] * (t + s * 0.035) + n[1] * o];
+          for (const s of [1, -1]) {
+            const q = [Q(0.2, up, s), Q(0.2 + w, up, s), Q(0.2 + w, up + h, s), Q(0.2, up + h, s)], i = [Q(0.25, up + 0.05, s * 1.3), Q(0.15 + w, up + 0.05, s * 1.3), Q(0.15 + w, up + h - 0.05, s * 1.3), Q(0.25, up + h - 0.05, s * 1.3)];
+            S.quad(...(s < 0 ? q.reverse() : q), pub ? TRIM : D.ink), W.tag = [D.kind, D.front, D.seed, SHOP];
+            { const N = [d[0] * s, d[1] * s], V = s < 0 ? i.reverse() : i; for (const j of [0, 1, 2, 0, 2, 3]) W.v(...V[j], N[0], 0, N[1], D.paint, 1, j === 1 || j === 2 ? 1 : 0, j > 1 ? 0.95 : 0.82); }
+            if (name && pub) { const N = [d[0] * s, d[1] * s], m = Q(0.2 + w / 2, up + h / 2, s * 1.8); letters.write(T, name, m, [N[1], -N[0]], N, 0.2, w - 0.16, D.ink); }
+          }
+          strip(S, Q(0, up + h + 0.04, 0), Q(0.25 + w, up + h + 0.04, 0), [0, 0.045, 0], IRON);
+        }
       }
     } else face(W, ...a, ...q, base, top, 0, bays, 0, floors, color);
     for (const s of mine) if (s[3] === 1 && bays) {
@@ -136,34 +150,48 @@ export function house({ W, S, F, T, letters }, { b, p, side, lo, hi, look, shop,
     if (!faces || l < 3) continue;
     if (shop) {
       for (const [g, h, y, up] of steps) shelf(S, a, d, n, g, h, y + (up - y) * 0.98, 0.18, 0.35, TRIM);
-      for (let t = 0.3, k = 0; t + 2.6 < l; t += 6, k++)
-        if (mix(b + k * 7, 5) < 2) { // an awning, let down over the pavement
-          const c = AWNING[mix(b + k, AWNING.length)], w = Math.min(4.6, l - t - 0.3), P = (s, o, y) => [a[0] + d[0] * s + n[0] * o, y, a[1] + d[1] * s + n[1] * o], [, , y0, up] = steps.find(s => t + w / 2 <= s[1]) || steps.at(-1), y = y0 + (up - y0) * 0.76;
-          for (const f of [[P(t + w, 1.5, y - 0.55), P(t, 1.5, y - 0.55), P(t, 0.05, y), P(t + w, 0.05, y)], [P(t, 0.05, y), P(t, 1.5, y - 0.55), P(t + w, 1.5, y - 0.55), P(t + w, 0.05, y)], [P(t + w, 1.5, y - 0.8), P(t, 1.5, y - 0.8), P(t, 1.5, y - 0.55), P(t + w, 1.5, y - 0.55)]]) S.quad(...f, c);
+      for (const [g, h, y0, up, D] of steps) if (D.awning && h - g > 2.4) {
+        // an awning, let down over the pavement: plain, or in stripes with a cut edge
+        const w = Math.min(7, h - g - 0.5), t = (g + h - w) / 2, y = y0 + (up - y0) * 0.755, m = D.striped ? Math.max(4, Math.min(9, Math.round(w / 0.5))) : 1, P = (s, o, y) => [a[0] + d[0] * s + n[0] * o, y, a[1] + d[1] * s + n[1] * o];
+        for (let k = 0; k < m; k++) {
+          const u = t + (w * k) / m, v = t + (w * (k + 1)) / m, c = k % 2 ? CHALK : D.awning, f = [P(v, 1.3, y - 0.5), P(u, 1.3, y - 0.5), P(u, 0.1, y), P(v, 0.1, y)], e = [P(v, 1.3, y - (k % 2 ? 0.7 : 0.74)), P(u, 1.3, y - (k % 2 ? 0.7 : 0.74)), P(u, 1.3, y - 0.5), P(v, 1.3, y - 0.5)];
+          S.quad(...f, c), S.quad(...e, c), S.quad(...f.reverse(), c, 0.55);
         }
+      }
     }
-    if (shop) for (let t = 1.1, k = 0; t < l - 0.8; t += 3.1, k++) {
+    if (shop && !light) for (let t = 1.1, k = 0; t < l - 0.8; t += 3.1, k++) {
       // what shops put outside: boards, tubs with plants, bins, crates
-      const id = mix(b * 13 + k * 5, 9), P = o => [a[0] + d[0] * t + n[0] * o, level(t), a[1] + d[1] * t + n[1] * o], at = (o, w, h, z, c, up = 0) => { const q = P(o); S.box(q[0], q[1] + up, q[2], w, h, z, c); };
-      if (id === 0) at(0.9, 0.5, 0.95, 0.5, BOARDS[mix(b + k, 4)]), at(0.9, 0.52, 0.06, 0.52, TRIM, 0.95);
-      if (id === 1 || id === 2) at(0.45, 0.6, 0.45, 0.6, POT), at(0.45, 0.62, 0.65, 0.62, LEAFY, 0.42);
-      if (id === 3) at(0.6, 0.5, 1.05, 0.5, IRON), at(0.6, 0.56, 0.1, 0.56, COPPER, 1.05);
-      if (id === 4) at(0.5, 1, 0.35, 0.5, CRATE), at(0.5, 0.9, 0.12, 0.42, BOARDS[mix(b + k, 4)], 0.33);
+      const D = (steps.find(s => t <= s[1]) || steps.at(-1))[4], id = mix(b * 13 + k * 5, 9), P = (o, s = 0) => [a[0] + d[0] * (t + s) + n[0] * o, level(t), a[1] + d[1] * (t + s) + n[1] * o], at = (o, w, h, z, c, up = 0, s = 0) => { const q = P(o, s); S.box(q[0], q[1] + up, q[2], w, h, z, c); };
+      if ((D.kind === SORT.cafe || D.kind === SORT.pub) && id < 6 && t + 1 < l) {
+        // a table and two chairs
+        at(0.75, 0.06, 0.7, 0.06, IRON), at(0.75, 0.6, 0.04, 0.6, id % 2 ? WOOD : STEEL, 0.7);
+        for (const s of [-0.62, 0.62]) at(0.75, 0.36, 0.05, 0.36, id % 2 ? WOOD : IRON, 0.42, s), at(0.75, Math.abs(d[0]) * 0.05 + Math.abs(d[1]) * 0.36, 0.88, Math.abs(d[1]) * 0.05 + Math.abs(d[0]) * 0.36, id % 2 ? WOOD : IRON, 0, s * 1.28);
+      } else if (D.kind === SORT.grocer && id < 6) {
+        // fruit and vegetables in crates
+        for (let s = 0; s < 2; s++) at(0.45, 0.62, 0.5, 0.62, CRATE, 0, s * 0.66), at(0.45, 0.54, 0.12, 0.54, FRUIT[mix(b + k * 3 + s, 5)], 0.48, s * 0.66);
+      } else if (id === 0 || (id === 5 && D.kind === SORT.takeaway)) at(0.9, 0.5, 0.95, 0.5, BOARDS[mix(b + k, 4)]), at(0.9, 0.52, 0.06, 0.52, TRIM, 0.95);
+      else if (id === 1 || id === 2 || (id === 6 && D.kind === SORT.gifts)) at(0.45, 0.5, 0.45, 0.5, mix(b + k, 2) ? POT : IRON), at(0.45, 0.52, 0.55, 0.52, LEAFY, 0.42);
+      else if (id === 3) at(0.6, 0.5, 1.05, 0.5, IRON), at(0.6, 0.56, 0.1, 0.56, COPPER, 1.05);
+      else if (id === 4 && D.kind === SORT.gifts) at(0.5, 1, 0.35, 0.5, CRATE), at(0.5, 0.9, 0.12, 0.42, FRUIT[mix(b + k, 5)], 0.33);
     }
     const from = shop ? 1 : 0;
     if (look === 'regency' || look === 'crescent' || look === 'metropole') {
       shelf(S, a, d, n, 0, l, top - 0.75, 0.32, 0.5, look === 'crescent' ? TRIM : color === undefined ? TRIM : color);
+      // over a shop the balcony is above the boards, wherever on the hill they are
+      const deck = shop && steps.length ? Math.max(...steps.map(s => s[3])) + 0.42 : base + high;
       // bows, one to a house, all the way up
       const count = Math.max(1, Math.round(l / 6.4)), step = l / count, w = Math.min(3.9, step * 0.62), bow = l > 4.4 && floors > 2 && (look !== 'regency' || mix(b * 3 + 1, 5) < 4);
       if (bow)
         for (let k = 0; k < count; k++) {
           const m = step * (k + 0.5) + (step - w) * 0.18, y1 = base + high * (floors - 1), O = [0, 0.75, 1.02, 0.75, 0], pt = O.map((o, j) => { const t = m - w / 2 + w * [0, 0.2, 0.5, 0.8, 1][j]; return [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o]; });
           W.tag = [...CELL.bow, seed, SINGLE];
-          for (let j = 0; j < 4; j++) face(W, ...pt[j], ...pt[j + 1], base + from * high, y1, 0, 1, from, floors - 1, color);
+          for (let j = 0; j < 4; j++) face(W, ...pt[j], ...pt[j + 1], from ? deck - 0.1 : base, y1, 0, 1, from, floors - 1, color);
           for (let j = 1; j < 3; j++) S.tri([pt[0][0], y1, pt[0][1]], [pt[4][0], y1, pt[4][1]], [pt[j][0], y1, pt[j][1]], LEAD), S.tri([pt[4][0], y1, pt[4][1]], [pt[j + 1][0], y1, pt[j + 1][1]], [pt[j][0], y1, pt[j][1]], LEAD);
+          // a moulding round the top of it
+          for (let j = 0; j < 4; j++) { const g = (v, o) => [v[0] + n[0] * o, v[1] + n[1] * o], [u, v] = [g(pt[j], 0.12), g(pt[j + 1], 0.12)], Q = (v, y) => [v[0], y, v[1]]; S.quad(Q(v, y1 - 0.1), Q(u, y1 - 0.1), Q(u, y1 + 0.14), Q(v, y1 + 0.14), TRIM), S.quad(Q(v, y1 + 0.14), Q(u, y1 + 0.14), Q(pt[j], y1 + 0.02), Q(pt[j + 1], y1 + 0.02), TRIM), S.quad(Q(pt[j + 1], y1 - 0.16), Q(pt[j], y1 - 0.16), Q(u, y1 - 0.1), Q(v, y1 - 0.1), TRIM, 0.6); }
         }
       // the first floor balcony, with a hood over some
-      const y = base + high, o = bow ? 1.75 : 1.15, A = [a[0] + d[0] * 0.15, a[1] + d[1] * 0.15], B = [q[0] - d[0] * 0.15, q[1] - d[1] * 0.15], out = v => [v[0] + n[0] * o, v[1] + n[1] * o];
+      const y = deck, o = bow ? 1.75 : 1.15, A = [a[0] + d[0] * 0.15, a[1] + d[1] * 0.15], B = [q[0] - d[0] * 0.15, q[1] - d[1] * 0.15], out = v => [v[0] + n[0] * o, v[1] + n[1] * o];
       shelf(S, a, d, n, 0.15, l - 0.15, y - 0.16, 0.16, o, TRIM);
       rail(F, ...out(A), ...out(B), y, y, 1.02, IRON, ...BALCONY, 3.2);
       rail(F, ...A, ...out(A), y, y, 1.02, IRON, ...BALCONY, 3.2), rail(F, ...B, ...out(B), y, y, 1.02, IRON, ...BALCONY, 3.2);
@@ -181,16 +209,82 @@ export function house({ W, S, F, T, letters }, { b, p, side, lo, hi, look, shop,
           const m = step * (k + (seed % 2 ? 0.36 : 0.64)), y0 = shop ? upTo(m, 1) : base + from * high, y1 = (shop ? upTo(m, tallBay) : base + tallBay * high) - 0.1, o = 0.8, pt = [[0, 0], [0.24, o], [0.76, o], [1, 0]].map(([t, e]) => [a[0] + d[0] * (m - w / 2 + w * t) + n[0] * e, a[1] + d[1] * (m - w / 2 + w * t) + n[1] * e]);
           W.tag = [look === 'suburb' ? 4 : look === 'brick' ? 3 : 2, 6, seed, SINGLE];
           for (let j = 0; j < 3; j++) face(W, ...pt[j], ...pt[j + 1], y0, y1, j === 1 ? 0 : 0.2, j === 1 ? 1 : 0.8, from, tallBay, color);
-          const e = pt.map(v => [v[0], y1, v[1]]), c = [a[0] + d[0] * m, y1 + 0.55, a[1] + d[1] * m], rc = look === 'suburb' ? TILE[0] : SLATE[0];
-          for (let j = 0; j < 3; j++) S.tri(e[j + 1], e[j], c, rc);
+          const rc = look === 'suburb' || look === 'brick' ? TILE[mix(b * 13 + 5, TILE.length)] : SLATE[mix(b * 13 + 5, SLATE.length)];
+          bayRoof(W, S, [a[0] + d[0] * m, a[1] + d[1] * m], d, n, w, o, y1, look !== 'suburb' && look !== 'brick' && mix(b * 23 + 1, 3) === 0, Math.min(0.85, tallBay < floors ? high * 0.26 : 0.6), rc, seed);
         }
     } else if (look === 'flats' && floors > 3) for (let f = 1; f < floors; f += 1) if (mix(b, 2)) shelf(S, a, d, n, 0.4, l - 0.4, base + f * high - 0.1, 0.14, 0.9, TRIM);
   }
-  roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N });
+  roofs({ W, S, light }, { b, p, L, area, look, top, color, main, seed, N, side, shop });
 }
 const longest = (L, short) => L.reduce((m, l, i) => (short ? l < L[m] : l > L[m]) ? i : m, 0);
 
-function roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N }) {
+
+const BOARD_OUT = 0.13;
+// what stands out from a shop's front: posts at its ends, the board with its name, and a moulding or lamps over that
+function shopfront(W, S, a, d, n, g, h, y, up, D, first, last, named) {
+  const H = up - y, lo = y + H * 0.745, post = D.chain ? 0.1 : 0.2, c = D.front === 0 || D.front === 3 ? D.paint : TRIM, P = (t, o, y) => [a[0] + d[0] * t + n[0] * o, y, a[1] + d[1] * t + n[1] * o];
+  if (h - g < 1.5) return;
+  shelf(S, a, d, n, g + 0.02, h - 0.02, lo, H * 0.235, BOARD_OUT, D.paint);
+  // the paint itself comes from the plain part of the shop's own picture: other things that are green are drawn as leaves
+  const skin = (t0, t1, y0, y1, o) => { W.tag = [D.kind, D.front, D.seed, SHOP]; face(W, ...[t0, t1].flatMap(t => [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o]), y0, y1, 0, 1, 0.82, 0.95, D.paint, 1); };
+  skin(g + 0.02, h - 0.02, lo, lo + H * 0.235, BOARD_OUT + 0.004);
+  if (!D.chain) { // a thin line round the board, and round a panel in it if there is no name
+    const line = (t0, t1, y, w) => S.quad(P(t1, BOARD_OUT + 0.012, y), P(t0, BOARD_OUT + 0.012, y), P(t0, BOARD_OUT + 0.012, y + w), P(t1, BOARD_OUT + 0.012, y + w), D.ink, 0.75), i = named ? 0.05 : 0.11;
+    if (D.front !== 1 || !named) { line(g + 0.1, h - 0.1, lo + H * i * 0.5, 0.022), line(g + 0.1, h - 0.1, lo + H * (0.225 - i * 0.5), 0.022); if (!named) line(g + 0.1, g + 0.122, lo + H * i * 0.5, H * (0.225 - i) + 0.022), line(h - 0.122, h - 0.1, lo + H * i * 0.5, H * (0.225 - i) + 0.022); }
+  }
+  for (const [on, t] of [[first, g], [last, h - post]]) if (on) {
+    shelf(S, a, d, n, t, t + post, y, H * 0.745, 0.09, c);
+    if (c === D.paint) skin(t, t + post, y, lo, 0.094);
+    if (!D.chain) shelf(S, a, d, n, t - 0.02, t + post + 0.02, lo - 0.06, H * 0.27, 0.22, c);
+  }
+  if (D.lamps) for (let k = 0, m = Math.max(2, Math.round((h - g) / 1.7)); k < m; k++) { // lamps on bent arms
+    const t = g + ((h - g) * (k + 0.5)) / m, Y = y + H + 0.16;
+    strip(S, P(t, 0.3, Y), P(t, 0.55, Y + 0.12), [0, 0.03, 0], LAMP);
+    const q = [P(t - 0.08, 0.52, Y), P(t + 0.08, 0.52, Y), P(t + 0.08, 0.68, Y), P(t - 0.08, 0.68, Y)], z = P(t, 0.58, Y + 0.14);
+    for (let j = 0; j < 4; j++) S.tri(q[(j + 1) % 4], q[j], z, BRASS);
+  }
+}
+// a flat piece of roof with rows of tiles on it: any three or four corners, in either order
+function tiled(W, seed, color, q) {
+  const [a, c, e] = q;
+  let x = (c[1] - a[1]) * (e[2] - a[2]) - (c[2] - a[2]) * (e[1] - a[1]), y = (c[2] - a[2]) * (e[0] - a[0]) - (c[0] - a[0]) * (e[2] - a[2]), z = (c[0] - a[0]) * (e[1] - a[1]) - (c[1] - a[1]) * (e[0] - a[0]);
+  const l = (Math.hypot(x, y, z) || 1) * (y < 0 ? -1 : 1), flip = y < 0;
+  (x /= l), (y /= l), (z /= l);
+  const f = Math.hypot(x, z) || 1, T = v => [((v[0] - a[0]) * -z + (v[2] - a[2]) * x) / f / 4 + 9, (v[1] - a[1]) / f / 4 + 9];
+  W.tag = [...CELL.tiles, seed, SINGLE];
+  for (let i = 1; i + 1 < q.length; i++) for (const j of flip ? [0, i + 1, i] : [0, i, i + 1]) W.v(...q[j], x, y, z, color, 1, ...T(q[j]));
+}
+// over a bay window: tiles on three sides, or flat lead inside a low moulding
+function bayRoof(W, S, c, d, n, w, o, y, flat, high, color, seed) {
+  const P = (t, e, h) => [c[0] + d[0] * t + n[0] * e, h, c[1] + d[1] * t + n[1] * e], over = flat ? 0.1 : 0.16, edge = [[-w / 2 - over, 0], [-w * 0.26 - over * 0.5, o + over], [w * 0.26 + over * 0.5, o + over], [w / 2 + over, 0]], low = edge.map(q => P(...q, y - 0.05)), rim = edge.map(q => P(...q, y + (flat ? 0.2 : 0.07)));
+  for (let j = 0; j < 3; j++) S.quad(low[j + 1], low[j], rim[j], rim[j + 1], TRIM);
+  S.quad(low[0], low[1], low[2], low[3], TRIM, 0.6);
+  if (flat) { const t = edge.map(q => P(q[0] * 0.93, q[1] * 0.9, y + 0.2)), b = edge.map(q => P(q[0] * 0.93, q[1] * 0.9, y + 0.12)); for (let j = 0; j < 3; j++) S.quad(rim[j + 1], rim[j], t[j], t[j + 1], TRIM); return S.quad(b[3], b[2], b[1], b[0], LEAD); }
+  const m = [P(-w * 0.24, 0.02, y + high), P(w * 0.24, 0.02, y + high)];
+  tiled(W, seed, color, [rim[0], rim[1], m[0]]), tiled(W, seed, color, [rim[1], rim[2], m[1], m[0]]), tiled(W, seed, color, [rim[2], rim[3], m[1]]);
+  S.quad(P(w * 0.26, 0.03, y + high - 0.02), P(w * 0.26, 0.03, y + high + 0.12), P(-w * 0.26, 0.03, y + high + 0.12), P(-w * 0.26, 0.03, y + high - 0.02), LEAD);
+}
+// what is on a sloping side: windows in the roof, a dormer, or panels for electricity. a, c: its lower edge; e, f: its ridge, e over c
+function onSlope(W, S, a, c, e, f, { b, look, color, roof, seed, front, shop }) {
+  const l = Math.hypot(c[0] - a[0], c[2] - a[2]), high = e[1] - a[1], run = Math.hypot((e[0] + f[0] - a[0] - c[0]) / 2, (e[2] + f[2] - a[2] - c[2]) / 2), id = mix(b * 37 + (front ? 5 : 0), 24);
+  if (l < 3.6 || high < 1.3 || run < 2) return;
+  const at = (t, h, up = 0) => { const u = [0, 1, 2].map(i => a[i] + (c[i] - a[i]) * t), v = [0, 1, 2].map(i => f[i] + (e[i] - f[i]) * t), g = u.map((x, i) => x + (v[i] - x) * h); return [g[0], g[1] + up, g[2]]; };
+  let r = (t0, t1, h0, h1, up, k) => { const q = [at(t0, h0, up), at(t1, h0, up), at(t1, h1, up), at(t0, h1, up)], y = (q[1][2] - q[0][2]) * (q[2][0] - q[0][0]) - (q[1][0] - q[0][0]) * (q[2][2] - q[0][2]); S.quad(...(y < 0 ? q.reverse() : q), k); };
+  if (id < 7) for (let k = 0, n = id < 2 && l > 5 ? 2 : 1; k < n; k++) { const m = n > 1 ? 0.3 + k * 0.4 : 0.35 + (id % 3) * 0.12, w = 0.42 / l; r(m - w, m + w, 0.4, 0.68, 0.05, LAMP), r(m - w * 0.82, m + w * 0.82, 0.43, 0.65, 0.07, GLASS); }
+  else if (id < 9 && look === 'suburb' && l > 5) for (let k = 0; k < 4; k++) r(0.22 + k * 0.14, 0.35 + k * 0.14, 0.2, 0.75, 0.1, PANEL);
+  else if (id > 20 && high > 1.7 && (look !== 'suburb' || !front)) {
+    // a dormer: a small room that stands out of the roof, with a flat lead top
+    const w = 0.85 / l, m = 0.5, y = a[1] + high * 0.8, B = [at(m - w, 0.22), at(m + w, 0.22)], R = [at(m - w, 0.8), at(m + w, 0.8)], up = v => [v[0], y, v[2]], out = v => { const n = [(R[0][0] - B[0][0]) / run, (R[0][2] - B[0][2]) / run]; return [v[0] - n[0] * 0.3, y, v[2] - n[1] * 0.3]; };
+    const x = B[1][0] - B[0][0], z = B[1][2] - B[0][2], s = x * (R[0][2] - B[0][2]) - z * (R[0][0] - B[0][0]) > 0, [u, v] = s ? [1, 0] : [0, 1]; // which way round
+    W.tag = [2, 6, seed, SINGLE];
+    face(W, B[v][0], B[v][2], B[u][0], B[u][2], B[0][1], y, 0.06, 0.94, 0.08, 0.9, color, 1);
+    S.tri(B[u], up(B[u]), R[u], LEAD, 0.8), S.tri(up(B[v]), B[v], R[v], LEAD, 0.8), S.tri(up(B[u]), B[u], R[u], LEAD, 0.8), S.tri(B[v], up(B[v]), R[v], LEAD, 0.8);
+    const T = [out(up(B[u])), out(up(B[v])), [R[v][0], y + 0.02, R[v][2]], [R[u][0], y + 0.02, R[u][2]]], low = T.slice(0, 2).map(v => [v[0], v[1] - 0.14, v[2]]), ny = (T[1][2] - T[0][2]) * (T[2][0] - T[0][0]) - (T[1][0] - T[0][0]) * (T[2][2] - T[0][2]);
+    S.quad(...(ny > 0 ? T : [...T].reverse()), LEAD);
+    S.quad(low[0], low[1], T[1], T[0], TRIM), S.quad(low[1], low[0], T[0], T[1], TRIM);
+  }
+}
+function roofs({ W, S, light }, { b, p, L, area, look, top, color, main, seed, N, side, shop }) {
   const pitched = ['terrace', 'cream', 'brick', 'suburb', 'hut', 'church', 'shed'].includes(look), tiles = look === 'suburb' || look === 'brick' ? TILE : SLATE, roof = pitched ? tiles[mix(b * 13 + 5, tiles.length)] : FLAT[mix(b, FLAT.length)];
   const slope = (...q) => { // a sloping side, with rows of tiles on it
     W.tag = [...CELL.tiles, seed, SINGLE];
@@ -202,6 +296,29 @@ function roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N }) {
     W.tag = [...(look === 'brick' ? CELL.brickwork : CELL.blank), seed, SINGLE];
     const x = c[2] - a[2], z = a[0] - c[0], l = -Math.hypot(x, z) || 1;
     for (const q of [a, c, m]) W.v(...q, x / l, 0, z / l, color, 1, 0.3, 0.3);
+  };
+  // a roof with its ridge from m0 to m1 over the walls A to B and D to E. open0, open1: nobody lives against that end
+  const pitch = (A, B, D, E, m0, m1, open1, open0, wide, front) => {
+    const home = look === 'terrace' || look === 'cream' || look === 'brick' || look === 'suburb', long = Math.hypot(m1[0] - m0[0], m1[2] - m0[2]), hip = Math.min(wide * 0.42, long * 0.4), to = (u, v, k) => [u[0] + ((v[0] - u[0]) * k) / (long || 1), u[1], u[2] + ((v[2] - u[2]) * k) / (long || 1)];
+    // houses on the edge of town mostly slope at their open ends too
+    const [h0, h1] = [open0, open1].map(o => o && look === 'suburb' && long > wide * 0.55 && !shop && mix(b * 29, 4) > 0), r0 = h0 ? to(m0, m1, hip) : m0, r1 = h1 ? to(m1, m0, hip) : m1;
+    if (h0 || h1) tiled(W, seed, roof, [B, A, r0, r1]), tiled(W, seed, roof, [E, D, r1, r0]);
+    else slope(B, A, m0, m1), slope(E, D, m1, m0);
+    h1 ? tiled(W, seed, roof, [D, B, r1]) : gable(D, B, m1);
+    h0 ? tiled(W, seed, roof, [A, E, r0]) : gable(A, E, m0);
+    if (!home) return;
+    // tiles along the ridge and the hips; where houses join, the wall between them comes up through the roof
+    const c = RIDGE[mix(b * 13 + 5, RIDGE.length)], nx = ((m1[2] - m0[2]) / (long || 1)) * 0.15, nz = (-(m1[0] - m0[0]) / (long || 1)) * 0.15;
+    for (const s of [1, -1]) { const q = [[r0[0] + nx * s, r0[1] - 0.05, r0[2] + nz * s], [r1[0] + nx * s, r1[1] - 0.05, r1[2] + nz * s], [r1[0], r1[1] + 0.07, r1[2]], [r0[0], r0[1] + 0.07, r0[2]]]; S.quad(...(s > 0 ? q.reverse() : q), c); }
+    const cap = (u, v, w, h, k) => { const l = Math.hypot(v[0] - u[0], v[2] - u[2]) || 1, x = (-(v[2] - u[2]) / l) * w, z = ((v[0] - u[0]) / l) * w, q = [[u[0] - x, u[1] + h, u[2] - z], [v[0] - x, v[1] + h, v[2] - z], [v[0] + x, v[1] + h, v[2] + z], [u[0] + x, u[1] + h, u[2] + z]]; S.quad(...[...q].reverse(), k); return q; };
+    for (const [h, open, r, u, v] of [[h1, open1, r1, B, D], [h0, open0, r0, E, A]]) for (const w of [u, v]) {
+      if (h) { cap(w, r, 0.09, 0.05, c); continue; }
+      if ((open && look === 'suburb') || (!open && r === r0) || light) continue; // the house next door draws the other one
+      const q = cap(w, r, 0.13, 0.2, look === 'suburb' ? c : LEAD), low = q.map(v => [v[0], v[1] - 0.24, v[2]]);
+      S.quad(low[0], low[1], q[1], q[0], BRICK), S.quad(low[2], low[3], q[3], q[2], BRICK);
+    }
+    onSlope(W, S, A, B, m1, m0, { b, look, color, roof, seed, front, shop }), onSlope(W, S, E, D, m1, m0, { b, look, color, roof, seed, front: false, shop });
+    chimney(r1[0] * 0.93 + r0[0] * 0.07, r1[2] * 0.93 + r0[2] * 0.07, r1[1]);
   };
   const flat = y => {
     const t = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []);
@@ -231,11 +348,7 @@ function roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N }) {
     const o = main >= 0 && look !== 'church' && L[main] > 3 ? main % 2 : L[0] + L[2] > L[1] + L[3] ? 0 : 1, at = i => p[(i + o) % 4], short = (L[(1 + o) % 4] + L[(3 + o) % 4]) / 2;
     const y = top + (look === 'church' ? Math.min(9, short * 0.75) : look === 'shed' ? short * 0.2 : Math.min(3.6, short * 0.36)), mid = (a, c) => [(a[0] + c[0]) / 2, y, (a[1] + c[1]) / 2];
     const A = P(at(0), top), B = P(at(1), top), D = P(at(2), top), E = P(at(3), top), m1 = mid(at(1), at(2)), m0 = mid(at(3), at(0));
-    slope(B, A, m0, m1);
-    slope(E, D, m1, m0);
-    gable(D, B, m1);
-    gable(A, E, m0);
-    if (look !== 'hut' && look !== 'church' && look !== 'shed') chimney(m1[0] * 0.93 + m0[0] * 0.07, m1[2] * 0.93 + m0[2] * 0.07, y);
+    pitch(A, B, D, E, m0, m1, side[(1 + o) % 4] !== 2, side[(3 + o) % 4] !== 2, short, side[o] === 1);
     if (look === 'church' && area > 160) { // a tower with a spire at one end
       const t = Math.min(6, short * 0.5), h = top + 7, c = m0, q = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(v => [c[0] + (v[0] * t) / 2, h, c[2] + (v[1] * t) / 2]);
       S.box(c[0], top - 9, c[2], t, 16, t, color);
@@ -243,13 +356,16 @@ function roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N }) {
     }
     return;
   }
-  flat(top);
+  // a flat roof lies a little lower than the walls round it
+  const sunk = !pitched && area > 60 && look !== 'pavilion' ? 0.55 : 0;
+  flat(top - sunk);
+  if (sunk) for (let i = 0; i < N; i++) { const a = p[i], q = p[(i + 1) % N]; if (L[i] > 0.5) S.quad([a[0], top - sunk, a[1]], [q[0], top - sunk, q[1]], [q[0], top, q[1]], [a[0], top, a[1]], color, 0.7); }
   if (!pitched) {
     // what stands on flat roofs: a hut for the stairs or the lift, boxes that hum, and a low edge
     const big = longest(L), a = p[big], q = p[(big + 1) % N], mx = p.reduce((s, v) => s + v[0], 0) / N, mz = p.reduce((s, v) => s + v[1], 0) / N, dx = (q[0] - a[0]) / L[big], dz = (q[1] - a[1]) / L[big];
     if (area > 140 && look !== 'regency' && look !== 'crescent' && look !== 'pavilion') {
-      S.box(mx, top, mz, 3.4, 2.5, 3, color, 0.85);
-      for (let k = 0; k < 3; k++) S.box(mx + dx * (3.4 + k * 2.1) * (seed % 2 ? 1 : -1), top, mz + dz * (3.4 + k * 2.1) * (seed % 2 ? 1 : -1), 1.3, 0.9 + (k % 2) * 0.5, 1.1, LEAD, 0.8);
+      S.box(mx, top - sunk, mz, 3.4, 2.5, 3, color, 0.85);
+      for (let k = 0; k < 3; k++) S.box(mx + dx * (3.4 + k * 2.1) * (seed % 2 ? 1 : -1), top - sunk, mz + dz * (3.4 + k * 2.1) * (seed % 2 ? 1 : -1), 1.3, 0.9 + (k % 2) * 0.5, 1.1, LEAD, 0.8);
     }
     if (look === 'regency' || look === 'crescent') { const i = main < 0 ? 0 : main, a = p[i], q = p[(i + 1) % N], n = [(q[1] - a[1]) / L[i], -(q[0] - a[0]) / L[i]]; chimney(a[0] - n[0] * 4, a[1] - n[1] * 4, top + 0.6); }
     return;
@@ -259,9 +375,5 @@ function roofs({ W, S }, { b, p, L, area, look, top, color, main, seed, N }) {
   if (l < 3 || area < 30) return;
   const n = [-(q[1] - a[1]) / l, (q[0] - a[0]) / l], deep = Math.min(8.5, (0.85 * area) / l), y = top + Math.min(3.2, deep * 0.36), In = (v, d, h) => [v[0] + n[0] * d, h, v[1] + n[1] * d];
   const A = P(a, top), B = P(q, top), m0 = In(a, deep / 2, y), m1 = In(q, deep / 2, y), D = In(q, deep, top), E = In(a, deep, top);
-  slope(B, A, m0, m1);
-  slope(E, D, m1, m0);
-  gable(D, B, m1);
-  gable(A, E, m0);
-  chimney(m1[0], m1[2], y);
+  pitch(A, B, D, E, m0, m1, side[(i + 1) % N] !== 2, side[(i + N - 1) % N] !== 2, deep, side[i] === 1);
 }
