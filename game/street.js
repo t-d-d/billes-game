@@ -4,7 +4,6 @@ import { arch, span } from './bridge.js';
 import { rail } from './house.js';
 
 const SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#6d8449'), WOOD = col('#8b7359'), STONE = col('#cfc8b8'), LEAF = col('#a6b480'), GREY = col('#a29d92'), WHITE = col('#e6e4dc');
-const FLINT = col('#b9b1a0');
 const WALL = ['#b98a72', '#d9d3c6', '#a56a52', '#e6e1d6', '#9b9588'].map(col);
 
 // a low flat bar along the top of a wall, a little wider than it
@@ -60,12 +59,12 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
         S.box(x, g - 0.3, z, w, h + 0.3, w, color);
         if (cap) S.box(x, g + h, z, w + 0.12, 0.09, w + 0.12, cap);
       };
-      if (kind === 1) {
+      if (kind === 1 && !C.inLevel(mx, mz)) {
         // a garden wall: pillars with flat caps, and a coping stone along the top
-        const low = C.inLevel(mx, mz), h = low ? 0.5 : 0.8 + own / 160, wall = low ? FLINT : WALL[own % WALL.length];
+        const h = 0.8 + own / 160, wall = WALL[own % WALL.length];
         slab(0.22, 0.3, h, wall);
         cope(S, ex - x0, ez - z0, fx - x0, fz - z0, y0 + h, y1 + h, nx, nz, 0.17, 0.07, STONE);
-        if (!low) for (const t of l / parts > 5 ? [0, 0.5] : [0]) post(t, 0.4, h + 0.28, wall, STONE);
+        for (const t of l / parts > 5 ? [0, 0.5] : [0]) post(t, 0.4, h + 0.28, wall, STONE);
         // a hedge looks over some of them
         if (own % 5 < 2) leafy(F, S, ex - x0 + nx * 0.6, ez - z0 + nz * 0.6, fx - x0 + nx * 0.6, fz - z0 + nz * 0.6, y0, y1, nx, nz, 0.4, h + 0.55, HEDGE, i * 8 + q);
       }

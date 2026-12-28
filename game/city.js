@@ -1,7 +1,8 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
 import { Skatepark, toST, toXZ, within } from './skate.js';
-import { PARK, HUTS, SKATE } from './leveldata.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
+import { PARK, PIT, PLAY, HUTS, SKATE } from './leveldata.js';
+import { Pit } from './pit.js';
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
 export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
@@ -96,6 +97,7 @@ export class City {
     for (const s of this.signs) this.signsOn.get(s[0])?.push(s) ?? this.signsOn.set(s[0], [s]);
     this.roadAt = starts(this.roadLen);
     this.buildAt = starts(this.buildLen);
+    this.pit = new Pit();
     this.level();
     const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),
       u = 1 / this.unit;
@@ -164,6 +166,7 @@ export class City {
     // walls that nothing gets through, from end to end, and half as thick as the last number says
     this.barriers = [[...roadside(WALLED[0], 0), ...roadside(WALLED[2], 0), 0.24], [...roadside(WALLED[2], 0), ...roadside(WALLED[2], 0).map((v, i) => v + [0.88, -3.28][i]), 0.24]];
     corner(this);
+    this.barriers.push([1613.9, 154.8, 1616.9, 154.8, 1.35], [1615.4, 153.3, 1615.4, 156.3, 1.35]); // the bushes in the round path behind the arch
     this.treeChunks = bins(CHUNK);
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;
@@ -235,7 +238,7 @@ export class City {
     }
     const away = (x, z) => Math.min(...pts.map(([a, b, c, d]) => { const dx = c - a, dz = d - b, t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a - dx * t, z - b - dz * t); }));
     const keep = [], big = [];
-    for (let i = 0; i < this.trees.length; i += 2) { const x = this.trees[i] * u, z = this.trees[i + 1] * u; if (!pts.length || !near(x, z) || away(x, z) > 7.5) keep.push(this.trees[i], this.trees[i + 1]); }
+    for (let i = 0; i < this.trees.length; i += 2) { const x = this.trees[i] * u, z = this.trees[i + 1] * u; if (!pts.length || !near(x, z) || (away(x, z) > 7.5 && within(PLAY, x, z) < 0 && Math.abs(within(PIT, x, z)) > 1.2)) keep.push(this.trees[i], this.trees[i + 1]); }
     // one every 9.6 m on each side, where nothing else is
     const others = [];
     for (let r = 0; r < this.roadLen.length; r++) if (!this.ring.has(r)) for (let i = this.roadAt[r]; i + 1 < this.roadAt[r + 1]; i++) { const q = [0, 1, 2, 3].map(k => P[i * 2 + k] * u); if (near(q[0], q[1]) || near(q[2], q[3])) others.push([...q, this.roadWide[r] / 20 + 1]); }
@@ -244,7 +247,7 @@ export class City {
       const l = Math.hypot(c - a, d - b), dx = (c - a) / l, dz = (d - b) / l;
       let t = 9.6 - left;
       for (; t < l; t += 9.6) for (const s of [1, -1]) {
-        const j = mix(big.length + 77, 100) / 100 - 0.5, k = t + j * 1.6 + (s > 0 ? 0 : 2), o = s * (3.7 + j * 0.5), x = a + dx * k - dz * o, z = b + dz * k + dx * o;
+        const j = mix(big.length + 77, 100) / 100 - 0.5, k = t + j * 1.6 + (s > 0 ? 0 : 2), at = o => [a + dx * k - dz * o, b + dz * k + dx * o], inner = within(PIT, ...at(s * 3.7)) > -1.6, [x, z] = at(s * (inner ? 3.35 + j * 0.2 : 3.7 + j * 0.5));
         if (away(x, z) < 3.2 || big.some(q => Math.hypot(q[0] - x, q[1] - z) < 5) || others.some(([e, f, g, h, w]) => { const X = g - e, Z = h - f, v = Math.min(1, Math.max(0, ((x - e) * X + (z - f) * Z) / (X * X + Z * Z || 1))); return Math.hypot(x - e - X * v, z - f - Z * v) < w; })) continue;
         big.push([x, z]);
       }
@@ -337,7 +340,9 @@ export class City {
     l ? l.push(this.posts.length - 1) : this.postBins.set(k, [this.posts.length - 1]);
   }
   // the ground as it is drawn: two flat triangles in each square
-  floor(x, z) {
+  floor(x, z) { return this.ground0(x, z) - this.pit.depth(x, z); }
+  // the same without the hollow in the middle of The Level
+  ground0(x, z) {
     const a = Math.min(this.nx - 1.001, Math.max(0, (x - this.x0) / this.cell)),
       b = Math.min(this.nz - 1.001, Math.max(0, (z - this.z0) / this.cell)),
       i = a | 0,

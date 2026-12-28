@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ARM, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, WALLED, doorway, roadside, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
 import { DEEP, POOL, RIM, height, pipeAt, toXZ, within } from '../game/skate.js';
-import { PARK } from '../game/leveldata.js';
+import { PARK, PIT, PLAY, RAMPS } from '../game/leveldata.js';
 
 const bytes = await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))])), city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))]))), S = city.skate, u = 1 / city.unit;
 // rides from one spot in the skatepark towards another and says how high and low the wheels went, and how far
@@ -124,4 +124,51 @@ test('one path goes all the way round The Level, between big trees', () => {
   let far = 0, bare = 0, n = 0;
   PARK.forEach((p, i) => { const q = PARK[(i + 1) % PARK.length], m = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 5); for (let k = 0; k < m; k++) { const x = p[0] + ((q[0] - p[0]) * k) / m, z = p[1] + ((q[1] - p[1]) * k) / m; n++, (far = Math.max(far, near(pts, x, z))), (bare += near(big, x, z) > 16 ? 1 : 0); } });
   assert.ok(far < 26, 'path ' + far), assert.ok(bare / n < 0.12, 'trees ' + bare / n);
+});
+
+const send = (what, x, z, h, speed) => { const car = new Car(city); car.become(what), car.put(x, z, h), (car.vx = Math.sin(h) * speed), (car.vz = -Math.cos(h) * speed); return car; };
+
+test('the middle of The Level lies a metre lower, and the path round it does not', () => {
+  const wall = city.pit.wall();
+  assert.ok(wall.filter(q => q[2] > 0.99).length / wall.length > 0.8, 'the wall goes nearly all the way round');
+  for (const [x, z] of [[1681, -6], [1640, -40], [1760, -30], [1640, 90], [1625, 130], [1690, 75]]) assert.ok(Math.abs(city.ground0(x, z) - city.floor(x, z) - 1) < 1e-6, x + ',' + z);
+  const P = city.roadPts;
+  for (const r of city.ring) for (let i = city.roadAt[r]; i < city.roadAt[r + 1]; i++) for (let a = 0; a < 6.3; a += 0.5) { const x = P[i * 2] * u + Math.cos(a) * 2.4, z = P[i * 2 + 1] * u + Math.sin(a) * 2.4; assert.equal(city.floor(x, z), city.ground0(x, z)); }
+  for (let i = 0; i < city.trees.length; i += 2) assert.ok(within(PLAY, city.trees[i] * u, city.trees[i + 1] * u) < 0, 'no tree in the playground');
+});
+
+test('every vehicle rides in and out of the hollow by every path', () => {
+  for (const [, q] of RAMPS) for (const what of ['car', 'scooter', 'dirt']) for (const speed of [4, 14]) for (const way of [1, -1]) {
+    // straight along the start of the slope, from outside to inside or back
+    const [a, b] = [q[0], q.at(-1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], s = way > 0 ? -2 : 12, why = `${what} ${speed} ${way} ${a}`;
+    const car = send(what, a[0] + d[0] * s, a[1] + d[1] * s, Math.atan2(d[0] * way, -d[1] * way), speed), from = car.y;
+    let top = -1e9;
+    for (let t = 0; t < 400 && Math.hypot(car.x - a[0] - d[0] * s, car.z - a[1] - d[1] * s) < 14; t++) car.update(1 / 60, { gas: 0.4 }), (top = Math.max(top, car.y)), assert.ok(car.bump < 1, why + ' hit something');
+    assert.ok(Math.hypot(car.x - a[0] - d[0] * s, car.z - a[1] - d[1] * s) >= 14, why);
+    assert.ok(top < Math.max(from, car.y) + 0.25, why + ' thrown up');
+  }
+});
+
+test('riding off the wall is a drop of a metre, and nothing gets up it', () => {
+  const wall = city.pit.wall();
+  let spots = 0;
+  for (const what of ['car', 'scooter', 'dirt']) for (const speed of [2, 12, 40]) for (let i = 2; i < wall.length; i += 9) {
+    const [x, z, d] = wall[i], [X, Z] = wall[i + 1] || wall[0], l = Math.hypot(X - x, Z - z), n = [-(Z - z) / l, (X - x) / l], s = within(PIT, x + n[0] * 0.2, z + n[1] * 0.2) > 0 ? 1 : -1, h = Math.atan2(n[0] * s, -n[1] * s), why = `${what} ${speed} ${i} at ${x.toFixed(1)},${z.toFixed(1)}`;
+    if (d < 0.99 || city.posts.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.6) || i + 6 > wall.length) continue;
+    spots++;
+    const off = send(what, x - n[0] * s * 1.6, z - n[1] * s * 1.6, h, speed), from = off.y;
+    let top = -1e9;
+    for (let t = 0; t < 150 && within(PIT, off.x, off.z) < 6; t++) off.update(1 / 60, { gas: 0.3 }), (top = Math.max(top, off.y));
+    assert.ok(within(PIT, off.x, off.z) > 1, why + ' stuck'), assert.ok(top < from + 0.2, why + ' thrown up ' + (top - from));
+    const up = send(what, x + n[0] * s * 5, z + n[1] * s * 5, h + Math.PI, speed);
+    for (let t = 0; t < 90; t++) up.update(1 / 60, { gas: 1 }), assert.ok(within(PIT, up.x, up.z) > 0, why + ' got up the wall');
+  }
+  assert.ok(spots > 200, 'only ' + spots);
+});
+
+test('the bushes in the round path behind the arch leave room to ride round them', () => {
+  for (let a = 0; a < 6.28; a += 0.1) city.solid(1615.4 + Math.cos(a) * 4.7, 154.8 + Math.sin(a) * 4.7, 0.9, () => assert.fail('in the way at ' + a));
+  let hit = 0;
+  city.solid(1615.4 + 2, 154.8, 0.4, () => hit++);
+  assert.ok(hit);
 });

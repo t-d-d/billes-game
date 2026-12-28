@@ -8,10 +8,11 @@ import { toST, toXZ, within } from './skate.js';
 import { BRIDGES, MIDDLE } from './city.js';
 import { entrance } from './entrance.js';
 import { unionRoad } from './unionroad.js';
+import { pitWall } from './pitwall.js';
 
 const GRANITE = cols('#dccbc0', '#d0bfb5', '#e6d6cb'), BEAM = cols('#7a6654', '#85705d', '#6e5c4d'), CREAM = col('#f3ecd9'), CREAM2 = col('#ddd4bf'), VINE = cols('#a9c04a', '#8fb040', '#c0cf5e'), SOIL = col('#57432f'),
   MINT = cols('#958cd2', '#a79fe0', '#857bc6', '#b4a9e4'), UNDER = cols('#8a86b8', '#7d8a86', '#918cc4', '#7a8578'), GREEN = cols('#5d8a35', '#4f7a30', '#72983f', '#86a34a'), HAY = cols('#c9a66e', '#b98f62', '#c7a48a', '#8fa256'), RED = cols('#d2402a', '#e0562f'), BLACK = col('#1b1d1f'), MAST = col('#6b7074'),
-  WOOD = cols('#a87f50', '#9b7347', '#b58b5a'), SHINGLES = cols('#a98256', '#9a744b', '#b48e60', '#8d6a45'), PANEL = col('#1c2c52'), FRAME = col('#b9c2cc'), GLASS = col('#566c78'), PALE = col('#dbd4c6'), STEPS = col('#b9ae98'), WALL = col('#ece9df'), DOOR = cols('#cfd1cb', '#c6c9c4'), TILES = cols('#7a6148', '#86704a', '#8f7d48', '#6f5a47', '#94864c'), LINE = col('#8f948f'), CHAIR = col('#c8322a'), STONE = cols('#b5a68a', '#a3957b', '#c0b295', '#978b74'), SIGN = col('#2aa84a'), YELLOW = col('#eab52a'), RAIL = col('#7c8388'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee');
+  PAINT = cols('#7d9f78', '#74966f', '#86a781'), MOSSY = cols('#64865f', '#5c7e58', '#6b8d66', '#60825b'), WOOD = cols('#a87f50', '#9b7347', '#b58b5a'), SHINGLES = cols('#a98256', '#9a744b', '#b48e60', '#8d6a45'), PANEL = col('#1c2c52'), FRAME = col('#b9c2cc'), GLASS = col('#566c78'), PALE = col('#dbd4c6'), STEPS = col('#b9ae98'), WALL = col('#ece9df'), DOOR = cols('#cfd1cb', '#c6c9c4'), TILES = cols('#7a6148', '#86704a', '#8f7d48', '#6f5a47', '#94864c'), LINE = col('#8f948f'), STONE = cols('#b5a68a', '#a3957b', '#c0b295', '#978b74'), SIGN = col('#2aa84a'), YELLOW = col('#eab52a'), RAIL = col('#7c8388'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee');
 
 export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group }) {
   const G = (s, t, h = 0) => { const [x, z] = toXZ(s, t); return [x, C.floor(x, z) + h, z]; };
@@ -163,30 +164,29 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
   }
   for (const [s, t] of [[36.9, -20], [30.9, -34], [20.5, -44], [47, -44], [22, -88], [47, -90], [36, -104], [23, -112]]) lampPost(s, t);
 
-  // ---- the café: a long timber building with a pitched roof, its glass end towards the path
+  // ---- the café: a long timber building painted green, with a pitched roof and its glass end towards the path
   {
     const y = G(60, -22)[1], s0 = 40.2, s1 = 80, a = -17.6, b = -27.2, m = -22.4, low = 2.75, high = 4.9, V = (s, t, h) => { const [x, z] = toXZ(s, t); return [x, y + h, z]; }, N = (s, t) => { const n = turn(s, t); return [n[0], 0, n[1]]; };
     // boards on the far side and the back end
-    for (let s = s0; s < s1 - 0.01; s += 0.6) piece(S, [V(s, a, -0.4), V(s + 0.6, a, -0.4), V(s + 0.6, a, low), V(s, a, low)], N(0, 1), WOOD[mix(Math.round(s * 10), 3)]);
-    for (let t = b; t < a - 0.01; t += 0.6) { const h = q => low + (high - low) * (1 - Math.abs(q - m) / 4.8), e = Math.min(a, t + 0.6); piece(S, [V(s1, t, -0.4), V(s1, e, -0.4), V(s1, e, h(e)), V(s1, t, h(t))], N(1, 0), WOOD[mix(Math.round(t * -10), 3)]); piece(S, [V(s0, t, -0.4), V(s0, e, -0.4), V(s0, e, h(e)), V(s0, t, h(t))], N(-1, 0), GLASS, 1.1); }
+    for (let s = s0; s < s1 - 0.01; s += 0.6) piece(S, [V(s, a, -0.4), V(s + 0.6, a, -0.4), V(s + 0.6, a, low), V(s, a, low)], N(0, 1), PAINT[mix(Math.round(s * 10), 3)]);
+    for (let t = b; t < a - 0.01; t += 0.6) { const h = q => low + (high - low) * (1 - Math.abs(q - m) / 4.8), e = Math.min(a, t + 0.6); piece(S, [V(s1, t, -0.4), V(s1, e, -0.4), V(s1, e, h(e)), V(s1, t, h(t))], N(1, 0), PAINT[mix(Math.round(t * -10), 3)]); piece(S, [V(s0, t, -0.4), V(s0, e, -0.4), V(s0, e, h(e)), V(s0, t, h(t))], N(-1, 0), GLASS, 1.1); }
     // posts and rails in front of the glass
-    for (let i = 0; i <= 4; i++) { const t = b + ((a - b) * i) / 4, h = low + (high - low) * (1 - Math.abs(t - m) / 4.8); brick(s0 - 0.06, t, 0, 0.16, h, 0.2, WOOD[2], 1.05, 0, y); }
-    brick(s0 - 0.06, m, 2.45, 0.18, 0.26, 9.7, WOOD[0], 1, 0, y);
+    for (let i = 0; i <= 4; i++) { const t = b + ((a - b) * i) / 4, h = low + (high - low) * (1 - Math.abs(t - m) / 4.8); brick(s0 - 0.06, t, 0, 0.16, h, 0.2, PAINT[2], 1.05, 0, y); }
+    brick(s0 - 0.06, m, 2.45, 0.18, 0.26, 9.7, PAINT[0], 1, 0, y);
     // the long side: glass doors between timber posts, boards at the far part
-    for (let i = 0; i < 13; i++) { const s = s0 + i * 3.06, open = i < 9; piece(S, [V(s, b, -0.4), V(s + 3.06, b, -0.4), V(s + 3.06, b, low), V(s, b, low)], N(0, -1), open ? GLASS : WOOD[i % 3], open ? 1 + (i % 3) * 0.12 : 1); brick(s, b - 0.05, 0, 0.22, low, 0.18, WOOD[2], 1.05, 0, y); if (open) brick(s + 1.53, b - 0.03, 0, 0.07, low, 0.08, WOOD[1], 1, 0, y), brick(s + 1.53, b - 0.03, 2.1, 3.06, 0.08, 0.08, WOOD[1], 1, 0, y); }
+    for (let i = 0; i < 13; i++) { const s = s0 + i * 3.06, open = i < 9; piece(S, [V(s, b, -0.4), V(s + 3.06, b, -0.4), V(s + 3.06, b, low), V(s, b, low)], N(0, -1), open ? GLASS : PAINT[i % 3], open ? 1 + (i % 3) * 0.12 : 1); brick(s, b - 0.05, 0, 0.22, low, 0.18, PAINT[2], 1.05, 0, y); if (open) brick(s + 1.53, b - 0.03, 0, 0.07, low, 0.08, PAINT[1], 1, 0, y), brick(s + 1.53, b - 0.03, 2.1, 3.06, 0.08, 0.08, PAINT[1], 1, 0, y); }
     // shingles, with the ends hanging over
     const rows = 6, long = 21;
-    for (const [e, n] of [[b - 0.55, -1], [a + 0.55, 1]]) for (let i = 0; i < long; i++) for (let j = 0; j < rows; j++) { const [p, q] = [i, i + 1].map(k => s0 - 0.8 + ((s1 - s0 + 1.4) * k) / long), T = k => e + ((m - e) * k) / rows, H = k => low - 0.2 + ((high + 0.1 - low + 0.2) * k) / rows; const w = N(0, n * 0.42); piece(S, [V(p, T(j) + 0.1 * n, H(j) - 0.01), V(q, T(j) + 0.1 * n, H(j) - 0.01), V(q, T(j + 1), H(j + 1)), V(p, T(j + 1), H(j + 1))], [w[0], 0.9, w[2]], SHINGLES[mix(i * 7 + j * 3 + n, 4)], 0.94 + mix(i + j * 5, 5) / 40); }
-    for (const e of [b - 0.55, a + 0.55]) { const p = V(s0 - 0.82, e, low - 0.32), q = V(s0 - 0.82, m, high - 0.02); beam(p, q, 0.12, 0.24, WOOD[0]); }
+    for (const [e, n] of [[b - 0.55, -1], [a + 0.55, 1]]) for (let i = 0; i < long; i++) for (let j = 0; j < rows; j++) { const [p, q] = [i, i + 1].map(k => s0 - 0.8 + ((s1 - s0 + 1.4) * k) / long), T = k => e + ((m - e) * k) / rows, H = k => low - 0.2 + ((high + 0.1 - low + 0.2) * k) / rows; const w = N(0, n * 0.42); piece(S, [V(p, T(j) + 0.1 * n, H(j) - 0.01), V(q, T(j) + 0.1 * n, H(j) - 0.01), V(q, T(j + 1), H(j + 1)), V(p, T(j + 1), H(j + 1))], [w[0], 0.9, w[2]], MOSSY[mix(i * 7 + j * 3 + n, 4)], 0.94 + mix(i + j * 5, 5) / 40); }
+    for (const e of [b - 0.55, a + 0.55]) { const p = V(s0 - 0.82, e, low - 0.32), q = V(s0 - 0.82, m, high - 0.02); beam(p, q, 0.12, 0.24, PAINT[0]); }
+    for (const [e, n] of [[b - 0.55, -1], [a + 0.55, 1]]) piece(S, [V(s0 - 0.8, e, low - 0.23), V(s1 + 0.6, e, low - 0.23), V(s1 + 0.6, m, high + 0.07), V(s0 - 0.8, m, high + 0.07)], [0, -1, 0], PAINT[1], 0.75);
     // sun panels on the sunny side
     for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) { const P = (u, v) => { const f = 0.14 + v * 0.8, w = N(0, -1); return V(s0 + 1.2 + (i + u * 0.95) * 1.62, b - 0.55 + (m - b + 0.55) * f, low - 0.2 + (high + 0.3 - low) * f + 0.1); }, w = N(0, -0.42), q = [P(0, j / 2), P(1, j / 2), P(1, j / 2 + 0.48), P(0, j / 2 + 0.48)]; piece(S, q, [w[0], 0.9, w[2]], PANEL, 1 + ((i + j) % 2) * 0.12); piece(S, [q[0], q[1], ...[1, 0].map(k => q[k].map((c, z) => c + (q[k ? 2 : 3][z] - c) * 0.03 + (z === 1 ? 0.01 : 0)))], [w[0], 0.9, w[2]], FRAME); }
     // the canopy on thin posts, along the side and round the end
-    const roof = (p, q, r, t) => { brick((p + q) / 2, (r + t) / 2, 2.62, q - p, 0.09, t - r, PALE, 1.05, 0, y); };
+    const roof = (p, q, r, t) => { brick((p + q) / 2, (r + t) / 2, 2.62, q - p, 0.09, t - r, PAINT[1], 1.05, 0, y); };
     roof(37.3, 68, -31.2, b - 0.1), roof(37.3, s0 - 0.1, b - 0.1, a);
-    for (let s = 37.5; s < 68.2; s += 3.36) brick(s, -31, 0, 0.09, 2.62, 0.09, WHITE, 0.9, 0, y);
-    for (const t of [-24, -20.5, -17.8]) brick(37.5, t, 0, 0.09, 2.62, 0.09, WHITE, 0.9, 0, y);
-    // tables with red chairs
-    for (let i = 0; i < 9; i++) for (const t of [-29, -33.2]) { const s = 41.4 + i * 3 + (t < -30 ? 1.2 : 0), k = i + (t < -30 ? 9 : 0); if (t < -30 && i > 7) continue; const [x, h, z] = G(s, t, 0.1); round(x, h, z, 0.72, 0.04, 0.04, MAST, 5), brick(s, t, 0.82, 0.8, 0.04, 0.8, WHITE, 1); for (const [o, q] of [[-0.75, 0], [0.75, 0], [0, 0.75], [0, -0.75]]) if (mix(k * 5 + o * 4 + q * 9, 5)) { brick(s + o, t + q, 0.52, 0.42, 0.05, 0.42, CHAIR), brick(s + o * 1.26, t + q * 1.26, 0.55, o ? 0.05 : 0.42, 0.42, o ? 0.42 : 0.05, CHAIR), brick(s + o, t + q, 0.1, 0.34, 0.42, 0.34, MAST, 0.5); } if (t < -30 && i % 3 === 1) { round(x, h, z, 2.3, 0.03, 0.03, WHITE, 5), round(x, h + 1.95, z, 0.5, 1.5, 0.06, WHITE, 8, 1.05); } }
+    for (let s = 37.5; s < 68.2; s += 3.36) brick(s, -31, 0, 0.09, 2.62, 0.09, PAINT[0], 0.9, 0, y);
+    for (const t of [-24, -20.5, -17.8]) brick(37.5, t, 0, 0.09, 2.62, 0.09, PAINT[0], 0.9, 0, y);
   }
   yield;
   // tall grasses with red and purple flowers round the lawn in front of it
@@ -262,6 +262,7 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
   yield;
   yield* unionRoad({ C, S, piece, tuft, leafy, group, brick, round, beam });
   yield* entrance({ C, S, piece, leafy, group, brick, round, beam });
+  yield* pitWall({ C, S, piece, tuft, group });
   return fountain(C, group);
 }
 

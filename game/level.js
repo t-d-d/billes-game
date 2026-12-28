@@ -16,6 +16,7 @@ const across = [0.817, 0.577], tread = (a, b, top) => ({ q: [[0, a], [1, a], [1,
 const STAIRS = [tread(-0.35, 0, 0.004), tread(0, 0.6, -0.3), tread(0.6, 1.2, -0.6)];
 const LIFT = 0.13; // wheels stand this much above what the car drives on
 const CONCRETE = col('#cbc8c0'), STEEL = col('#7d8285'), LIP = col('#8d8c86'), BUFF = col('#cfae92'), RINGS = col('#e6d8b8'), PAVED = col('#a8a29a'), PALE = col('#d8d2c4'), POOLS = col('#8d8468'), MULCH = col('#6f573c'), SOOT = col('#3d342c'), GRAVEL = col('#a39a94'), RUBBER = col('#7fa65a'), SAND = col('#e0cfa4');
+const THICK = cols('#35592a', '#2c4c24', '#42692f', '#4f7a37', '#3a6130'), CLUMP = [1615.4, 154.8];
 const TIMBER = cols('#8a6a48', '#7b5d3f', '#94744f'), SHINGLE = cols('#6b5446', '#5f4a3e', '#75604f'), RENDER = col('#e9e2d0'), STRAW = cols('#c9a868', '#b8935a', '#d6bb80', '#a98a50'), BUSH = cols('#5f7a3a', '#6d8a42', '#55703a'), LILAC = cols('#8f7cc0', '#a48fd0');
 
 // concrete: pale, stained, with a joint every 3 m, and darker where wheels go over the edge
@@ -220,8 +221,8 @@ export function* level(city, scene, mats) {
   disc(1692, 74.6, 9.4, 0.12, BUFF, PLAIN, 1.5), disc(1692, 74.6, 8.2, 0.13, GRAVEL, PLAIN, 1.5);
   // the wide slab from the skatepark down to the water
   const slab = (s0, s1, t0, t1) => (x, z) => { const [s, t] = toST(x, z); return Math.min(s - s0, s1 - s, t - t0, t1 - t); };
-  fill([1630, 20, 1690, 90], slab(30.6, 37.4, -42, -1.3), 0.14, PALE, PLAIN, 1.5);
-  fill([1610, 20, 1690, 90], slab(37, 68.4, -34.6, -16.6), 0.12, PALE, PLAIN, 1.5);
+  fill([1630, 20, 1690, 90], slab(30.6, 37.4, -42, -1.3), 0.17, PALE, PLAIN, 1.5);
+  fill([1610, 20, 1690, 90], slab(37, 68.4, -34.6, -16.6), 0.16, PALE, PLAIN, 1.5);
   const oval = (x, z) => within(OVAL, x, z), rim = (x, z) => { const k = Math.min(1, Math.max(0, (Math.abs(toST(x, z)[0] - 32.3) - 19.5) / 4)); return 1.5 + 1.3 * k * k * (3 - 2 * k); };
   // the fountain's floor: pinkish outside, one pale ring, grey inside. The water comes from gardens.js
   fill(around(OVAL, 3.4), (x, z) => oval(x, z) + 3.2, 0.165, BUFF, PLAIN, 1.2), fill(around(OVAL), (x, z) => oval(x, z) - rim(x, z), 0.175, RINGS, PLAIN, 1.2), fill(around(OVAL), (x, z) => oval(x, z) - rim(x, z) - 0.7, 0.185, PAVED, PLAIN, 1.2);
@@ -238,9 +239,22 @@ export function* level(city, scene, mats) {
     if (i % 40 === 0) leafy(x, C.floor(x, z), z, 0.6 + mix(i, 5) / 12, 12, BUSH[i % 3]);
     else tuft(x, z, 0.65 + mix(i + 9, 10) / 20, STRAW[i % 4]);
   }
+  // ---- the round path behind the arch goes round a big clump of bushes, and more grow outside it
+  {
+    const [x, z] = CLUMP, y = C.floor(x, z), M = 14, at = (i, r, h) => { const a = (i / M) * Math.PI * 2, k = r * (0.94 + mix((i % M) * 5, 7) / 50); return [x + Math.cos(a) * k, y + h, z + Math.sin(a) * k]; };
+    disc(x, z, 3.65, 0.04, SOOT, PLAIN, 0.8);
+    // dark inside, so that nobody sees through the leaves
+    for (const [r0, h0, r1, h1] of [[2.9, 0, 2.6, 0.55], [2.6, 0.55, 1.6, 0.95], [1.6, 0.95, 0, 1.05]]) for (let i = 0; i < M; i++) { const a = ((i + 0.5) / M) * Math.PI * 2; piece(S, [at(i, r0, h0), at(i + 1, r0, h0), at(i + 1, r1, h1), at(i, r1, h1)], [Math.cos(a) * 0.6, 0.8, Math.sin(a) * 0.6], THICK[1], 0.55); }
+    for (let i = 0; i < 74; i++) { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 74) * 3.15, k = r / 3.15; leafy(x + Math.cos(a) * r, y + 0.75 * (1 - k ** 3) - 0.08 + mix(i, 7) / 40, z + Math.sin(a) * r, 0.46 + mix(i * 3, 9) / 40, 13, THICK[mix(i * 7, 5)]); }
+    // none on the paths that lead away from it
+    const off = (X, Z) => Math.min(...[[1621.6, 142.4, 1617.6, 150.6], [1614.6, 159.6, 1609, 172], [1630, 170, 1590, 155.9], [1603, 163, 1590, 168]].map(([a, b, c, d]) => { const t = Math.min(1, Math.max(0, ((X - a) * (c - a) + (Z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2))); return Math.hypot(X - a - (c - a) * t, Z - b - (d - b) * t); }));
+    for (let i = 0; i < 96; i++) { const a = i * 0.0654 + mix(i, 9) / 90, r = 7.3 + mix(i * 3, 11) / 7, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, big = 0.45 + mix(i * 5, 9) / 26; if (Math.sin(a * 3 + 0.6) > -0.35 && off(X, Z) > 1.6 + big) leafy(X, C.floor(X, Z) - 0.12, Z, big, 13, THICK[mix(i * 7, 5)]); }
+    yield;
+  }
   // ---- the playground: soft green floors, sand, a slide, swings and a climbing net, and beds of flowers
   const play = (x, z) => within(PLAY, x, z);
-  for (const [x, z, r, c] of [[1612, 110, 8, RUBBER], [1622, 121, 7, RUBBER], [1650, 124, 8.5, RUBBER], [1641, 132, 6, SAND], [1613, 134, 7, SAND], [1631, 129, 5, RUBBER]]) fill([x - r, z - r, x + r, z + r], (a, b) => Math.min(play(a, b), r * (1 + 0.12 * Math.sin(Math.atan2(b - z, a - x) * 3 + r)) - Math.hypot(a - x, b - z)), 0.07, c, PLAIN, 1.2);
+  for (const [x, z, r, c] of [[1612, 110, 8, RUBBER], [1622, 121, 7, RUBBER], [1650, 124, 8.5, RUBBER], [1641, 132, 6, SAND], [1613, 134, 7, SAND], [1631, 129, 5, RUBBER]]) fill([x - r, z - r, x + r, z + r], (a, b) => Math.min(play(a, b), r * (1 + 0.12 * Math.sin(Math.atan2(b - z, a - x) * 3 + r)) - Math.hypot(a - x, b - z)), c === SAND ? 0.085 : 0.07, c, PLAIN, 0.8);
+  yield;
   const RED = col('#c8402f'), BLUE = col('#2f6fb0'), YELL = col('#e2b43a');
   { const [x, z] = [1612, 109], y = C.floor(x, z); for (const [a, b] of [[-2, -1], [-2, 1], [2, -1], [2, 1]]) S.box(x + a, y, z + b, 0.12, 2.6, 0.12, BLUE); S.box(x, y + 2.6, z, 4.4, 0.12, 0.12, BLUE); for (const a of [-1, 1]) for (const b of [-0.25, 0.25]) S.box(x + a + b, y + 0.55, z, 0.03, 2.1, 0.03, STEEL); for (const a of [-1, 1]) S.box(x + a, y + 0.5, z, 0.55, 0.06, 0.25, RED); }
   { const [x, z] = [1650, 123], y = C.floor(x, z); for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) S.box(x + a, y, z + b, 0.14, 3, 0.14, TIMBER[0]); S.box(x, y + 1.5, z, 2.2, 0.14, 2.2, TIMBER[2]); for (const s of [1, -1]) piece(S, [[x + 1.1, y + 1.6, z - 0.4], [x + 4.4, y + 0.25, z - 0.4], [x + 4.4, y + 0.25, z + 0.4], [x + 1.1, y + 1.6, z + 0.4]], [0, s, 0], YELL, s > 0 ? 1 : 0.6); for (const s of [0, 1]) for (const f of [1, -1]) piece(S, s ? [[x - 1.4, y + 3, z - 1.4], [x + 1.4, y + 3, z - 1.4], [x, y + 4.2, z]] : [[x - 1.4, y + 3, z + 1.4], [x + 1.4, y + 3, z + 1.4], [x, y + 4.2, z]], [0, f, 0], RED, f > 0 ? 1 : 0.6); for (const s of [0, 1]) for (const f of [1, -1]) piece(S, s ? [[x - 1.4, y + 3, z - 1.4], [x - 1.4, y + 3, z + 1.4], [x, y + 4.2, z]] : [[x + 1.4, y + 3, z - 1.4], [x + 1.4, y + 3, z + 1.4], [x, y + 4.2, z]], [0, f, 0], RED, f > 0 ? 0.9 : 0.6); }

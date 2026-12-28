@@ -369,6 +369,7 @@ export class Car {
       this.bump = Math.max(this.bump, -n);
     };
     c.solid(this.x + px, this.z + pz, this.ride.wall, hit);
+    c.pit?.stop(this.x + px, this.z + pz, this.ride.wall, this.y, c.ground0(this.x + px, this.z + pz), hit);
     c.skate?.walls(this.x + px, this.z + pz, this.ride.wall * 0.6, this.y, this.ride.climb, hit);
   }
 }

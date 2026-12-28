@@ -212,14 +212,15 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       };
     group.position.set(x0, 0, z0);
     // ground
-    const G = new Pen(true), ix = [], holes = [];
+    const G = new Pen(true), ix = [], holes = [], steps = [];
     const gi = ci * n, gj = cj * n, hi = (i, j) => C.high[Math.min(C.nz - 1, Math.max(0, j)) * C.nx + Math.min(C.nx - 1, Math.max(0, i))];
     for (let j = 0; j <= n; j++)
       for (let i = 0; i <= n; i++) {
         const a = gi + i, b = gj + j, nx = hi(a - 1, b) - hi(a + 1, b), nz = hi(a, b - 1) - hi(a, b + 1), l = Math.hypot(nx, 2 * cell, nz);
         const h = hi(a, b), kind = C.cover[Math.min(C.nz - 1, b) * C.nx + Math.min(C.nx - 1, a)];
-        G.v(i * cell, h, j * cell, nx / l, (2 * cell) / l, nz / l, GROUND[kind], h < 0.4 ? 0.8 : 0.94 + mix(a * 7919 + b, 100) / 900, (i * cell) / 8, (j * cell) / 8);
+        G.v(i * cell, h - C.pit.depth(x0 + i * cell, z0 + j * cell), j * cell, nx / l, (2 * cell) / l, nz / l, GROUND[kind], h < 0.4 ? 0.8 : 0.94 + mix(a * 7919 + b, 100) / 900, (i * cell) / 8, (j * cell) / 8);
         if (i < n && j < n && C.skate.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([i, j, kind, nx / l, (2 * cell) / l, nz / l]);
+        else if (i < n && j < n && C.pit.cuts(x0 + i * cell, z0 + j * cell, cell)) steps.push([i, j, kind, nx / l, (2 * cell) / l, nz / l]);
         else if (i < n && j < n) {
           const q = j * (n + 1) + i;
           ix.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2);
@@ -233,13 +234,30 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (const v of o) G.v(v[0], C.floor(v[0] + x0, v[1] + z0), v[1], ...m, GROUND[kind], 0.97, v[0] / 8, v[1] / 8);
       for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
     }
+    // the hollow in The Level: small squares again, and along its edge each side of the line has its own height
+    for (const [i, j, kind, ...m] of steps) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {
+      const z = cell / 8, q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const X = i * cell + p * z, Z = j * cell + q * z; return [X, Z, C.pit.edge(X + x0, Z + z0)]; });
+      for (const s of [1, -1]) {
+        const o = [];
+        q.forEach((v, k) => { const w = q[(k + 1) % 4], p = v[2] * s, r = w[2] * s; if (p > 0) o.push(v); if (p > 0 !== r > 0) o.push(v.map((c, h) => c + ((w[h] - c) * p) / (p - r))); });
+        const at = G.n, D = (x, z) => (s > 0 ? C.pit.drop(x + x0, z + z0) : 0), e = 0.4;
+        for (const v of o) { const gx = (D(v[0] + e, v[1]) - D(v[0] - e, v[1])) / e / 2, gz = (D(v[0], v[1] + e) - D(v[0], v[1] - e)) / e / 2, N = [m[0] + gx, m[1], m[2] + gz], l = Math.hypot(...N); G.v(v[0], C.ground0(v[0] + x0, v[1] + z0) - D(v[0], v[1]), v[1], ...N.map(c => c / l), GROUND[kind], 0.97, v[0] / 8, v[1] / 8); }
+        for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
+      }
+    }
     add(G, this.mats.ground, ix);
     yield;
     // roads: flat strips just above the ground, cut into lengths of up to 8 m to follow it
     const R = new Pen(true, true, true), P = C.roadPts;
     const up = (x, z) => { const h = C.raise(x, z); return h && h * 1.2 + 0.05 * Math.min(1, h * 20); }; // a path on a pavement lies on top of it
-    const strip = (ax, az, bx, bz, w, lift, color, ka = 1, off = 0, parts = 2, kind = PAINT, mid = 0) => {
-      const l = Math.hypot(bx - ax, bz - az) || 1, n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l;
+    const strip = (ax, az, bx, bz, w, lift, color, ka = 1, off = 0, parts = 2, kind = PAINT, mid = 0, whole = true) => {
+      const l = Math.hypot(bx - ax, bz - az) || 1;
+      // down a slope in The Level it goes in short lengths
+      if (whole && l > 1.2 && C.pit.cuts((ax + bx) / 2 - l / 2, (az + bz) / 2 - l / 2, l)) {
+        for (let i = 0, m = Math.ceil(l); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, 6, kind, mid, false);
+        return;
+      }
+      const n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l;
       for (let i = 0; i < parts; i++) {
         const q = [i, i + 1].map(t => off - w / 2 + (w * t) / parts);
         const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift + (kind === CYCLE || kind === RING || kind === SHARED ? up(x, z) : 0), z - z0, x / 6, z / 6, tag]; });
@@ -508,7 +526,7 @@ for (const [o, w, cx, sz] of [[b, r1, c0, s0], [b, r1, c1, s1], [a, r0, c1, s1],
       for (let i = 0; i <= nx; i++) {
         const a = i * s, b = j * s, q = b * C.nx + a, h = C.high[q], g = (x, y) => C.high[Math.min(C.nz - 1, Math.max(0, y)) * C.nx + Math.min(C.nx - 1, Math.max(0, x))];
         const dx = g(a - s, b) - g(a + s, b), dz = g(a, b - s) - g(a, b + s), l = Math.hypot(dx, 128, dz), kind = C.cover[q];
-        P.v(C.x0 + a * C.cell, h < 0.5 ? -8 : h - 3, C.z0 + b * C.cell, dx / l, 128 / l, dz / l, kind < 2 ? town : kind === 4 ? sand : kind === 5 ? field : GROUND[kind], 0.94);
+        P.v(C.x0 + a * C.cell, h < 0.5 ? -8 : h - 3 - C.pit.depth(C.x0 + a * C.cell, C.z0 + b * C.cell), C.z0 + b * C.cell, dx / l, 128 / l, dz / l, kind < 2 ? town : kind === 4 ? sand : kind === 5 ? field : GROUND[kind], 0.94);
       }
     this.farN = [nx, nz];
     this.far = P.mesh(this.mats.solid, [0, 1, 2]);
