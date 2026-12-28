@@ -31,8 +31,19 @@ test('every vehicle can ride down into the bowls and across the skatepark', () =
 });
 
 test('the electric bike jumps off the half pipe', () => {
-  const r = ride('dirt', [16, 9], [23, 6], 0.6);
+  const r = ride('dirt', pipeAt(5, 5.2), pipeAt(5, -3), 1, 2);
   assert.ok(r.air > 0.4 && r.high > 1.5, JSON.stringify(r));
+});
+
+test('the edge of the concrete never throws anything into the air, in or out, at any speed', () => {
+  for (const what of ['car', 'scooter', 'dirt']) for (const speed of [8, 20, 35, 50]) RIM.forEach((p, i) => {
+    const q = RIM[(i + 1) % RIM.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l];
+    for (let k = 0.5; k < l; k += 1.5) for (const way of [1, -1]) {
+      const [a, b] = [-2, 2].map(d => toXZ(p[0] + ((q[0] - p[0]) * k) / l + n[0] * d * way, p[1] + ((q[1] - p[1]) * k) / l + n[1] * d * way)), h = Math.atan2(b[0] - a[0], a[1] - b[1]), car = new Car(city);
+      car.become(what), car.put(...a, h), (car.vx = Math.sin(h) * speed), (car.vz = -Math.cos(h) * speed);
+      for (let t = 0; t < 60 && Math.hypot(car.x - a[0], car.z - a[1]) < 3.4; t++) car.step(1 / 120, {}), assert.ok(car.vy < 2, `${what} ${speed} ${a} ${car.vy}`);
+    }
+  });
 });
 
 test('nothing stands in the skatepark that belongs in a street', () => {

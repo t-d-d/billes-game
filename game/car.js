@@ -32,7 +32,7 @@ export class Car {
     this.put(0, 0, 0);
   }
   put(x, z, h) {
-    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, yaw: 0, hold: 1, wheelie: false, lift: 0, idle: 0, still: 0, slip: 0, bump: 0, wet: 0, air: 0, left: 0, on: 'road', along: 0, side: 0, gas: 0 });
+    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, yaw: 0, hold: 1, wheelie: false, lift: 0, idle: 0, still: 0, slip: 0, bump: 0, wet: 0, air: 0, rate: [0, 0, 0], left: 0, on: 'road', along: 0, side: 0, gas: 0 });
     // kerbs: how high each wheel stands on a pavement, front left and right, then back; what the springs do with it; and how hard the last knock was
     const up = this.city.raise?.(x, z) || 0;
     Object.assign(this, { wheels: [up, up, up, up], over: [up, up], calmed: [0, 0], rise: up, bob: 0, bobV: 0, tip: 0, tipV: 0, jolt: 0 });
@@ -199,6 +199,7 @@ export class Car {
       // a low ledge or a stair: up it with a knock
       this.y = f;
       this.vy = 0;
+      this.rate = [0, 0, 0];
       this.knock(up / KERB, 0);
     } else
     if (y <= f + (this.air ? 0 : 0.06)) {
@@ -209,12 +210,20 @@ export class Car {
         this.vz += fz * (to - now);
         this.knock(Math.min(1.6, -this.vy * 0.16), -1);
       } else if (this.air > 0.25) this.bump = Math.max(this.bump, -this.vy * 0.6);
-      this.vy = this.air ? 0 : clamp((f - this.y) / dt, -30, skate ? 10.5 : 9);
+      // it leaves the ground as fast as the slope before was rising. A step up, such as the edge of the concrete, is over in an
+      // instant: it knocks, but it never throws
+      const rate = (f - this.y) / dt, sudden = (rate - this.rate[0]) * dt;
+      if (!this.air && sudden > 0.03 + 0.5 * moved) this.knock(Math.min(1, sudden / KERB), 1);
+      this.vy = this.air ? 0 : clamp(Math.min(rate, Math.max(0, Math.min(...this.rate))), -30, skate ? 10.5 : 9);
+      // a gentle bank in the skatepark hardly lifts it: only real ramps do
+      if (skate && this.vy > 0) this.vy *= clamp((this.vy * dt / (moved || 1) - 0.1) / 0.3, 0.25, 1);
+      this.rate = this.air ? [0, 0, 0] : [rate, this.rate[0], this.rate[1]];
       this.y = f;
       this.air = 0;
     } else {
       if (!this.air && flat < 0.98) (this.vx *= flat), (this.vz *= flat);
       this.y = y;
+      this.rate = [0, 0, 0];
       this.air += dt;
     }
     this.y += this.rise;
