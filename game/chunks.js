@@ -1,6 +1,6 @@
 // Turns the map into things to look at, one square of 256 m at a time, near the car. The rest of the city is a rough shape far away.
 import * as THREE from 'three';
-import { CHUNK } from './city.js';
+import { CHUNK, KERB, PAVED } from './city.js';
 import { col, cols, mix, paint } from './paint.js';
 import { wallMaterial, DETAIL } from './walls.js';
 import { house } from './house.js';
@@ -194,7 +194,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       }
     }
     if (changed) this.farHoles();
-    return !!this.job || !!best;
+    return !!this.job || !!best || changed; // one that has just been finished may not be the last
   }
   *make(ci, cj) {
     const C = this.city, u = 1 / C.unit, x0 = C.x0 + ci * CHUNK, z0 = C.z0 + cj * CHUNK, k = this.key(ci, cj), cell = C.cell, n = CHUNK / cell,
@@ -224,18 +224,19 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     yield;
     // roads: flat strips just above the ground, cut into lengths of up to 8 m to follow it
     const R = new Pen(true, true, true), P = C.roadPts;
+    const up = (x, z) => { const h = C.raise(x, z); return h && h * 1.2 + 0.05 * Math.min(1, h * 20); }; // a path on a pavement lies on top of it
     const strip = (ax, az, bx, bz, w, lift, color, ka = 1, off = 0, parts = 2, kind = PAINT, mid = 0) => {
       const l = Math.hypot(bx - ax, bz - az) || 1, n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l;
       for (let i = 0; i < parts; i++) {
         const q = [i, i + 1].map(t => off - w / 2 + (w * t) / parts);
-        const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift, z - z0, x / 6, z / 6, tag]; });
+        const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift + (kind === CYCLE ? up(x, z) : 0), z - z0, x / 6, z / 6, tag]; });
         for (const v of [0, 2, 1, 0, 3, 2].map(i => at[i])) (R.tag = v[5]), R.v(v[0], v[1], v[2], 0, 1, 0, color, ka, v[3], v[4]);
       }
     };
     const disc = (x, z, r, lift, color, kind, mid = 0) => {
       R.tag = [kind, 128, mid, 0];
       for (let i = 0; i < 10; i++) {
-        const q = [0, i + 1, i].map((a, j) => { const X = x + (j ? Math.cos((a * Math.PI) / 5) * r : 0), Z = z + (j ? Math.sin((a * Math.PI) / 5) * r : 0); return [X, C.floor(X, Z) + lift, Z]; });
+        const q = [0, i + 1, i].map((a, j) => { const X = x + (j ? Math.cos((a * Math.PI) / 5) * r : 0), Z = z + (j ? Math.sin((a * Math.PI) / 5) * r : 0); return [X, C.floor(X, Z) + lift + (kind === BIKE ? up(X, Z) : 0), Z]; });
         for (const v of q) R.v(v[0] - x0, v[1], v[2] - z0, 0, 1, 0, color, 1, v[0] / 6, v[2] / 6);
       }
     };
@@ -250,10 +251,72 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         const m = Math.ceil(l / 8), n = Math.max(1, Math.round(l / m / 0.75)), o = Math.min(r.d + 1.2, 11);
         for (let k = 0; k < m; k++) for (const [e, f, dark] of [[0, 0.7, 1], [0.7, o, 0]]) {
           if (f <= e) continue;
-          const at = [[k, e], [k + 1, e], [k + 1, f], [k, f]].map(([t, e], j) => { const x = a[0] + ((q[0] - a[0]) * t) / m + nx * e, z = a[1] + ((q[1] - a[1]) * t) / m + nz * e; return [x, C.floor(x + x0, z + z0) + 0.045, z, dark && j < 2 ? 0.55 : 1, [APRON, 128 + e * 8, 0, j === 1 || j === 2 ? n : 0]]; });
+          const at = [[k, e], [k + 1, e], [k + 1, f], [k, f]].map(([t, e], j) => { const x = a[0] + ((q[0] - a[0]) * t) / m + nx * e, z = a[1] + ((q[1] - a[1]) * t) / m + nz * e; return [x, C.floor(x + x0, z + z0) + (dark ? lie(C.raise(x + x0, z + z0)) + 0.006 : 0.045), z, dark && j < 2 ? 0.55 : 1, [APRON, 128 + e * 8, 0, j === 1 || j === 2 ? n : 0]]; });
           for (const j of [0, 1, 2, 0, 2, 3]) { const v = at[j]; (R.tag = v[4]), R.v(v[0], v[1], v[2], 0, 1, 0, PAVE, v[3], (v[0] + x0) / 6, (v[2] + z0) / 6); }
         }
       }
+    };
+    // Pavements: a kerb and paving stones, cut away where another road comes through. A cell has corners [x, z, d, t, f]: d how far
+    // it is from the kerb of its own road, t how far along, f how far outside all the others
+    const TOP = [0, 0.7, 1.4, ...PAVED], FEW = [0, ...PAVED], base = 0.1, lie = h => base + h * 1.2;
+    const cell4 = (q, sink, flat) => {
+      let cut = false;
+      if (q.some(v => v[4] <= 0)) {
+        if (q.every(v => v[4] <= 0)) return;
+        cut = true;
+        const o = [];
+        q.forEach((v, i) => {
+          const w = q[(i + 1) % q.length];
+          if (v[4] > 0) o.push(v);
+          if (v[4] > 0 !== w[4] > 0) { const t = v[4] / (v[4] - w[4]), n = [0, 1, 2, 3, 4, 5].map(j => v[j] + (w[j] - v[j]) * t); n[4] = 0; n[5] = undefined; o.push(n); }
+        });
+        q = o;
+      }
+      let area = 0;
+      const V = q.map((v, i) => { const w = q[(i + 1) % q.length], d = Math.max(0, Math.min(v[2], v[4])), g = (v[6] ??= C.floor(v[0], v[1])); area += v[0] * w[1] - w[0] * v[1]; return [v[0] - x0, g + (v[2] >= PAVED[1] ? 0.02 : lie(flat ? KERB : (v[5] ??= C.raise(v[0], v[1], true))) - sink), v[1] - z0, d, v[3], g]; });
+      const put = (v, y, d, n, k) => { R.tag = [SLABS, 128 + d * 8, 0, v[4]]; R.v(v[0], y, v[2], ...n, PAVE, k, (v[0] + x0) / 6, (v[2] + z0) / 6); };
+      for (let i = 1; i + 1 < V.length; i++) for (const j of area > 0 ? [0, i + 1, i] : [0, i, i + 1]) put(V[j], V[j][1], V[j][3] + 0.07, [0, 1, 0], 1);
+      // the face of the kerb, towards the road
+      for (let i = 0; i < V.length; i++) {
+        const j = (i + 1) % V.length;
+        if (!(q[i][2] === 0 && q[j][2] === 0) && !(cut && q[i][4] === 0 && q[j][4] === 0)) continue;
+        const [a, b] = area > 0 ? [V[j], V[i]] : [V[i], V[j]], l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+        if (l < 0.02) continue;
+        const n = [-(b[2] - a[2]) / l, 0.25, (b[0] - a[0]) / l], f = [[a, a[5] + 0.06, 0.02], [b, b[5] + 0.06, 0.02], [b, b[1], 0.1], [a, a[1], 0.1]];
+        for (const m of [0, 1, 2, 0, 2, 3]) put(...f[m], n, 0.9), 0;
+      }
+    };
+    const P4 = C.roadPts, turnAt = (i, j) => { const a = [P4[i * 2 + 2] - P4[i * 2], P4[i * 2 + 3] - P4[i * 2 + 1]], b = [P4[j * 2 + 2] - P4[j * 2], P4[j * 2 + 3] - P4[j * 2 + 1]]; return (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b) || 1); };
+    const hold = {};
+    // the pavement along one length of road, on side s, starting e from its middle. own: the piece of road it belongs to
+    const pave = (own, ax, az, bx, bz, s, e) => {
+      const l = Math.hypot(bx - ax, bz - az) || 1e-6, dx = (bx - ax) / l, dz = (bz - az) / l, mx = (ax + bx) / 2 - dz * s * (e + 1.5), mz = (az + bz) / 2 + dx * s * (e + 1.5), far = Math.hypot(l / 2, 1.5) + 0.1;
+      if (hold.own !== own) {
+        // what is near this whole piece of road, looked up once
+        const all = new Set(), cuts = new Set(), A = [P4[own * 2] * u, P4[own * 2 + 1] * u], B = [P4[own * 2 + 2] * u, P4[own * 2 + 3] * u], L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.ceil(L / 8));
+        for (let q = 0; q <= n; q++) for (const o of [-e - 1.5, e + 1.5]) { const x = A[0] + ((B[0] - A[0]) * q) / n - dz * o, z = A[1] + ((B[1] - A[1]) * q) / n + dx * o; for (const i of C.kerbBins.in(C.kerbBins.cell(x, z))) all.add(i); for (const i of C.cutBins.in(C.cutBins.cell(x, z))) cuts.add(i); }
+        Object.assign(hold, { own, all: [...all].filter(i => i !== own && !((i === own + 1 || i === own - 1) && C.roadOf[i] === C.roadOf[own] && turnAt(i, own) > 0.985)), cuts: [...cuts] });
+      }
+      const near = hold.all.filter(i => C.beside(i, mx, mz) < far);
+      const gone = (x, z) => hold.cuts.some(i => { const [a, b, c, d] = C.cuts[i], t = Math.min(1, Math.max(0, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1))); return Math.hypot(x - a - (c - a) * t, z - b - (d - b) * t) < 4; });
+      const n = Math.max(1, Math.round(l / 1.35)), w = l / 0.75;
+      const at = (i, d) => { const t = i / n, x = ax + (bx - ax) * t - dz * s * (e + d), z = az + (bz - az) * t + dx * s * (e + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, x, z)); return [x, z, d, t * w, f]; };
+      const lay = (i, j, rows, flat) => { const A = rows.map(d => at(i, d)), B = rows.map(d => at(j, d)); for (let r = 0; r + 1 < rows.length; r++) cell4([A[r], B[r], B[r + 1], A[r + 1]], 0, flat); };
+      if (!near.length && !hold.cuts.length) return lay(0, n, FEW, true);
+      // small cells only where another road or a crossing changes it, one long one for the rest
+      const busy = [];
+      for (let i = 0; i <= n; i++) { const q = at(i, 1.1); busy.push((near.length && [0, 1.1, PAVED[1]].some(d => at(i, d)[4] < 0.05)) || gone(q[0], q[1])); }
+      for (let i = 0; i < n; ) {
+        let j = i + 1;
+        if (!busy[i] && !busy[j]) { while (j < n && !busy[j + 1]) j++; lay(i, j, FEW, true); } else lay(i, j, hold.cuts.length ? TOP : FEW, false);
+        i = j;
+      }
+    };
+    // the same round the end of a road, or round a bend
+    const corner = (x, z, e) => {
+      const near = [...C.kerbBins.in(C.kerbBins.cell(x, z))].filter(i => C.beside(i, x, z) < 3.2), n = 10, TOP = FEW, at = (i, d) => { const a = (i / n) * 6.28319, X = x + Math.cos(a) * (e + 0.02 + d), Z = z + Math.sin(a) * (e + 0.02 + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, X, Z)); return [X, Z, d, (a * e) / 0.75, f]; };
+      let old = TOP.map(d => at(0, d));
+      for (let i = 1; i <= n; i++) { const now = TOP.map(d => at(i, d)); for (let j = 0; j + 1 < TOP.length; j++) cell4([old[j], now[j], now[j + 1], old[j + 1]], 0.007, false); old = now; }
     };
     // a path that crosses a road goes under its tar
     const under = (x, z) => { const q = C.road(x, z); return q && q.d < -0.9; };
@@ -261,7 +324,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     const bicycle = (x, z, dx, dz, lift, size = 1) => {
       (dx *= size), (dz *= size);
       R.tag = [PAINT, 128, 0, 0];
-      const V = (a, b) => { const X = x - dz * a + dx * b * 1.7, Z = z + dx * a + dz * b * 1.7; return [X, C.floor(X, Z) + lift, Z]; };
+      const V = (a, b) => { const X = x - dz * a + dx * b * 1.7, Z = z + dx * a + dz * b * 1.7; return [X, C.floor(X, Z) + lift + up(X, Z), Z]; };
       const bar = (a, b, c, d, w = 0.045) => { const l = Math.hypot(c - a, d - b), p = (-(d - b) / l) * w, q = ((c - a) / l) * w, f = [V(a - p, b - q), V(c - p, d - q), V(c + p, d + q), V(a + p, b + q)]; for (const j of [0, 1, 2, 0, 2, 3]) R.v(f[j][0] - x0, f[j][1], f[j][2] - z0, 0, 1, 0, WHITE, 1, f[j][0] / 6, f[j][2] / 6); };
       for (const o of [-0.36, 0.36]) for (let i = 0; i < 8; i++) { const [a, b] = [i, i + 1].map(t => (t / 8) * 6.2832); bar(o + Math.cos(a) * 0.24, -0.2 + Math.sin(a) * 0.24, o + Math.cos(b) * 0.24, -0.2 + Math.sin(b) * 0.24); }
       for (const q of [[-0.36, -0.2, -0.16, 0.18], [-0.16, 0.18, 0.24, 0.18], [0.24, 0.18, 0, -0.2], [0, -0.2, -0.36, -0.2], [0, -0.2, -0.19, 0.28], [-0.29, 0.28, -0.09, 0.28], [0.36, -0.2, 0.22, 0.32], [0.22, 0.32, 0.36, 0.34]]) bar(...q);
@@ -270,7 +333,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     for (const i of C.roadChunks.in(k)) {
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, one = C.roadKind[r] & 32, w = C.roadWide[r] / 10, first = i === C.roadAt[r], last = i + 2 === C.roadAt[r + 1];
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.roadBike[r] === 32 ? 4 : 8)));
-      const car = kind < C.drive, walk = kind < 6 && (kind > 0 || /^(Preston|London|Lewes|Old Shoreham) Road$/.test(C.names[C.roadName[r]])), color = car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins
+      const car = kind < C.drive, walk = C.walks[r], color = car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins
         lift = car ? 0.115 + kind * 0.003 + mix(r, 8) * 0.0003 : 0.08, sort = car ? (kind === 7 ? PLAIN : LANES) : TRACK;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
@@ -285,7 +348,9 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         }
         if (bike === 32) {
           if (under((X0 + X1) / 2, (Z0 + Z1) / 2)) continue;
-          strip(X0, Z0, X1, Z1, 2.6, 0.108, WHITE, 1, 0, 2, CYCLE, 1.3);
+          // in short lengths where it goes up a kerb
+          const hs = [0, 0.25, 0.5, 0.75, 1].map(t => C.raise(X0 + (X1 - X0) * t, Z0 + (Z1 - Z0) * t)), cuts = Math.max(...hs) - Math.min(...hs) > 0.02 ? Math.max(1, Math.round(l / m / 0.7)) : 1;
+          for (let g = 0; g < cuts; g++) { const [a, b] = [g / cuts, (g + 1) / cuts]; strip(X0 + (X1 - X0) * a, Z0 + (Z1 - Z0) * a, X0 + (X1 - X0) * b, Z0 + (Z1 - Z0) * b, 2.6, 0.108, WHITE, 1, 0, Math.max(...hs) ? 6 : 2, CYCLE, 1.3); }
           if (l / m > 2.6 && mix(i * 16 + q, 10) === 0) { const dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m); bicycle((X0 + X1) / 2 + dz * 0.64, (Z0 + Z1) / 2 - dx * 0.64, dx, dz, 0.135, 0.75), bicycle((X0 + X1) / 2 - dz * 0.64, (Z0 + Z1) / 2 + dx * 0.64, -dx, -dz, 0.135, 0.75); }
           continue;
         }
@@ -301,9 +366,9 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
             const dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), way = one || s < 0 ? 1 : -1, b = e - 0.78;
             if (l / m > 4 && mix(i * 16 + q, 5) === 0) bicycle((X0 + X1) / 2 - dz * s * b, (Z0 + Z1) / 2 + dx * s * b, dx * way, dz * way, 0.135);
           }
-          if (walk) strip(X0, Z0, X1, Z1, 2.4, 0.06, PAVE, 1, s * (e + 1), 2, SLABS, e);
+          if (walk) pave(i, X0, Z0, X1, Z1, s, e);
         }
-        else if (walk) strip(X0, Z0, X1, Z1, w + 4.4, 0.06, PAVE, 1, 0, 3, SLABS, w / 2);
+        else if (walk) pave(i, X0, Z0, X1, Z1, 1, w / 2), pave(i, X0, Z0, X1, Z1, -1, w / 2);
         strip(X0, Z0, X1, Z1, w, lift, color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 && !(bike & 3) ? EDGED : LANES, w / 2);
         // drains at the kerb, and iron covers in the road
         if (car && kind < 6 && l / m > 3) {
@@ -323,8 +388,8 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         if (++c % 12 === 0) yield;
         continue;
       }
-      if (here(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && disc(ax, az, w / 2 + 2.2, 0.052, PAVE, PLAIN);
-      if (last && here(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && disc(bx, bz, w / 2 + 2.2, 0.052, PAVE, PLAIN);
+      if (here(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && (first || turnAt(i - 1, i) < 0.99) && corner(ax, az, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
+      if (last && here(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && corner(bx, bz, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
       if (++c % 12 === 0) yield;
     }
     yield;
@@ -337,7 +402,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       let lo = 1e9, hi = -1e9;
       for (let i = s; i < e; i++) {
         const x = Q[i * 2] * u, z = Q[i * 2 + 1] * u, y = C.surface(x, z);
-        ground.push(y);
+        ground.push(y + C.raise(x, z) * 1.2);
         lo = Math.min(lo, y);
         hi = Math.max(hi, y);
         p.push([x - x0, z - z0]);

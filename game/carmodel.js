@@ -495,8 +495,13 @@ if(zb<.62&&zb>.06)line=max(line,.35*(1.-smoothstep(.003,.009,abs(fract(zb*17.)-.
   stand(c, long) {
     const sx = Math.sin(c.h), sz = -Math.cos(c.h), d = long * 0.32, a = this.city.surface(c.x + sx * d, c.z + sz * d), b = this.city.surface(c.x - sx * d, c.z - sz * d);
     c.y = (a + b) / 2;
-    this.o.position.set(c.x, c.y + 0.14, c.z);
-    this.o.rotation.set((c.nose = Math.atan2(a - b, d * 2)), -c.h, 0);
+    if ((c.spot || c.v === undefined) && c.kx !== c.x) {
+      // parked with two wheels on the pavement
+      const l = this.city.raise(c.x + sz * 0.75, c.z - sx * 0.75), r = this.city.raise(c.x - sz * 0.75, c.z + sx * 0.75);
+      (c.kx = c.x), (c.kerb2 = (l + r) / 2), (c.leans = Math.atan2(r - l, 1.5));
+    }
+    this.o.position.set(c.x, c.y + 0.14 + (c.kerb2 || 0), c.z);
+    this.o.rotation.set((c.nose = Math.atan2(a - b, d * 2)), -c.h, c.leans || 0);
     this.o.updateMatrix();
   }
   update(cars, blots) {

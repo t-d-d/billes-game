@@ -46,6 +46,8 @@ Streets, street names, building outlines, most trees, garden walls, bus stops an
 
 The bus routes, their numbers, where they go and most of their stops are real, from OpenStreetMap as it was on 21 December 2026. Numbers that the main operator no longer listed on 27 December 2026 are left out, and so are night buses. Routes 20, 37, 47, 52 and 79 and most school buses are missing, because OpenStreetMap does not have them. How often each bus comes, how long it waits and the colours are made up. Nothing is live.
 
+Pavements stand 13 cm above the road, with the kerb lowered at crossings and where cycle paths meet the road. Where they are lowered is worked out, not taken from the map. A kerb knocks whatever you drive, harder the faster you go, but never turns it.
+
 The people are made up. They walk on the real pavements, paths, promenade and pier, and there are more of them near shops. They always jump clear, so nobody can be run over.
 
 ## Credits

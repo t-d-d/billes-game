@@ -1,8 +1,10 @@
 // How the car drives. Numbers only: metres, seconds, and h, the compass direction it points in (0 north, to the right is more).
 import { clamp } from './tilt.js';
+import { KERB } from './city.js';
 
 export const TOP = 82; // metres a second: 183 miles an hour
 const LET_GO = 1.1, // seconds without gas before a wheelie comes down
+  KICK = 1.25, // how hard a kerb throws it up, metres a second
   STEP = 1 / 120;
 //                 road  paving grass wood shingle  sea
 const GROUND = {
@@ -31,7 +33,10 @@ export class Car {
   }
   put(x, z, h) {
     Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, yaw: 0, hold: 1, wheelie: false, lift: 0, idle: 0, still: 0, slip: 0, bump: 0, wet: 0, air: 0, left: 0, on: 'road', along: 0, side: 0, gas: 0 });
-    this.y = this.city.surface(x, z);
+    // kerbs: how high each wheel stands on a pavement, front left and right, then back; what the springs do with it; and how hard the last knock was
+    const up = this.city.raise?.(x, z) || 0;
+    Object.assign(this, { wheels: [up, up, up, up], over: [up, up], calmed: [0, 0], rise: up, bob: 0, bobV: 0, tip: 0, tipV: 0, jolt: 0 });
+    this.y = this.city.surface(x, z) + up;
     this.street ??= '';
     this.safe = { x, z, h };
   }
@@ -61,6 +66,7 @@ export class Car {
   }
   update(dt, inp) {
     this.bump = 0;
+    this.jolt = 0;
     if (inp.wheelie) this.pop();
     this.left += Math.min(dt, 0.1);
     while (this.left >= STEP) {
@@ -70,6 +76,8 @@ export class Car {
   }
   step(dt, { steer = 0, gas = 0, brake = 0 }) {
     const c = this.city, I = this.ride;
+    this.y -= this.rise; // from here on y is the ground, until the kerbs are added at the end
+    this.kerbs(dt);
     this.gas = gas;
     if (this.wheelie) {
       this.idle = gas > 0.1 ? 0 : this.idle + dt;
@@ -85,7 +93,7 @@ export class Car {
     const road = c.road(this.x, this.z),
       onRoad = road && road.d < 0.6 + Math.max(c.lane?.(road.road, 1) || 0, c.lane?.(road.road, -1) || 0),
       deck = this.y > c.pierHigh - 1 && c.onPier(this.x, this.z);
-    this.on = onRoad ? 'road' : deck ? 'paving' : NAMES[c.kindAt(this.x, this.z)];
+    this.on = onRoad ? 'road' : deck || this.over[0] + this.over[1] > 0.05 ? 'paving' : NAMES[c.kindAt(this.x, this.z)];
     if (road && road.d < 8 && c.roadName[road.road]) this.street = c.names[c.roadName[road.road]];
     if (deck) this.street = 'Brighton Palace Pier';
     const g = I.ground[this.on];
@@ -97,6 +105,7 @@ export class Car {
       this.y = Math.max(this.y - 0.9 * dt, -1.6);
       this.x += this.vx * dt;
       this.z += this.vz * dt;
+      this.rise = 0;
       return;
     }
     if (!this.air) {
@@ -175,8 +184,36 @@ export class Car {
       this.y = y;
       this.air += dt;
     }
-    if (this.y < -0.15 && c.floor(this.x, this.z) < -0.1) this.wet = dt;
+    this.y += this.rise;
+    if (this.y - this.rise < -0.15 && c.floor(this.x, this.z) < -0.1) this.wet = dt;
     if (onRoad && !this.air && this.y > 0.5) this.safe = { x: this.x, z: this.z, h: this.h };
+  }
+  // Up and down kerbs. Each end of the car that goes over one throws it up or drops it, harder the faster it goes. It never turns
+  // the car, and only takes a little speed off on the way up
+  kerbs(dt) {
+    if (!this.city.raise) return;
+    const s = Math.sin(this.h), c = -Math.cos(this.h), I = this.ride, half = I.bike ? 0 : 0.75, v = Math.hypot(this.vx, this.vz);
+    for (const e of [0, 1]) {
+      const o = I.ends[e] * (I.bike ? 0.95 : 1), x = this.x + s * o, z = this.z + c * o, l = this.city.raise(x - c * -half, z + s * -half), r = half ? this.city.raise(x + c * -half, z - s * -half) : l, up = (l + r) / 2, by = up - this.over[e];
+      const k = 1 - Math.exp(-45 * dt);
+      this.wheels[e * 2] += (l - this.wheels[e * 2]) * k;
+      this.wheels[e * 2 + 1] += (r - this.wheels[e * 2 + 1]) * k;
+      this.over[e] = up;
+      this.calmed[e] = Math.max(0, this.calmed[e] - dt * 5);
+      // a slope is climbed bit by bit: only a sudden step knocks. A front wheel in the air misses it
+      if (Math.abs(by) < 0.025 || this.air || this.wet || (e === 0 && this.lift > 0.5)) continue;
+      const hard = (Math.abs(by) / KERB) * (0.3 + 0.7 * clamp(v / 22)) * (1 - this.calmed[e]);
+      this.calmed[e] = 0.8;
+      this.bobV += Math.sign(by) * hard * KICK * (I.bike ? 1.15 : 1);
+      this.tipV += Math.sign(by) * (e ? -1 : 1) * hard * (I.bike ? 1.5 : 0.9);
+      this.jolt = Math.max(this.jolt, hard);
+      if (by > 0) (this.vx *= 1 - 0.025 * hard), (this.vz *= 1 - 0.025 * hard);
+    }
+    this.rise = (this.wheels[0] + this.wheels[1] + this.wheels[2] + this.wheels[3]) / 4;
+    this.bobV += (-230 * this.bob - 8 * this.bobV) * dt;
+    this.bob += this.bobV * dt;
+    this.tipV += (-260 * this.tip - 9 * this.tipV) * dt;
+    this.tip += this.tipV * dt;
   }
   touch(o) {
     const c = this.city,

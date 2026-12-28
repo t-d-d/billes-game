@@ -354,13 +354,13 @@ const PARK = () => (level >= 7 ? 45 : level >= 4 ? 75 : 110);
 let lot = [], parkAt = 0, shift = 0;
 let spin = 0, rush = 0, last = performance.now(), t = 0, miniAt = 0, wetFor = 0;
 function pose(dt) {
-  const s = Math.sin(car.h), c = Math.cos(car.h), f = (a, b) => city.surface(car.x + s * a + c * b, car.z - c * a + s * b, car.y + 1.5);
+  const s = Math.sin(car.h), c = Math.cos(car.h), [fl, fr, bl, br] = car.wheels, f = (a, b) => city.surface(car.x + s * a + c * b, car.z - c * a + s * b, car.y + 1.5) + (b < 0 ? fl + bl : b > 0 ? fr + br : a > 0 ? fl + fr : bl + br) / 2;
   const nose = car.air || car.wet ? eye.nose : Math.atan2(f(1.3, 0) - f(-1.3, 0), 2.6), lean = car.air || car.wet ? eye.tilt : Math.atan2(f(0, -0.8) - f(0, 0.8), 1.6);
   eye.nose = damp(eye.nose, nose, 14, dt);
   eye.tilt = damp(eye.tilt, lean, 14, dt);
   eye.dive = damp(eye.dive, clamp((car.gas * 0.6 - (car.braking || 0)) * 0.022, -0.03, 0.02), 7, dt);
   eye.lean = damp(eye.lean, show.bike ? (car.wet || car.air ? 0 : clamp(Math.atan((car.along * car.yaw) / 12) + car.steer * clamp(car.along / 6) * 0.1, -0.72, 0.72)) : car.steer * clamp(car.along / 30) * 0.035, 7, dt);
-  show.root.position.set(car.x, car.y + (car.wet ? 0 : 0.14), car.z);
+  show.root.position.set(car.x, car.y + (car.wet ? 0 : 0.14) + (show.bike ? Math.max(-0.02, car.bob * 0.7) : 0), car.z);
   if (show.bike) {
     // it leans into the bend, and the rider keeps looking where it goes
     // and stands up on its back wheel, turning about that wheel's middle
@@ -368,15 +368,17 @@ function pose(dt) {
     show.root.position.x -= s * dz;
     show.root.position.z += c * dz;
     show.root.position.y += r - (r * cu - back * su);
-    show.root.rotation.set(eye.nose + up, -car.h, -eye.lean, 'YXZ');
+    show.root.rotation.set(eye.nose + up + Math.max(-0.05, car.tip * 0.6), -car.h, -eye.lean, 'YXZ');
     show.body.rotation.set(eye.dive * 1.3, 0, 0);
   } else {
     show.root.rotation.set(eye.nose, -car.h, -eye.tilt, 'YXZ');
-    show.body.rotation.set(eye.dive, 0, eye.lean);
+    // the body moves on its springs, the wheels stay on the ground
+    show.body.position.y = clamp(car.bob, -0.045, 0.14);
+    show.body.rotation.set(eye.dive + car.tip * 0.5, 0, eye.lean);
   }
   spin += (car.along / show.r) * dt;
   for (const w of show.wheels) { w.spin.rotation.x = -spin; if (w.front) w.turn.rotation.y = -car.steer * (0.5 - 0.34 * clamp(car.along / 40)); }
-  show.ride?.({ lean: eye.lean, steer: car.steer, lift: car.lift, dive: eye.dive * -8, fast: (rush = damp(rush, clamp(car.along / 40) * clamp(car.gas + 0.4), 2.5, dt)), bump: 0 });
+  show.ride?.({ lean: eye.lean, steer: car.steer, lift: car.lift, dive: eye.dive * -8, fast: (rush = damp(rush, clamp(car.along / 40) * clamp(car.gas + 0.4), 2.5, dt)), bump: clamp(car.bob * 14, -2, 3) });
   show.rear.emissiveIntensity = car.braking > 0.1 ? 3 : 0.5;
 }
 function look(dt) {
@@ -397,8 +399,9 @@ function look(dt) {
   const s = Math.sin(eye.h), c = -Math.cos(eye.h), [back, high, aim] = [[(5.6 + k * 1.1) * near, show.bike ? 2.05 : 1.85, 1.05], [(9.5 + k * 1.5) * near, 3.6, 1], [show.bike ? 0.1 : -0.75, show.bike ? 1.62 : 1.12, show.bike ? 1.45 : 1]][m], j = () => (Math.random() - 0.5) * (eye.shake + k * k * 0.035);
   const x = car.x - s * back, z = car.z - c * back, y = m === 2 ? car.y + high : Math.max(car.y + high - Math.sin(eye.nose) * back * 0.75, city.surface(x, z, car.y + 3) + 0.9);
   eye.y = m === 2 || Math.abs(eye.y - y) > 8 ? y : damp(eye.y, y, 12, dt);
-  cam.position.set(x + j(), eye.y + j(), z + j());
-  cam.lookAt(car.x + s * 14, car.y + aim + Math.sin(eye.nose) * 14 * 0.8, car.z + c * 14);
+  const hop = car.bob * (m === 2 ? 0.9 : 0.55);
+  cam.position.set(x + j(), eye.y + hop + j(), z + j());
+  cam.lookAt(car.x + s * 14, car.y + aim + (m === 2 ? hop + car.tip * 4 : 0) + Math.sin(eye.nose) * 14 * 0.8, car.z + c * 14);
   if (m === 2) cam.rotateZ(show.bike ? -eye.lean * 0.55 : eye.lean * 0.6);
   cam.fov = (scr.w < scr.h ? 76 : 56) + 26 * k;
   cam.updateProjectionMatrix();
@@ -425,6 +428,10 @@ function frame(now) {
       eye.shake = Math.min(0.5, h * 0.02);
       if (traffic.hit > 2 || car.bump > 5) chain = 0;
       if (h > 6) navigator.vibrate?.(60);
+    }
+    if (car.jolt > 0.1) {
+      thump(1.5 + car.jolt * 7);
+      eye.shake = Math.max(eye.shake, car.jolt * 0.11);
     }
     for (const p of traffic.passed) gap(p.gap, now);
     if (car.wet && (wetFor += dt) > 2.2) { wetFor = 0; go(car.safe.x, car.safe.z, car.safe.h); say(''); }

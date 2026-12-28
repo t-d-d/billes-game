@@ -25,7 +25,7 @@ function leafy(F, S, ax, az, bx, bz, ya, yb, nx, nz, o, h, color, seed) {
 }
 
 export function* street(C, k, x0, z0, { W, S, F }, R, light) {
-  const u = 1 / C.unit, P = C.linePts, y = (x, z) => C.surface(x, z);
+  const u = 1 / C.unit, P = C.linePts, y = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2;
   let c = 0;
   for (const i of C.lineChunks.in(k)) {
     const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), kind = C.lineKind[C.lineOf[i]];

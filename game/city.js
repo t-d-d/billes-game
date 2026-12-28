@@ -2,6 +2,8 @@
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
 export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
+export const KERB = 0.13; // how high a pavement is above its road
+export const PAVED = [2.2, 2.95]; // how wide the pavement is, and where the slope behind it ends
 const BIN = 32; // metres: the squares in which walls and roads are looked up
 
 export async function fetchCity(url, progress = () => {}) {
@@ -100,6 +102,29 @@ export class City {
     }
     this.roadBins.done();
     this.roadChunks.done();
+    // what opens a kerb: cycle paths and crossings, as pieces a, b, c, d
+    const cuts = [];
+    this.walks = new Uint8Array(this.roadLen.length);
+    this.kerbBins = bins(16);
+    this.cutBins = bins(16);
+    for (let r = 0; r < this.roadLen.length; r++) {
+      const kind = this.roadKind[r] & 31, car = this.car(r), m = this.roadWide[r] / 20 + 5.1;
+      this.walks[r] = kind < 6 && (kind > 0 || /^(Preston|London|Lewes|Old Shoreham) Road$/.test(this.names[this.roadName[r]])) ? 1 : 0;
+      for (let i = this.roadAt[r]; i + 1 < this.roadAt[r + 1]; i++) {
+        const a = P[i * 2] * u, b = P[i * 2 + 1] * u, c = P[i * 2 + 2] * u, d = P[i * 2 + 3] * u;
+        if (car) this.kerbBins.add(i, Math.min(a, c) - m, Math.min(b, d) - m, Math.max(a, c) + m, Math.max(b, d) + m);
+        else if (this.roadBike[r] >= 32) cuts.push([a, b, c, d]);
+      }
+    }
+    for (let i = 0; i < this.thingKind.length; i++) {
+      if (this.thingKind[i] !== 2 && this.thingKind[i] !== 3) continue;
+      const q = this.road(this.things[i * 2] * u, this.things[i * 2 + 1] * u), o = q && this.roadWide[q.road] / 20 + 4;
+      if (q) cuts.push([q.x - q.dz * o, q.z + q.dx * o, q.x + q.dz * o, q.z - q.dx * o]);
+    }
+    cuts.forEach((c, i) => this.cutBins.add(i, Math.min(c[0], c[2]) - 3, Math.min(c[1], c[3]) - 3, Math.max(c[0], c[2]) + 3, Math.max(c[1], c[3]) + 3));
+    this.cuts = cuts;
+    this.kerbBins.done();
+    this.cutBins.done();
     this.wallBins = bins(BIN);
     this.buildChunks = bins(CHUNK);
     const Q = this.buildPts;
@@ -172,6 +197,40 @@ export class City {
   lane(r, side) {
     const b = this.roadBike[r];
     return !(b & (side > 0 ? 2 : 1)) ? 0 : b & (side > 0 ? 8 : 4) ? 2.1 : 1.6;
+  }
+  // how far a spot is outside one piece of road, its cycle lanes included. Less than 0: on it
+  beside(i, x, z) {
+    const P = this.roadPts, u = 1 / this.unit, a = P[i * 2] * u, b = P[i * 2 + 1] * u, dx = P[i * 2 + 2] * u - a, dz = P[i * 2 + 3] * u - b, l = dx * dx + dz * dz || 1e-9,
+      t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / l)), ex = x - a - dx * t, ez = z - b - dz * t, r = this.roadOf[i];
+    return Math.hypot(ex, ez) - this.roadWide[r] / 20 - (this.roadBike[r] & 3 ? this.lane(r, ez * dx - ex * dz > 0 ? 1 : -1) : 0);
+  }
+  // how much higher than its road the pavement is here: 0 on a road, and away from pavements. Where a crossing or a cycle path
+  // comes to the kerb it is lowered. edge: how high the top of the kerb is, for a spot right on it
+  raise(x, z, edge = false) {
+    let e = 1e9, p = 1e9, on = -1;
+    const B = this.kerbBins, cell = B.cell(x, z);
+    if (cell < 0) return 0;
+    for (let q = B.start[cell], n = B.start[cell + 1]; q < n; q++) {
+      const i = B.ids[q], d = this.beside(i, x, z);
+      if (d < e) (e = d), (on = i);
+      if (d < p && this.walks[this.roadOf[i]]) p = d;
+    }
+    if (edge && e < 0.001) e = 0.001;
+    if (e <= 0 || p >= PAVED[1]) return 0;
+    let h = KERB * Math.min(1, (PAVED[1] - p) / (PAVED[1] - PAVED[0]));
+    const inward = Math.min(1, e / 1.4);
+    if (inward < 1) {
+      const P = this.roadPts, rx = P[on * 2 + 2] - P[on * 2], rz = P[on * 2 + 3] - P[on * 2 + 1], rl = Math.hypot(rx, rz) || 1;
+      let k = 1;
+      for (const i of this.cutBins.in(this.cutBins.cell(x, z))) {
+        const [a, b, c, d] = this.cuts[i], dx = c - a, dz = d - b, l = Math.hypot(dx, dz) || 1e-6;
+        if (Math.abs(dx * rx + dz * rz) / l / rl > 0.8) continue; // it goes along the road, not over the kerb
+        const t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / l / l));
+        k = Math.min(k, Math.max(0, (Math.hypot(x - a - dx * t, z - b - dz * t) - 1.5) / 1.1));
+      }
+      h *= Math.max(k, inward);
+    }
+    return h;
   }
   car(r) {
     return (this.roadKind[r] & 31) < this.drive;

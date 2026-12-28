@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { City, unpack } from '../game/city.js';
+import { City, KERB, unpack } from '../game/city.js';
 import { Car, TOP, RIDES } from '../game/car.js';
 import { pilot } from './pilot.js';
 
@@ -255,4 +255,46 @@ test('shops and other buildings have their real names, on a wall that faces a st
   }
   assert.ok(city.signs.length > 3500);
   for (const [street, ...names] of [['George Street', 'Superdrug', 'Timpson'], ['Gardner Street', 'Vegetarian Shoes', 'Infinity Foods'], ['Church Road', 'Lloyds Bank']]) for (const n of names) assert.ok(by[street]?.has(n), `${n} in ${street}`);
+});
+
+test('pavements have a kerb, lowered at crossings, and it knocks the car without turning it', () => {
+  // a plain stretch of road with a pavement and nothing in the way beside it
+  let spot = null;
+  for (let r = 0; r < city.roadLen.length && !spot; r++) {
+    if (!city.walks[r] || city.roadBike[r]) continue;
+    for (let i = city.roadAt[r]; i + 1 < city.roadAt[r + 1]; i++) {
+      const [ax, az, bx, bz] = [0, 1, 2, 3].map(k => city.roadPts[i * 2 + k] / 5), l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, w = city.roadWide[r] / 20;
+      if (l < 90) continue;
+      const at = o => [(ax + bx) / 2 - dz * o, (az + bz) / 2 + dx * o];
+      if ([0.2, 1, 2].every(o => city.raise(...at(w + o)) === KERB) && [-8, 0, 8].every(t => !city.indoors(...at(w + 6).map((v, k) => v + [dx, dz][k] * t)))) { spot = { at, w, h: Math.atan2(-dz, -dx), dx, dz }; break; }
+    }
+  }
+  assert.ok(spot);
+  assert.equal(city.raise(...spot.at(0)), 0);
+  for (const name of ['car', 'scooter', 'dirt']) {
+    const knock = v => {
+      const car = new Car(city);
+      car.become(name);
+      car.put(...spot.at(spot.w - 3), spot.h);
+      Object.assign(car, { vx: Math.sin(spot.h) * v, vz: -Math.cos(spot.h) * v });
+      let most = 0, bob = 0, up = 0;
+      const from = [car.x, car.z];
+      for (let q = 0; q < 400 && Math.hypot(car.x - from[0], car.z - from[1]) < 4.2; q++) car.update(1 / 60, { gas: 0.2 }), (up = Math.max(up, car.rise)), (most = Math.max(most, car.jolt)), (bob = Math.max(bob, Math.abs(car.bob)));
+      assert.ok(up > KERB * 0.45, name + ' is up on the pavement');
+      assert.ok(Math.abs(Math.sin(car.h - spot.h)) < 1e-6, name + ' still points the same way');
+      assert.ok(car.along > v * 0.8, name + ' keeps its speed');
+      assert.ok(!car.air, name + ' stays on the ground');
+      assert.ok(bob < 0.3);
+      return most;
+    };
+    const slow = knock(4), fast = knock(20);
+    assert.ok(slow > 0.25 && fast > slow * 1.5, `${name}: ${slow} then ${fast}`);
+  }
+  // most crossings are level with the road at the kerb
+  let low = 0, all = 0;
+  for (const [a, b, c, d] of city.cuts.slice(-300)) {
+    const l = Math.hypot(c - a, d - b);
+    for (const s of [1, -1]) { all++; if (city.raise((a + c) / 2 + ((s * (c - a)) / l) * (l / 2 - 3.9), (b + d) / 2 + ((s * (d - b)) / l) * (l / 2 - 3.9)) < 0.03) low++; }
+  }
+  assert.ok(low > all * 0.9, low + ' of ' + all);
 });

@@ -103,7 +103,7 @@ export class People {
     p.h = Math.atan2(p.dx, -p.dz);
     const o = Math.hypot(p.x - px, p.z - pz);
     if (o < near * 0.8 || o > FAR || this.city.indoors(p.x, p.z)) return;
-    p.y = this.city.surface(p.x, p.z);
+    p.y = this.city.surface(p.x, p.z) + this.city.raise(p.x, p.z) * 1.2 + 0.05;
     if (p.y < 0.4) return;
     this.all.push(p);
     // some walk in twos
@@ -167,7 +167,9 @@ export class People {
         p.onRoad = !!r && r.d < -0.2 && (C.roadKind[r.road] & 31) < 7;
       }
       for (const c of danger) this.flee(p, c);
-      p.y = C.surface(p.x, p.z);
+      // up and down kerbs in one step
+      const y = C.surface(p.x, p.z) + C.raise(p.x, p.z) * 1.2 + 0.05;
+      p.y += clamp(y - p.y, -0.9 * dt, 0.9 * dt) + (Math.abs(y - p.y) > 0.3 ? y - p.y : 0);
     }
   }
   flee(p, c) {
