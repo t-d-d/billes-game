@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 export const SUN = new THREE.Vector3(-0.62, 0.52, 0.6).normalize(); // south-west, over the sea
-export const HAZE = new THREE.Color('#c3ccd2');
+export const HAZE = new THREE.Color('#ccd9e4');
 
 export function sky(renderer, scene) {
   const mat = new THREE.ShaderMaterial({
@@ -17,12 +17,12 @@ float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
 float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 6; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return s; }
 void main() {
   vec3 v = normalize(d); float y = max(v.y, 0.), s = max(dot(v, sun), 0.);
-  vec3 c = mix(haze, vec3(.16, .34, .66), 1. - exp(-y * 3.4));
-  c += vec3(1., .72, .42) * (pow(s, 6.) * .16 + pow(s, 60.) * .5);
+  vec3 c = mix(haze * 1.12, vec3(.3, .5, .78), 1. - exp(-y * 1.9));
+  c += vec3(1., .72, .42) * (pow(s, 6.) * .1 + pow(s, 60.) * .5);
   if (v.y > .015) {
     vec2 p = v.xz / (v.y + .12) * 1.15 + 3.;
-    float k = fbm(p), l = fbm(p + sun.xz * .22), a = smoothstep(.47, .78, k) * smoothstep(.015, .16, v.y);
-    vec3 w = mix(vec3(.55, .6, .68), vec3(1.25, 1.16, 1.04), clamp(.55 + (k - l) * 3.2, 0., 1.)) + vec3(1., .8, .5) * pow(s, 10.) * .35;
+    float k = fbm(p), l = fbm(p + sun.xz * .22), a = smoothstep(.5, .95, k) * smoothstep(.015, .16, v.y);
+    vec3 w = mix(vec3(.72, .78, .86), vec3(1.18, 1.14, 1.08), clamp(.55 + (k - l) * 3.2, 0., 1.)) + vec3(1., .8, .5) * pow(s, 10.) * .35;
     c = mix(c, w, a * .9);
   }
   c += vec3(1., .9, .7) * smoothstep(.9994, .9998, s) * 25.;

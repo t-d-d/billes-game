@@ -26,15 +26,15 @@ R.toneMappingExposure = 0.92;
 R.shadowMap.enabled = true;
 R.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.4, 9000);
-scene.fog = new THREE.FogExp2(HAZE, 0.00062);
+scene.fog = new THREE.FogExp2(HAZE, 0.00125);
 sky(R, scene);
-const waves = sea(scene), sun = new THREE.DirectionalLight('#ffe2b8', 3.3);
+const waves = sea(scene), sun = new THREE.DirectionalLight('#fff0d8', 3.1);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 420 });
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.35;
-scene.add(sun, sun.target, new THREE.HemisphereLight('#bcd2ea', '#8d8472', 1.15));
+scene.add(sun, sun.target, new THREE.HemisphereLight('#cfdff0', '#9a958a', 1.5));
 
 // ---- the size of the picture. A phone that cannot keep up gets fewer dots, then simpler shadows, then a shorter view
 // it starts one step better than where it ended last time
@@ -61,6 +61,7 @@ function pace(ms) {
   store('bg-level', level);
   simpler();
   resize();
+  about();
 }
 // fewer people for a slower phone
 const CROWD = () => (level >= 6 ? 25 : level >= 4 ? 50 : level >= 2 ? 75 : 100);
@@ -281,7 +282,8 @@ const toggleFull = () => {
 };
 $('b-full').onclick = $('m-full').onclick = toggleFull;
 document.body.classList.toggle('no-bars', noBars());
-$('version').textContent = 'Version ' + window.VERSION;
+const about = () => ($('version').textContent = `Version ${window.VERSION}, picture quality ${Math.max(1, 9 - level)} of 9`);
+about();
 $('lock').hidden = !touchy || !('standalone' in navigator);
 let awake = null, turn = 0;
 const stayAwake = async () => { try { awake = await navigator.wakeLock?.request('screen'); } catch {} };

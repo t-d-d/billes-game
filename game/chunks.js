@@ -5,27 +5,10 @@ import { col, cols, mix, paint } from './paint.js';
 import { wallMaterial } from './walls.js';
 import { house } from './house.js';
 import { street } from './street.js';
+import { roadMaterial, groundMaterial, TAR, LANES, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
 
-const GROUND = cols('#83875f', '#a39d92', '#7c8a55', '#56663b', '#a99c86', '#8f915a');
-const ASPHALT = col('#78787a'), PAVE = col('#a39d93'), PATH = col('#b5a88f'), WHITE = col('#dcdad2'), YELLOW = col('#c9a338');
-const grain = (lo, n) => paint(128, 128, (g, w, h) => {
-  const d = g.createImageData(w, h);
-  let r = 7;
-  for (let i = 0; i < w * h; i++) {
-    r = (r * 16807) % 2147483647;
-    const v = 255 - (r % 1000) / 1000 * lo;
-    d.data.set([v, v, v, 255], i * 4);
-  }
-  g.putImageData(d, 0, 0);
-  g.globalAlpha = 0.05;
-  for (let i = 0; i < n; i++) {
-    r = (r * 16807) % 2147483647;
-    g.fillStyle = r & 1 ? '#000' : '#fff';
-    g.beginPath();
-    g.arc(r % w, (r >> 8) % h, 6 + (r % 14), 0, 7);
-    g.fill();
-  }
-});
+const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
+const ASPHALT = col('#78787a'), PAVE = col('#a5a29c'), PATH = col('#a39d92'), WHITE = col('#dcdad2');
 // what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
 const leaves = () => paint(1024, 1024, (g, w, h) => {
   let r = 5;
@@ -57,7 +40,8 @@ const leaves = () => paint(1024, 1024, (g, w, h) => {
 
 // numbers for one mesh, growing as needed
 class Pen {
-  constructor(uv, tag = false) {
+  constructor(uv, tag = false, exact = false) {
+    this.exact = exact;
     this.tag = tag && [0, 0, 0, 0];
     this.n = 0;
     this.room = 0;
@@ -70,7 +54,7 @@ class Pen {
     this.m = g(this.m, Int8Array, 3);
     this.c = g(this.c, Uint8Array, 3);
     if (this.uvs) this.t = g(this.t, Float32Array, 2);
-    if (this.tag) this.a = g(this.a, Uint8Array, 4);
+    if (this.tag) this.a = g(this.a, this.exact ? Float32Array : Uint8Array, 4);
     this.room = n;
   }
   v(x, y, z, nx, ny, nz, c, k = 1, s = 0, t = 0) {
@@ -125,8 +109,8 @@ export class World {
     this.reach = 3.4;
     const L = o => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
     this.mats = {
-      ground: L({ map: grain(38, 60), polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3 }),
-      road: L({ map: grain(46, 30) }),
+      ground: groundMaterial(),
+      road: roadMaterial(),
       wall: wallMaterial(),
       leaf: L({ map: leaves(), alphaTest: 0.45, side: THREE.DoubleSide }),
       solid: L({}),
@@ -200,42 +184,59 @@ export class World {
     add(G, this.mats.ground, ix);
     yield;
     // roads: flat strips just above the ground, cut into lengths of up to 8 m to follow it
-    const R = new Pen(true), P = C.roadPts;
-    const strip = (ax, az, bx, bz, w, lift, color, ka = 1, off = 0, parts = 2) => {
-      const l = Math.hypot(bx - ax, bz - az) || 1, px = -(bz - az) / l, pz = (bx - ax) / l;
+    const R = new Pen(true, true, true), P = C.roadPts;
+    const strip = (ax, az, bx, bz, w, lift, color, ka = 1, off = 0, parts = 2, kind = PAINT, mid = 0) => {
+      const l = Math.hypot(bx - ax, bz - az) || 1, n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l;
       for (let i = 0; i < parts; i++) {
         const q = [i, i + 1].map(t => off - w / 2 + (w * t) / parts);
-        const at = [[ax, az, q[0]], [bx, bz, q[0]], [bx, bz, q[1]], [ax, az, q[1]]].map(([x, z, o]) => { x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift, z - z0, x / 6, z / 6]; });
-        for (const v of [0, 2, 1, 0, 3, 2].map(i => at[i])) R.v(v[0], v[1], v[2], 0, 1, 0, color, ka, v[3], v[4]);
+        const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift, z - z0, x / 6, z / 6, tag]; });
+        for (const v of [0, 2, 1, 0, 3, 2].map(i => at[i])) (R.tag = v[5]), R.v(v[0], v[1], v[2], 0, 1, 0, color, ka, v[3], v[4]);
       }
     };
-    const disc = (x, z, r, lift, color) => {
+    const disc = (x, z, r, lift, color, kind) => {
+      R.tag = [kind, 128, 0, 0];
       for (let i = 0; i < 10; i++) {
         const q = [0, i + 1, i].map((a, j) => { const X = x + (j ? Math.cos((a * Math.PI) / 5) * r : 0), Z = z + (j ? Math.sin((a * Math.PI) / 5) * r : 0); return [X, C.floor(X, Z) + lift, Z]; });
         for (const v of q) R.v(v[0] - x0, v[1], v[2] - z0, 0, 1, 0, color, 1, v[0] / 6, v[2] / 6);
+      }
+    };
+    // paving from a front wall to the street, darker right against the wall
+    const apron = (p, side, look) => {
+      for (let i = 0; i < p.length; i++) {
+        if (side[i] !== 1) continue;
+        const a = p[i], q = p[(i + 1) % p.length], l = Math.hypot(q[0] - a[0], q[1] - a[1]);
+        if (l < 2) continue;
+        const nx = (q[1] - a[1]) / l, nz = -(q[0] - a[0]) / l, r = C.road((a[0] + q[0]) / 2 + x0 + nx, (a[1] + q[1]) / 2 + z0 + nz, 12);
+        if (!r || r.d > (look === 'suburb' ? 3.5 : 11) || r.d < 0) continue;
+        const m = Math.ceil(l / 8), n = Math.max(1, Math.round(l / m / 0.75)), o = Math.min(r.d + 1.2, 11);
+        for (let k = 0; k < m; k++) for (const [e, f, dark] of [[0, 0.7, 1], [0.7, o, 0]]) {
+          if (f <= e) continue;
+          const at = [[k, e], [k + 1, e], [k + 1, f], [k, f]].map(([t, e], j) => { const x = a[0] + ((q[0] - a[0]) * t) / m + nx * e, z = a[1] + ((q[1] - a[1]) * t) / m + nz * e; return [x, C.floor(x + x0, z + z0) + 0.045, z, dark && j < 2 ? 0.55 : 1, [APRON, 128 + e * 8, 0, j === 1 || j === 2 ? n : 0]]; });
+          for (const j of [0, 1, 2, 0, 2, 3]) { const v = at[j]; (R.tag = v[4]), R.v(v[0], v[1], v[2], 0, 1, 0, PAVE, v[3], (v[0] + x0) / 6, (v[2] + z0) / 6); }
+        }
       }
     };
     let c = 0;
     for (const i of C.roadChunks.in(k)) {
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, one = C.roadKind[r] & 32, w = C.roadWide[r] / 10, first = i === C.roadAt[r], last = i + 2 === C.roadAt[r + 1];
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / 8));
-      const car = kind < C.drive, walk = kind > 0 && kind < 6, color = car ? (kind === 7 ? PAVE : ASPHALT) : PATH, lift = car ? (kind > 5 ? 0.1 : 0.13) : 0.08;
+      const car = kind < C.drive, walk = kind > 0 && kind < 6, color = car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins
+        lift = car ? 0.115 + kind * 0.003 + mix(r, 8) * 0.0003 : 0.08, sort = car ? (kind === 7 ? PLAIN : LANES) : TRACK;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
         if (!here((X0 + X1) / 2, (Z0 + Z1) / 2)) continue;
-        if (walk) strip(X0, Z0, X1, Z1, w + 4.4, 0.06, PAVE, 1, 0, 3);
-        strip(X0, Z0, X1, Z1, w, lift, color, kind > 7 ? 1.1 : 1);
         const clear = (!first || q > 0) && (!last || q < m - 1);
+        if (walk) strip(X0, Z0, X1, Z1, w + 4.4, 0.06, PAVE, 1, 0, 3, SLABS, w / 2);
+        strip(X0, Z0, X1, Z1, w, lift, color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 ? EDGED : LANES, w / 2);
         if (car && kind < 6 && clear) {
           const mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2, f = 0.22;
           if (w > 6.4) strip(mx + (X0 - mx) * f * 2, mz + (Z0 - mz) * f * 2, mx + (X1 - mx) * f * 2, mz + (Z1 - mz) * f * 2, 0.16, 0.16, WHITE, 1, 0, 1);
-          if (kind < 4) for (const s of [-1, 1]) strip(X0, Z0, X1, Z1, 0.14, 0.16, YELLOW, 1, s * (w / 2 - 0.4), 1);
           if (kind < 2 && !one) for (const s of [-1, 1]) strip(mx + (X0 - mx) * 0.4, mz + (Z0 - mz) * 0.4, mx + (X1 - mx) * 0.4, mz + (Z1 - mz) * 0.4, 0.1, 0.16, WHITE, 1, (s * w) / 4, 1);
         }
       }
-      if (here(ax, az)) disc(ax, az, w / 2, lift, color), walk && disc(ax, az, w / 2 + 2.2, 0.06, PAVE);
-      if (last && here(bx, bz)) disc(bx, bz, w / 2, lift, color), walk && disc(bx, bz, w / 2 + 2.2, 0.06, PAVE);
+      if (here(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && disc(ax, az, w / 2 + 2.2, 0.052, PAVE, PLAIN);
+      if (last && here(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && disc(bx, bz, w / 2 + 2.2, 0.052, PAVE, PLAIN);
       if (++c % 12 === 0) yield;
     }
     yield;
@@ -252,6 +253,7 @@ export class World {
         p.push([x - x0, z - z0]);
       }
       house(pens, { b, p, side: C.wallSide.subarray(s, e), lo, hi, look: C.looks[C.buildLook[b] & 15], shop: !!(C.buildLook[b] & 32), tall: C.buildTall[b] / 2, x: p[0][0] + x0, z: p[0][1] + z0 });
+      apron(p, C.wallSide.subarray(s, e), C.looks[C.buildLook[b] & 15]);
       if (++c % 2 === 0) yield;
     }
     yield;
@@ -268,6 +270,7 @@ export class World {
       }
       if (++c % 20 === 0) yield;
     }
+    R.tag = [PAINT, 128, 0, 0];
     yield* street(C, k, x0, z0, pens, R);
     add(W, this.mats.wall, null, true);
     add(R, this.mats.road);
