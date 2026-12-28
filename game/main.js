@@ -257,6 +257,7 @@ const mount = k => {
   store('bg-ride', k);
   press('rides', k);
   document.body.toggleAttribute('data-bike', !!show.bike);
+  $('paints').hidden = !!show.plain; // nothing on the electric bike takes the colour
   how();
 };
 $('rides').onclick = e => { if (e.target.dataset.v) mount(e.target.dataset.v); };

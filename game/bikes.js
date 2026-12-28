@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { curve, skin, range } from './carmodel.js';
 import { worn, plate as numberPlate } from './worn.js';
-import { rider as person, helmet } from './rider.js';
+import { rider as person } from './rider.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 // many small parts of one material become one, so that a phone draws a bike in about twenty goes and not five hundred
@@ -38,7 +38,6 @@ function kit({ paint = '', dark = '', seat = '', dirt = 0.4 } = {}) {
     lamp: S({ color: '#eef4f8', roughness: 0.1, emissive: '#dcecff', emissiveIntensity: 1 }), rear: S({ color: '#5a0808', roughness: 0.3, emissive: '#ff1808', emissiveIntensity: 0.5 }),
     visor: S({ color: '#0a0d10', roughness: 0.06, metalness: 0.5 }), trim: S({ color: '#e9e7df', roughness: 0.7 }),
   };
-  const lid = m.paint.clone(); lid.color = m.paint.color; // the helmet: the same colour, without the gaps and the dust
   // what use does to them
   worn(m.paint, { seams: paint, dirt: dirt * 0.8, low: 0.5, grain: 0.03 });
   worn(m.dark, { seams: dark, dirt, low: 0.6, grain: 0.35, size: 6 });
@@ -90,8 +89,7 @@ function kit({ paint = '', dark = '', seat = '', dirt = 0.4 } = {}) {
     } else put(new THREE.CylinderGeometry(disc, disc, 0.006, 24).rotateZ(Math.PI / 2), m.metal, spin, wide * 0.5 + 0.02);
     return { turn, spin, r, front };
   };
-  // the person on it, whose helmet is made here with the bike's own paint
-  const rider = (at, bars) => { const r = person(at, bars); body.add(r.root); helmet({ ...m, paint: lid }, put, r.head); return r.pose; };
+  const rider = (at, bars) => { const r = person(at, bars); body.add(r.root); return r.pose; };
   return { m, put, rod, box, beam, sheet, root, body, wheel, rider };
 }
 
@@ -244,7 +242,7 @@ export function dirtModel() {
   for (const y of [0.045, -0.045]) rod(V(0.075, 0.36 + y, 0.12), V(0.075, 0.335 + y * 1.6, 0.69), 0.007, m.dark, body);
   put(new THREE.CylinderGeometry(0.085, 0.085, 0.006, 24).rotateZ(Math.PI / 2), m.dark, B.spin, 0.075);
   for (const [to, x, y, z] of [[f, -0.085, 0.02, 0.12], [body, -0.09, 0.42, 0.62]]) { box(0.035, 0.06, 0.05, m.dark, to, x, y, z); for (const d of [-0.012, 0.014]) put(new THREE.SphereGeometry(0.011, 8, 6), lime, to, x - 0.018, y + d, z); }
-  const ride = rider({ hip: V(0, 0.985, 0.3), tip: 0.42, tuck: 0.4, slide: 0.16, grip: L(0.35, 1.203, -0.272), peg: V(0.215, 0.342, 0.22), knees: 0.42, elbows: 1.5, toe: 0.12, sweep: 0.35 }, f);
+  const ride = rider({ hip: V(0, 0.985, 0.34), tip: 0.52, tuck: 0.4, slide: 0.16, grip: L(0.35, 1.203, -0.272), peg: V(0.215, 0.342, 0.22), knees: 0.42, elbows: 0.75, toe: 0.12, sweep: 0.35 }, f);
   pack(root);
-  return { root, body, wheels: [F, B], paint: m.paint, rear: m.rear, r: 0.342, bike: true, ride };
+  return { root, body, wheels: [F, B], paint: m.paint, rear: m.rear, r: 0.342, bike: true, plain: true, ride };
 }

@@ -7,7 +7,7 @@ def dyed(c):
     return f
 
 
-make('rider', 'male', 'male_casualsuit04', 'shoes05', skin='young_caucasian_male', size=(1024, 1024), levels=((1500, 3200, 1600, 0, 0, 0), (500, 1100, 300, 0, 0, 0)), strip=True, folds=0.7, normal=True, build=dict(muscle=0.45, weight=-0.15), stature=1.79, extra=dyed('#2c2e33'), rough=0.34)
+make('rider', 'male', 'male_casualsuit04', 'shoes05', skin='young_african_male', size=(1024, 1024), levels=((4600, 1712, 1500, 0, 160, 0, 2600),), folds=0.8, normal=True, build=dict(race='african', muscle=1, weight=0.2, broad=1, face=[(f'armslegs/{s}-{m}-muscle-incr', k) for s in 'lr' for m, k in (('upperarm', 0.8), ('upperarm-shoulder', 0.7), ('lowerarm', 0.7))] + [(f'torso/torso-{m}-incr', k) for m, k in (('vshape', 0.8), ('muscle-dorsi', 0.7), ('muscle-pectoral', 0.5))]), stature=1.8, dress=Vest)
 save('rider')
 near = (420, 1500, 400, 850, 160, 90, 1900)
 middle = (150, 620, 160, 330, 60, 24, 620)

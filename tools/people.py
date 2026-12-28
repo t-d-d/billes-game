@@ -56,13 +56,25 @@ W0 = np.zeros((NV, len(BONES)), 'f4')
 np.add.at(W0, (np.repeat(np.arange(NV), np.diff(B['wOff'])), GROUP[B['wBone']]), B['wVal'])
 
 
+f = B['faceVerts'].reshape(-1, 4); e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 3]], f[:, [3, 0]]]); e = np.concatenate([e, e[:, ::-1]])
+EDGES = e, np.maximum(np.bincount(e[:, 0], minlength=NV), 1)[:, None]
+
+
+def gentle(W, times=14):
+    e, n = EDGES
+    much = np.clip(W[:, [BONES.index(b) for b in ('clavL', 'clavR', 'armL', 'armR', 'chest', 'spine')]].sum(1) * 1.5 - 0.5, 0, 1)[:, None]; W = W.copy()
+    for _ in range(times):
+        q = np.zeros_like(W); np.add.at(q, e[:, 0], W[e[:, 1]]); W += (q / n - W) * much * 0.7
+    return W
+
+
 def target(name, k, P):
     o, n, s = TM['targets'][name]
     d = [np.cumsum((T[a + 'lo'][o:o + n].astype('i8') | (T[a + 'hi'][o:o + n].astype('i8') << 8))).astype('i2') for a in 'xyz']
     P[T['idx'][o:o + n]] += np.stack(d, 1) * s * k
 
 
-def body(sex, race='caucasian', age=0.0, weight=0.0, muscle=0.0, tall=0.0, face=()):
+def body(sex, race='caucasian', age=0.0, weight=0.0, muscle=0.0, tall=0.0, broad=0.0, face=()):
     """age, weight, muscle and height run from -1 to 1; age 0 is young, 1 is old"""
     P = B['positions'].reshape(-1, 3).astype('f8').copy()
     for a, k in (('young', 1 - max(0, age)), ('old', max(0, age))):
@@ -75,6 +87,21 @@ def body(sex, race='caucasian', age=0.0, weight=0.0, muscle=0.0, tall=0.0, face=
                 if tall: target(f'macrodetails/height/{sex}-{a}-{m}-{w}-{"max" if tall > 0 else "min"}height', k * km * kw * abs(tall), P)
                 target(f'macrodetails/proportions/{sex}-{a}-{m}-{w}-idealproportions', k * km * kw * 0.5, P)
     for n, k in face: target(n, k, P)
+    # a few corners in the package's shapes are far off: they go where the ones around them go
+    D = P - B['positions'].reshape(-1, 3); e, n = EDGES
+    for _ in range(12):
+        q = np.zeros_like(D); np.add.at(q, e[:, 0], D[e[:, 1]]); q /= n; far = np.linalg.norm(D - q, axis=1); bad = far > 0.05
+        # the worst of a group first: those around it only look wrong because of it
+        w = np.zeros(NV); np.maximum.at(w, e[:, 0], far[e[:, 1]]); bad &= far >= w * 0.8; D[bad] = q[bad]
+    P = B['positions'].reshape(-1, 3) + D
+    if broad:  # wider shoulders, and thicker arms than the package goes to
+        x, y = abs(P[:, 0]), P[:, 1]; P[:, 0] += np.sign(P[:, 0]) * broad * 0.26 * soft(x, 0.3, 1.5) * soft(y, 1.8, 4.4) * (1 - soft(y, 5.9, 6.3) * (x < 1))
+        f = B['faceVerts'].reshape(-1, 4); n = np.zeros_like(P); c = np.cross(P[f[:, 2]] - P[f[:, 0]], P[f[:, 3]] - P[f[:, 1]])
+        for i in range(4): np.add.at(n, f[:, i], c)
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        k = sum(W0[:, BONES.index(b + s)] * m for s in 'LR' for b, m in (('arm', 0.17), ('fore', 0.11), ('clav', 0.09))); e, m = EDGES
+        for _ in range(4): q = np.zeros(NV); np.add.at(q, e[:, 0], k[e[:, 1]]); k = q / m[:, 0]
+        P += n * (k * broad)[:, None]
     return P
 
 
@@ -214,6 +241,105 @@ def paint(parts, pieces, spots, W, H, key='im', back=(90, 84, 78, 0)):
     return sheet
 
 
+def places(parts, W, H):
+    """for each dot of the sheet: where on the body it is, and which part it belongs to (-1: none)"""
+    at, who = np.zeros((H, W, 3), 'f4'), np.full((H, W), -1)
+    for k, t in enumerate(parts):
+        if t['name'] in ('hair', 'eyes', 'brow'): continue
+        for f in t['ix']:
+            q = np.stack([t['new'][f, 0] * W - 0.5, (1 - t['new'][f, 1]) * H - 0.5], 1); lo, hi = np.maximum(np.floor(q.min(0)).astype(int), 0), np.ceil(q.max(0)).astype(int) + 1
+            x, y = np.meshgrid(np.arange(lo[0], min(hi[0], W)), np.arange(lo[1], min(hi[1], H))); (a, b, c) = q
+            d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+            if abs(d) < 1e-9: continue
+            v = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / d; w = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / d; u = 1 - v - w
+            on = (u > -0.05) & (v > -0.05) & (w > -0.05)
+            at[y[on], x[on]] = u[on, None] * t['p'][f[0]] + v[on, None] * t['p'][f[1]] + w[on, None] * t['p'][f[2]]; who[y[on], x[on]] = k
+    for _ in range(4):  # a little beyond the edges
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            a, b = np.roll(at, (dy, dx), (0, 1)), np.roll(who, (dy, dx), (0, 1)); on = (who < 0) & (b >= 0); at[on], who[on] = a[on], b[on]
+    return at, who, [t['name'] for t in parts]
+
+
+def soft(x, a, b): q = np.clip((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q)
+
+
+class Vest:
+    """A tight vest with bare arms, white shorts that show above the jeans, a belt, wide jeans and hair cut very short.
+    None of these exist as clothes in the package, so they are drawn onto the body and stand out from it a little."""
+    def __init__(s, P, cloth):
+        J = lambda b: P[BM['joints'][b + '____head']].mean(0)
+        s.eyes = fit(CAT['eyeMesh'], P)['p'].mean(0) * [0, 1, 1]; s.neck, s.arm, s.waist, s.hip, s.head = J('neck01'), J('upperarm01.L'), J('spine04'), J('upperleg01.L'), J('head')
+        p = cloth['p']; q = np.unique(cloth['fv']); s.mid = s.hip[2]
+        s.top = np.full(48, s.hip[1] + 0.9); s.hair = fit(item('hair', 'short04')['file'], P)['p']
+    def angle(s, p): return (np.arctan2(p[..., 0], p[..., 2] - s.mid) / (2 * np.pi) * 48) % 48
+    def rim(s, p): return np.interp(s.angle(p), np.arange(49), np.append(s.top, s.top[0]))
+    def under(s, P): return P[:, 1] < s.hip[1] + 0.35  # skin that the jeans hide
+    def hem(s, p): a = s.angle(p) / 48 * 2 * np.pi; return s.rim(p) + 0.62 + 0.09 * np.sin(a * 3 + 1) + 0.05 * np.sin(a * 7) - 0.12 * np.cos(a)
+    def vest(s, p):
+        """above nought where the vest is: how far inside its edge"""
+        x, y, z = abs(p[..., 0]), p[..., 1], p[..., 2] - s.arm[2]
+        side = s.arm[0]; high = s.arm[1]
+        # the armholes: the edge runs down from the shoulder and out to the side below the arm
+        edge = side - 0.42 + np.clip((high - 0.55 - y) / 0.9, 0, 1) ** 1.6 * 1.6; edge = np.minimum(edge, side + 0.3)
+        # the neck: a deep round cut in front, less behind
+        low = np.where(z > 0, 0.6, 0.3) ; n = 1 - np.sqrt((x / 0.95) ** 2 + (np.minimum(0, y - high - 0.5) / (low + 0.35)) ** 2)
+        return np.minimum(np.minimum(edge - x, -n * 0.8), y - s.hem(p))
+    def move(s, t):
+        p, n = t['p'], t['n']
+        if t['name'] == 'cloth':
+            use = np.unique(t['ix']); a = np.round(s.angle(p[use])).astype(int) % 48; s.top = np.array([max([p[use][np.minimum(abs(a - k), 48 - abs(a - k)) <= 2][:, 1].max(initial=-99)]) for k in range(48)])
+            leg = 1 - soft(p[:, 1], s.hip[1] - 1.6, s.hip[1] + 0.2); t['p'] = p + n * (leg * 0.16 + 0.03 + 0.03 * soft(p[:, 1], s.rim(p) - 0.4, s.rim(p) - 0.32))[:, None]
+        if t['name'] == 'face': t['p'] = p + n * (0.045 * soft(-s.crop(p), -0.35, -0.1) * soft(p[:, 1], s.eyes[1] - 0.3, s.eyes[1] + 0.2))[:, None]
+    def late(s, t):
+        if t['name'] != 'skin': return
+        p, n = t['p'], t['n']; body = abs(p[:, 0]) < s.arm[0] + 0.9
+        h = p[:, 1] - s.hem(p); v = soft(s.vest(p), -0.05, 0.12); w = (h < 0.05) * soft(p[:, 1], s.hip[1], s.hip[1] + 0.3)
+        t['p'] = p + n * (body * (v * (0.07 + 0.1 * (1 - soft(h, 0, 1.1))) + w * 0.12))[:, None]
+    def crop(s, p):
+        """how far from the hair of the package: near it the head has stubble"""
+        q = p.reshape(-1, 3); return np.concatenate([np.sqrt(((q[i:i + 2000, None] - s.hair[None]) ** 2).sum(-1)).min(1) for i in range(0, len(q), 2000)]).reshape(p.shape[:-1])
+    def paint(s, sheet, bumps, where):
+        at, who, names = where; W, H = sheet.size; a = np.asarray(sheet, 'f4').copy()
+        b = np.asarray(bumps, 'f4').copy(); r = np.random.default_rng(4); flat = np.asarray([128, 128, 255], 'f4')
+        grain = np.asarray(Image.fromarray(np.uint8(r.integers(0, 255, (H, W)))).filter(ImageFilter.GaussianBlur(0.7)), 'f4')[..., None] / 127.5
+        def over(k, colour, bump=None):
+            k = k[..., None]; a[..., :3] = a[..., :3] * (1 - k) + np.clip(colour, 0, 255) * k
+            if bump is not None: b[...] = b * (1 - k) + bump * k
+        skin, jeans, face = (who == names.index('skin')), (who == names.index('cloth')), (who == names.index('face'))
+        a[skin | face, :3] = np.clip(a[skin | face, :3] * [1.38, 1.3, 1.25], 0, 235); a[jeans, :3] *= 0.74
+        shoe = who == names.index('shoes'); a[shoe, :3] = (108 + 0.52 * a[shoe, :3].mean(1, keepdims=True)) * [1, 0.985, 0.95]
+        body = skin & (abs(at[..., 0]) < s.arm[0] + 0.9) & (at[..., 1] < s.neck[1] + 0.5)
+        # it hangs tight over the chest and gathers above the hem
+        h = at[..., 1] - s.hem(at); ang = s.angle(at) / 48 * 2 * np.pi
+        gather = 1 + 0.5 * np.sin(ang * 34 + 3 * np.sin(ang * 5))[..., None] * (1 - soft(h, 0, 0.7))[..., None] * 0.6
+        v = s.vest(at); y = at[..., 1]
+        # folds that run round the waist and up to the shoulders, worked out from the place on the body
+        f = sum(m * (1 - abs(np.sin(y * k + np.sin(ang * q + e) * w + e * 2))) ** 3 for k, q, w, e, m in ((2.6, 2, 1.3, 0.4, 1), (4.1, 3, 0.9, 2.1, 0.8), (1.7, 5, 1.6, 4.0, 0.7)))[..., None] * (1 - 0.75 * soft(h, 1.2, 2.6))[..., None]
+        shade = np.asarray([19, 20, 22], 'f4') * (0.85 + 0.35 * f) * (0.8 + 0.4 * grain) * gather
+        rib = np.where((v < 0.13)[..., None], 1.25 - 0.5 * (abs(v - 0.13) < 0.025)[..., None], 1)  # a sewn edge
+        white = body & (h < 0.08)
+        over(np.where(body, np.exp(-np.clip(-v, 0, 9) / 0.09) * 0.45 * (h > -0.05), 0), a[..., :3] * 0.35)
+        pleat = 0.86 + 0.14 * np.sin(ang * 60 + 2 * np.sin(ang * 9))[..., None]
+        band = np.asarray([222, 220, 212], 'f4') * pleat * (0.62 + 0.38 * soft(-h, 0.0, 0.2))[..., None] * (0.9 + 0.1 * grain)
+        over(white * 1.0, band, flat)
+        over(np.where(body, soft(v, -0.012, 0.012), 0), shade * rib, flat)
+        # the belt, with a buckle in front, loops, and the seams beside it
+        d = s.rim(at) - at[..., 1]; on = jeans & (d < 0.4)
+        belt = np.asarray([62, 36, 22], 'f4') * (0.75 + 0.5 * grain) * (1 - 0.45 * (abs(d - 0.2) > 0.165)[..., None])
+        over(on * 1.0, belt, flat)
+        x = at[..., 0]; front = at[..., 2] > s.mid
+        over((on & front & (abs(x) < 0.27)) * 1.0, np.asarray([150, 146, 136], 'f4') * (1 - 0.6 * ((abs(x) < 0.17) & (abs(d - 0.2) < 0.1))[..., None]))
+        for q in (0.75, 1.3): over((jeans & (d < 0.46) & (abs(abs(x) - q) < 0.05)) * 1.0, np.asarray([44, 58, 84], 'f4') * (0.8 + 0.4 * grain))
+        # hair: thousands of short dark dots, with a clean edge
+        c = np.full(who.shape, 9.0, 'f4'); c[face] = s.crop(at[face]); k = 1 - soft(c, 0.16, 0.27); e = s.eyes  # not on the forehead and the cheeks
+        k *= np.where(at[..., 1] > e[1] + 0.74, 1, 1 - soft(at[..., 2], e[2] - 0.92 + 0.35 * soft(at[..., 1], e[1] + 0.1, e[1] + 0.62), e[2] - 0.86 + 0.35 * soft(at[..., 1], e[1] + 0.1, e[1] + 0.62)))
+        k *= soft(at[..., 1], e[1] - 0.42, e[1] - 0.3) + (at[..., 2] < e[2] - 1.3); ear = soft(abs(at[..., 0]), 0.70, 0.76) * (at[..., 1] < s.head[1] + 0.75)
+        over(np.where(face, k * (1 - ear) * 0.93, 0), np.asarray([17, 14, 13], 'f4') * (0.35 + 1.1 * grain))
+        q = np.full(who.shape, 9.0, 'f4'); q[face] = np.sqrt(((at[face][:, None] - s.brow[None]) ** 2).sum(-1)).min(1)
+        over(np.where(face, (1 - soft(q, 0.02, 0.07)) * 0.75 * soft(at[..., 1], s.brow[:, 1].min() + 0.02, s.brow[:, 1].min() + 0.08), 0) * np.clip(0.55 + 0.45 * grain[..., 0], 0, 1), np.asarray([20, 14, 12], 'f4'))
+        return Image.fromarray(np.uint8(np.clip(a, 0, 255))), Image.fromarray(np.uint8(np.clip(b, 0, 255)))
+
+
 def fewer(t, many):
     ix = t['ix'].astype('u4').ravel()
     if len(ix) // 3 <= many: return t['ix']
@@ -245,28 +371,36 @@ def store(a, kind):
     r = [len(blob), a.size, kind]; blob.extend(a.astype(kind).tobytes()); return r
 
 
-def make(name, sex, outfit, shoes, hair=None, skin='young_caucasian_male', eyes='brown', brow='eyebrow001', size=(512, 1024), top='solid', legs='diffuse', levels=((1500, 1700, 500, 900, 220, 60), (250, 420, 90, 200, 0, 0)), bare=False, folds=0.9, normal=False, hairtex='dye', build={}, strip=False, stature=None, extra=None, rough=0, puff=1, cut=0.6):
+def make(name, sex, outfit, shoes, hair=None, skin='young_caucasian_male', eyes='brown', brow='eyebrow001', size=(512, 1024), top='solid', legs='diffuse', levels=((1500, 1700, 500, 900, 220, 60), (250, 420, 90, 200, 0, 0)), bare=False, folds=0.9, normal=False, hairtex='dye', build={}, strip=False, stature=None, extra=None, rough=0, puff=1, cut=0.6, dress=None):
     if ONLY and name not in ONLY: return
     P = body(sex, **build); drop = np.zeros(NV, bool)
     parts = []
     O = item('outfits', outfit); cloth = fit(O['file'], P, drop); S = item('shoes', shoes); shoe = fit(S['file'], P, drop)
     fv, fu = B['faceVerts'].reshape(-1, 4), B['faceUVs'].reshape(-1, 4)
+    if dress:
+        # bare shoulders bend over a wider stretch than a sleeve
+        global W0; keep = W0; W0 = gentle(W0); cloth['w'] = fit(O['file'], P)['w']; dress = dress(P, cloth); dress.brow = fit(item('eyebrows', brow)['file'], P)['p']; drop &= dress.under(P)
     see = ~drop[fv].all(1)
     if strip: see &= ~(W0[fv].mean(1)[:, 4] > 0.5)  # no head: it is inside a helmet
     sk = dict(p=P, w=W0 / W0.sum(1, keepdims=True), fv=fv[see], fu=fu[see], uv=B['uvs'].reshape(-1, 2).astype('f8'))
     t = tris(sk)
     M = item('skins', skin)['material']; t['im'] = picture(M['bare' if bare else 'diffuse']); t['zone'] = np.zeros(len(t['p']))
     face = t['w'][:, 4] > 0.5
+    if dress: W0 = keep
     parts.append(t); t['name'] = 'skin'; t['fine'] = 1.0
     # the face gets more of the picture than its size says
     if not strip:
         q = {k: v for k, v in t.items()}; f = face[t['ix']].all(1); q['ix'] = t['ix'][f]; t['ix'] = t['ix'][~f]; q['fine'] = 2.6; q['name'] = 'face'; parts.append(q)
         # not the inside of the mouth and behind the eyes: those have places of their own on the picture
-        isl = islands(q); of = isl[q['ix'][:, 0]]; g, n = np.unique(of, return_counts=True); q['ix'] = q['ix'][of == g[n.argmax()]]
+        isl = islands(q); of = isl[q['ix'][:, 0]]; g, n = np.unique(of, return_counts=True); out = of != g[n.argmax()]
+        # but what joins the neck stays
+        near = np.isin(np.round(t['p'][q['ix']] * 1e4).view([('', 'f8')] * 3)[..., 0], np.unique(np.round(t['p'][np.unique(t['ix'])] * 1e4).view([('', 'f8')] * 3))).any(1)
+        back = out & np.isin(of, np.unique(of[out & near])); t['ix'] = np.concatenate([t['ix'], q['ix'][back]]); q['ix'] = q['ix'][~out]
     t = tris(cloth); m = O['material']; im, up = picture(m.get(legs) or m['diffuse']), picture(m.get(top) or m['diffuse'])
     isl = islands(t); z = np.zeros(len(isl)); hip = P[BM['joints']['upperleg01.L____head']].mean(0)[1]
     for g in np.unique(isl): v = isl == g; z[v] = 1 if t['p'][v, 1].mean() > hip + cut else 2
     t['zone'] = z
+    if dress: t['ix'] = t['ix'][z[t['ix'][:, 0]] == 2]
     if m.get('normal'):
         t['nm'] = picture(m['normal'])
         if folds: im, up = crease(im, m['normal'], folds), crease(up, m['normal'], folds)
@@ -281,6 +415,10 @@ def make(name, sex, outfit, shoes, hair=None, skin='young_caucasian_male', eyes=
     q = parts[0]; c = np.concatenate([t['p'] for t in parts if t['name'] in ('cloth', 'shoes')])
     away = np.concatenate([np.sqrt(((q['p'][i:i + 500, None] - c[None]) ** 2).sum(-1)).min(1) for i in range(0, len(q['p']), 500)])
     q['p'] = q['p'] - q['n'] * (np.clip(1 - away / 0.35, 0, 1) * 0.13)[:, None]
+    if dress:
+        for t in parts: dress.move(t)
+    if dress:
+        for t in parts: dress.late(t)
     if hair:
         h = item('hair', hair); o = fit(h['file'], P); t = tris(o); t['p'] = t['p'] + t['n'] * 0.05 * puff; m = h['material']; t['im'] = picture(m.get(hairtex) or m['diffuse']); t['holes'] = True; t['zone'] = np.full(len(t['p']), 4.0); t['name'] = 'hair'; t['fine'] = 1.2; parts.append(t)
     if not strip:
@@ -291,13 +429,22 @@ def make(name, sex, outfit, shoes, hair=None, skin='young_caucasian_male', eyes=
         # the lids stay as they are when the face gets fewer triangles
         q = next(o for o in parts if o['name'] == 'face'); mid = [t['p'][t['ix']].reshape(-1, 3)[lambda_ > 0].mean(0) for lambda_ in (t['p'][t['ix']].reshape(-1, 3)[:, 0], -t['p'][t['ix']].reshape(-1, 3)[:, 0])]
         q['keep'] = np.array(np.min([np.linalg.norm(q['p'] - m, axis=1) for m in mid], 0) < 0.15, 'u1')
-        b = item('eyebrows', brow); t = tris(fit(b['file'], P)); t['im'] = picture(b['material']['diffuse']); t['holes'] = True; t['zone'] = np.zeros(len(t['p'])); t['name'] = 'brow'; t['fine'] = 2; parts.append(t)
+        if not dress:
+            b = item('eyebrows', brow); t = tris(fit(b['file'], P)); t['im'] = picture(b['material']['diffuse']); t['holes'] = True; t['zone'] = np.zeros(len(t['p'])); t['name'] = 'brow'; t['fine'] = 2; parts.append(t)
+    if not strip:
+        for t in parts:
+            if t['name'] not in ('skin', 'face'): continue
+            e = np.sort(np.concatenate([t['ix'][:, [0, 1]], t['ix'][:, [1, 2]], t['ix'][:, [2, 0]]]), 1); e, n = np.unique(e, axis=0, return_counts=True)
+            t.setdefault('keep', np.zeros(len(t['p']), 'u1'))[e[n == 1]] = 1
+        if dress: parts[0]['fine'] = 1.6; next(t for t in parts if t['name'] == 'face')['fine'] = 1.9
     for t in parts: t['new'] = np.zeros_like(t['uv'])
     W, H = size; pieces, spots = arrange(parts, W, H)
     sheet = paint(parts, pieces, spots, W, H)
+    bumps = paint(parts, pieces, spots, W, H, 'nm', (128, 128, 255, 255)).convert('RGB') if normal else None
+    if dress: sheet, bumps = dress.paint(sheet, bumps, places(parts, W, H))
     os.makedirs(os.path.join(OUT, 'people'), exist_ok=True)
     sheet.save(os.path.join(OUT, 'people', name + '.webp'), quality=84, alpha_quality=80, method=6)
-    if normal: paint(parts, pieces, spots, W, H, 'nm', (128, 128, 255, 255)).convert('RGB').save(os.path.join(OUT, 'people', name + '-n.webp'), quality=82, method=6)
+    if normal: bumps.save(os.path.join(OUT, 'people', name + '-n.webp'), quality=82, method=6)
     low = shoe['p'][:, 1].min(); high = P[fv, 1].max(); k = SCALE * (stature / ((high - low) * SCALE) if stature else 1)
     place = lambda q: np.stack([-q[:, 0], q[:, 1] - low, -q[:, 2]], 1) * k  # the game looks along -z
     joint = []
