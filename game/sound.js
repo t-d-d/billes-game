@@ -51,9 +51,9 @@ export function engine(car, dt) {
   const rev = clamp((v - LIM[gear] * 0.55) / (LIM[gear + 1] - LIM[gear] * 0.55)), hz = 62 + rev * 300 + car.gas * 8 /* a flat six turns fast */;
   if (car.ride?.bike) {
     // the scooter's one cylinder drones at much the same speed; the electric motor sings higher the faster it goes
-    const hum = car.ride.top < 30, on = clamp(v / car.ride.top), f = hum ? 90 + v * 26 : 34 + car.gas * 34 + on * 46;
+    const hum = car.ride.electric, on = clamp(v / car.ride.top), f = hum ? 90 + v * 15 : 34 + car.gas * 34 + on * 46;
     (hum ? [1, 1.5, 2] : [1, 0.5, 2]).forEach((m, i) => eng.osc[i].frequency.setTargetAtTime(f * m, t, hum ? 0.05 : 0.12));
-    eng.low.frequency.setTargetAtTime(hum ? 500 + v * 30 : 500 + 900 * car.gas + 500 * on, t, 0.08);
+    eng.low.frequency.setTargetAtTime(hum ? 500 + v * 18 : 500 + 900 * car.gas + 500 * on, t, 0.08);
     eng.g.gain.setTargetAtTime(hum ? clamp(v / 8) * (0.025 + 0.045 * car.gas) : 0.09 + 0.09 * car.gas, t, 0.08);
   } else {
   [1, 0.5, 2.01].forEach((m, i) => eng.osc[i].frequency.setTargetAtTime(hz * m, t, 0.05));

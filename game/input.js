@@ -42,11 +42,25 @@ addEventListener('keydown', e => { K[e.key.toLowerCase()] = 1; if (/^arrow| /i.t
 addEventListener('keyup', e => (K[e.key.toLowerCase()] = 0));
 addEventListener('blur', () => { for (const k in K) K[k] = 0; pads.gas = pads.brake = 0; pads.steer = 0; });
 
-const pads = { steer: 0, gas: 0, brake: 0 };
+const pads = { steer: 0, gas: 0, brake: 0, pop: false };
+const pop = () => { pads.pop = true; };
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'e' && !e.repeat) pop(); });
 for (const [id, k] of [['go', 'gas'], ['stop', 'brake']]) {
   const b = $(id), f = v => e => { e.preventDefault(); pads[k] = v; b.classList.toggle('on', !!v); if (v) b.setPointerCapture?.(e.pointerId); };
   b.addEventListener('pointerdown', f(1));
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, f(0));
+}
+{
+  // a tap, or the thumb on Go slid over it: then Go stays down all the while
+  const w = $('wheelie');
+  let over = false;
+  w.addEventListener('pointerdown', e => { e.preventDefault(); pop(); });
+  $('go').addEventListener('pointermove', e => {
+    if (!pads.gas) return;
+    const r = w.getBoundingClientRect(), now = r.width > 0 && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+    if (now && !over) pop();
+    over = now;
+  });
 }
 {
   const s = $('steer'), knob = $('knob');
@@ -66,5 +80,7 @@ export function read(dt) {
   if (!want) o.steer = clamp(o.steer + turn, -1, 1);
   o.gas = Math.max(o.gas, pads.gas);
   o.brake = Math.max(o.brake, pads.brake);
+  o.wheelie = pads.pop;
+  pads.pop = false;
   return o;
 }

@@ -220,7 +220,8 @@ function how() {
   body.dataset.way = set.way;
   press('ways', set.way);
   press('feels', set.feel);
-  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map, F is full screen.' : set.way === 'tilt' ? 'Tilt the phone left or right to steer, and hold it level to go straight. The arrows at the top make any other way of holding it straight. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
+  $('how').textContent = !touchy ? 'Arrow keys or WASD. C changes the view, R puts you back on the road, M opens the map, F is full screen.' + (car.ride.bike ? ' E lifts the front wheel.' : '') : set.way === 'tilt' ? 'Tilt the phone left or right to steer, and hold it level to go straight. The arrows at the top make any other way of holding it straight. Go is under your right thumb, Stop under your left.' : 'Slide your left thumb to steer. Go and Stop are on the right.';
+  if (touchy && car.ride.bike) $('how').textContent += ' Tap Wheelie, or slide onto it from Go. The wheel drops if you brake or let go of Go for a second.';
 }
 $('ways').onclick = e => { if (e.target.dataset.v) (set.way = e.target.dataset.v), save(), how(); };
 $('feels').onclick = e => { if (e.target.dataset.v) (set.feel = e.target.dataset.v), save(), how(); };
@@ -241,6 +242,8 @@ const mount = k => {
   show.root.visible = true;
   store('bg-ride', k);
   press('rides', k);
+  document.body.toggleAttribute('data-bike', !!show.bike);
+  how();
 };
 $('rides').onclick = e => { if (e.target.dataset.v) mount(e.target.dataset.v); };
 mount(store('bg-ride'));
@@ -335,9 +338,14 @@ function pose(dt) {
   show.root.position.set(car.x, car.y + (car.wet ? 0 : 0.14), car.z);
   if (show.bike) {
     // it leans into the bend, and the rider keeps looking where it goes
-    show.root.rotation.set(eye.nose, -car.h, -eye.lean, 'YXZ');
+    // and stands up on its back wheel, turning about that wheel's middle
+    const up = car.lift * (0.7 + Math.sin(t * 2.3) * 0.03), cu = Math.cos(up), su = Math.sin(up), r = show.r, back = show.wheels[1].turn.position.z, dz = back - (r * su + back * cu);
+    show.root.position.x -= s * dz;
+    show.root.position.z += c * dz;
+    show.root.position.y += r - (r * cu - back * su);
+    show.root.rotation.set(eye.nose + up, -car.h, -eye.lean, 'YXZ');
     show.body.rotation.set(eye.dive * 1.3, 0, 0);
-    show.head.rotation.set(0, -car.steer * 0.3, eye.lean * 0.6);
+    show.head.rotation.set(-up * 0.75, -car.steer * 0.3, eye.lean * 0.6);
   } else {
     show.root.rotation.set(eye.nose, -car.h, -eye.tilt, 'YXZ');
     show.body.rotation.set(eye.dive, 0, eye.lean);
@@ -413,6 +421,7 @@ function frame(now) {
   sun.position.copy(sun.target.position).addScaledVector(SUN, 220);
   if (now > miniAt) {
     miniAt = now + 50;
+    $('wheelie').classList.toggle('on', car.wheelie);
     $('mph').textContent = Math.round(Math.abs(car.along) * 2.237);
     if ($('street').textContent !== car.street) $('street').textContent = car.street;
     if (on) drawMini();

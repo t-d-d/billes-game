@@ -2,7 +2,8 @@
 import { clamp } from './tilt.js';
 
 export const TOP = 82; // metres a second: 183 miles an hour
-const STEP = 1 / 120;
+const LET_GO = 1.1, // seconds without gas before a wheelie comes down
+  STEP = 1 / 120;
 //                 road  paving grass wood shingle  sea
 const GROUND = {
   road: { grip: 8, drag: 0, top: 1 },
@@ -12,12 +13,13 @@ const GROUND = {
 };
 // What can be driven. top is where the pull runs out, in metres a second; half is half its width, ends where its two ends
 // touch things; tight is how small a circle it turns when slow, hold how hard it corners when fast, slide how loose the back
-// gets under hard braking. The two bikes reach about 85 and 59 miles an hour, as the real sorts do
+// gets under hard braking. The scooter reaches 200 miles an hour and the trail
+// bike 120, far more than real ones. fade says how late the pull runs out: a high number pulls hard nearly to the top
 const MUD = { road: { grip: 8, drag: 0, top: 1 }, paving: { grip: 7.5, drag: 0.1, top: 1 }, grass: { grip: 6.6, drag: 0.4, top: 0.94 }, shingle: { grip: 5, drag: 1.2, top: 0.7 } };
 export const RIDES = {
   car: { top: TOP, go: 13, stop: 27, back: 10, half: 0.92, wall: 1, ends: [1.3, -1.2], tight: 6, hold: 2.3, slide: 0.3, quick: 1, ground: GROUND, weight: 1 },
-  scooter: { bike: true, top: 40.5, go: 8.5, stop: 19, back: 2.5, half: 0.4, wall: 0.42, ends: [0.72, -0.72], tight: 4.4, hold: 2.5, slide: 0.65, quick: 1.15, ground: GROUND, weight: 0.3 },
-  dirt: { bike: true, top: 27.7, go: 11.5, stop: 18, back: 2.5, half: 0.36, wall: 0.4, ends: [0.68, -0.68], tight: 3.5, hold: 2.7, slide: 0.35, quick: 1.35, ground: MUD, weight: 0.2 },
+  scooter: { bike: true, top: 92.6, go: 13.5, fade: 4, stop: 27, back: 2.5, half: 0.4, wall: 0.42, ends: [0.72, -0.72], tight: 4.4, hold: 2.5, slide: 0.65, quick: 1.15, ground: GROUND, weight: 0.3 },
+  dirt: { bike: true, electric: true, top: 55.1, go: 14, fade: 4, stop: 24, back: 2.5, half: 0.36, wall: 0.4, ends: [0.68, -0.68], tight: 3.5, hold: 2.7, slide: 0.35, quick: 1.35, ground: MUD, weight: 0.2 },
 };
 const NAMES = ['grass', 'paving', 'grass', 'grass', 'shingle', 'grass'];
 
@@ -28,13 +30,23 @@ export class Car {
     this.put(0, 0, 0);
   }
   put(x, z, h) {
-    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, yaw: 0, hold: 1, still: 0, slip: 0, bump: 0, wet: 0, air: 0, left: 0, on: 'road', along: 0, side: 0, gas: 0 });
+    Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, yaw: 0, hold: 1, wheelie: false, lift: 0, idle: 0, still: 0, slip: 0, bump: 0, wet: 0, air: 0, left: 0, on: 'road', along: 0, side: 0, gas: 0 });
     this.y = this.city.surface(x, z);
     this.street ??= '';
     this.safe = { x, z, h };
   }
   // change to another vehicle, on the spot
-  become(name) { this.ride = RIDES[name] || RIDES.car; }
+  become(name) {
+    this.ride = RIDES[name] || RIDES.car;
+    this.wheelie = false;
+    this.lift = 0;
+  }
+  // The front wheel of a bike comes up and stays up. Only the brake brings it down, or letting go of the gas for too long
+  pop() {
+    if (!this.ride.bike || this.wet) return;
+    this.wheelie = true;
+    this.idle = 0;
+  }
   // on the nearest road, on the left as in Britain, pointing the way it was going
   rescue(x = this.safe.x, z = this.safe.z, h = this.safe.h) {
     let r = null;
@@ -49,6 +61,7 @@ export class Car {
   }
   update(dt, inp) {
     this.bump = 0;
+    if (inp.wheelie) this.pop();
     this.left += Math.min(dt, 0.1);
     while (this.left >= STEP) {
       this.left -= STEP;
@@ -58,6 +71,11 @@ export class Car {
   step(dt, { steer = 0, gas = 0, brake = 0 }) {
     const c = this.city, I = this.ride;
     this.gas = gas;
+    if (this.wheelie) {
+      this.idle = gas > 0.1 ? 0 : this.idle + dt;
+      if (brake > 0.1 || this.idle > LET_GO || this.wet) this.wheelie = false;
+    }
+    this.lift += ((this.wheelie ? 1 : 0) - this.lift) * (1 - Math.exp(-(this.wheelie ? 5 : 7) * dt));
     // the wheel goes back to the middle faster than it leaves it
     const turnIn = (Math.abs(steer) < Math.abs(this.steer) || steer * this.steer < 0 ? 7 : 4) * I.quick * dt;
     this.steer += clamp(steer - this.steer, -turnIn, turnIn);
@@ -85,7 +103,7 @@ export class Car {
       const top = I.top * g.top,
         slope = (c.surface(this.x + fx * 2, this.z + fz * 2, this.y + 1) - c.surface(this.x - fx * 2, this.z - fz * 2, this.y + 1)) / 4;
       // speeding up fades towards the top speed; over it, on slower ground, it is held back
-      if (gas) v += gas * I.go * (v < 0 ? 1.6 : Math.max(-0.6, 1 - (v / top) ** 2)) * dt;
+      if (gas) v += gas * I.go * (v < 0 ? 1.6 : Math.max(-0.6, 1 - (v / top) ** (I.fade || 2))) * dt;
       v -= clamp(slope, -0.4, 0.4) * 5 * dt;
       const roll = (0.5 + 0.012 * Math.abs(v) + g.drag * Math.min(1, Math.abs(v) / 8) + (gas || brake ? 0 : 1.2)) * dt;
       v = Math.abs(v) < roll && !gas ? 0 : v - Math.sign(v) * roll;

@@ -37,6 +37,10 @@ body[data-way=tilt] #go { width: 104px; height: 124px; }
 #pads button { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom)); border-radius: 18px; pointer-events: auto; touch-action: none; font-weight: 700; background: #101a2099; box-shadow: inset 0 0 0 2px #f3f1ea66; }
 #go { right: calc(20px + env(safe-area-inset-right)); width: 88px; height: 124px; }
 #stop { right: calc(120px + env(safe-area-inset-right)); width: 88px; height: 88px; }
+#wheelie { right: calc(20px + env(safe-area-inset-right)); width: 88px; height: 64px; margin-bottom: 134px; font-size: 15px; padding: 0; }
+body[data-way=tilt] #wheelie { right: calc(132px + env(safe-area-inset-right)); width: 80px; height: 92px; margin-bottom: 0; }
+@media (orientation: portrait) { body[data-way=tilt] #wheelie { right: calc(20px + env(safe-area-inset-right)); width: 104px; height: 72px; margin-bottom: 134px; } }
+body:not([data-bike]) #wheelie { display: none; }
 #pads button.on { background: var(--rail); }
 #say { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; font-size: 24px; font-weight: 700; text-shadow: 0 2px 12px #000c; pointer-events: none; width: 80vw; }
 #say big { display: block; font-size: 84px; line-height: 1; font-style: italic; font-weight: 800; color: var(--lamp); }
@@ -76,5 +80,7 @@ body[data-state=map] #map { display: block; }
   #steer { width: 160px; } #knob { left: 44px; }
   #level { bottom: calc(150px + env(safe-area-inset-bottom)); }
   #speed { bottom: calc(166px + env(safe-area-inset-bottom)); }
+  body[data-bike] #level { left: calc(86px + env(safe-area-inset-left)); }
+  body[data-bike] #speed { left: calc(20px + env(safe-area-inset-left)); transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { #gap { transition: none; } }

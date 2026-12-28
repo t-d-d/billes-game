@@ -1,9 +1,10 @@
 # Bille's Game
 
-Drive a fast car, a big scooter or an electric trail bike through traffic in the real Brighton and Hove, by tilting a phone. The menu has all three. The bikes are slower, lean into bends, turn in less space and fit through narrower gaps, and the electric one is good on grass.
+Drive a fast car, a big scooter or an electric trail bike through traffic in the real Brighton and Hove, by tilting a phone. The menu has all three. The scooter goes up to 200 mph and the electric bike to 120, far more than real ones. Both lean into bends, turn in less space and fit through narrower gaps, and the electric one is good on grass.
 
 - **Steer:** tilt the phone left or right, like a steering wheel. A little tilt steers a little, and level is straight on. The arrows at the top make any other way of holding it straight. Tilt settings in the menu has a gentler and a sharper choice.
 - **Go and stop:** Go is under the right thumb, Stop under the left. Hold Stop to reverse.
+- **Wheelie:** on the bikes, tap the button beside Go or slide onto it, or press E. The front wheel stays up until you brake or let go of the gas for about a second.
 - **Full screen:** the button on the menu or beside the pause button, or F on a computer. An iPhone allows it only for a game started from the Home Screen: in Safari, tap Share, then Add to Home Screen.
 - **No tilt?** Choose Thumbs in the menu to steer by sliding a thumb, or use the arrow keys on a computer. C changes the view, R puts you back on the road, M opens the map.
 - Tap the round map to go to any street.

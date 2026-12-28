@@ -62,13 +62,17 @@ test('with the wheel straight it goes straight, on every slope of the real roads
     if (!car.bump) assert.ok(Math.abs((car.x - x) * Math.cos(h) + (car.z - z) * Math.sin(h)) < 0.01 && Math.abs(car.h - h) < 1e-6);
   }
 });
-for (const [ride, mph, low] of [['scooter', 85, 20], ['dirt', 59, 20]]) {
+for (const [ride, mph, quick] of [['scooter', 200, 20], ['dirt', 120, 15]]) {
   test(`the ${ride} tops out near ${mph} mph, turns tighter than the car, and stops`, () => {
     const car = new Car(open), big = new Car(open);
     car.become(ride);
-    run(car, 40, { gas: 1 });
-    assert.ok(Math.abs(car.along * 2.237 - mph) < 4, car.along * 2.237);
-    run(car, 4, { brake: 1 });
+    let t = 0;
+    for (; car.along * 2.237 < mph * 0.98 && t < 60; t += 1 / 60) car.update(1 / 60, { gas: 1 });
+    assert.ok(t < quick, `${t} s to get there`);
+    run(car, 20, { gas: 1 });
+    assert.ok(car.along * 2.237 > mph - 0.5 && car.along * 2.237 < mph + 1.5, car.along * 2.237);
+    console.log(ride, t.toFixed(1), 's', (-car.z).toFixed(), 'm');
+    run(car, 5, { brake: 1 });
     assert.ok(car.along <= 0);
     for (const c of [car, big]) c.put(0, 0, 0), (c.vz = -6), run(c, 1, { gas: 0.4, steer: 1 });
     assert.ok(car.h > big.h * 1.15, `${car.h} ${big.h}`);
@@ -93,6 +97,29 @@ for (const [ride, mph, low] of [['scooter', 85, 20], ['dirt', 59, 20]]) {
     assert.ok(p.done, 'gate ' + p.gate);
   });
 }
+test('a wheelie stays up on gas and bends, and a short lift does not drop it', () => {
+  for (const ride of ['scooter', 'dirt']) {
+    const car = new Car(open);
+    car.become(ride);
+    run(car, 1, { gas: 1 });
+    car.update(1 / 60, { gas: 1, wheelie: true });
+    run(car, 8, { gas: 1, steer: 0.5 });
+    assert.ok(car.wheelie && car.lift > 0.95 && car.h > 0.3);
+    for (let k = 0; k < 4; k++) run(car, 0.8, {}), run(car, 0.2, { gas: 1 });
+    assert.ok(car.wheelie && car.lift > 0.95);
+    run(car, 1.3, {});
+    assert.ok(!car.wheelie, 'let go for too long');
+    run(car, 1, { gas: 1 });
+    assert.ok(car.lift < 0.05);
+    car.update(1 / 60, { gas: 1, wheelie: true });
+    run(car, 1, { gas: 1 });
+    car.update(1 / 60, { gas: 1, brake: 1 });
+    assert.ok(!car.wheelie, 'the brake');
+  }
+  const car = new Car(open);
+  car.update(1 / 60, { gas: 1, wheelie: true });
+  assert.ok(!car.wheelie);
+});
 test('the dirt bike is the one for grass', () => {
   const by = ride => { const car = new Car({ ...open, road: () => null, kindAt: () => 2 }); car.become(ride); run(car, 15, { gas: 1 }); return car.along / RIDES[ride].top; };
   assert.ok(by('dirt') > 0.75 && by('scooter') < 0.45, `${by('dirt')} ${by('scooter')}`);
