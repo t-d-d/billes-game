@@ -222,3 +222,22 @@ test('the wheel right over turns in a small circle, and a small tilt stays calm'
     assert.ok(circle(ride, 100, 0.25) > 330, `${ride} at 100 mph with a small tilt: ${circle(ride, 100, 0.25)} m`);
   }
 });
+test('cycle lanes and paths are where they are in Brighton, and not under a road', () => {
+  const u = 1 / city.unit, on = {};
+  let far = 0, bad = 0;
+  for (let r = 0; r < city.roadLen.length; r++) {
+    const name = city.names[city.roadName[r]];
+    if (city.lane(r, 1) || city.lane(r, -1)) on[name] = true;
+    if (city.roadBike[r] !== 32) continue;
+    for (let i = city.roadAt[r]; i + 1 < city.roadAt[r + 1]; i++) {
+      const [x, z, X, Z] = [0, 1, 2, 3].map(k => city.roadPts[i * 2 + k] * u), l = Math.hypot(X - x, Z - z);
+      for (let d = 2; d < l; d += 4) {
+        const q = city.road(x + ((X - x) * d) / l, z + ((Z - z) * d) / l);
+        far += 4;
+        if (q && q.d < 0.3 && (city.roadKind[q.road] & 31) < 7 && Math.abs((q.dx * (X - x) + q.dz * (Z - z)) / l) > 0.9) bad += 4;
+      }
+    }
+  }
+  for (const n of ['Preston Road', 'London Road', 'Lewes Road', 'Old Shoreham Road', 'Dyke Road', 'Ditchling Road', 'Edward Street']) assert.ok(on[n], n);
+  assert.ok(far > 30000 && bad / far < 0.05, `${bad} of ${far} m`);
+});

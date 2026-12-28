@@ -60,7 +60,7 @@ export class People {
     const mid = () => { const s = p.s, k = (p.s = p.len / 2, this.aim(p)); p.s = s; return C.indoors(...k); };
     if (mid()) { p.off *= 0.6; p.ox *= 0.4; p.oz *= 0.4; if (mid()) p.side = -p.side; if (mid()) p.off = p.ox = p.oz = 0; }
   }
-  aim(p, side = p.side) { const o = p.ox || p.oz ? 0 : p.off * side; return [p.ax + p.dx * p.s + p.dz * o + p.ox, p.az + p.dz * p.s - p.dx * o + p.oz]; }
+  aim(p, side = p.side) { const o = p.ox || p.oz ? 0 : (p.off + (p.off > 2 ? this.city.lane(this.city.roadOf[p.i], -side * p.way) : 0)) * side; return [p.ax + p.dx * p.s + p.dz * o + p.ox, p.az + p.dz * p.s - p.dx * o + p.oz]; }
   // the side of the way that is nearer, so that nobody crosses a road without need
   choose(p) {
     const d = s => { const [x, z] = this.aim(p, s); return Math.hypot(x - p.x, z - p.z) + (this.city.indoors(x, z) ? 30 : 0); };

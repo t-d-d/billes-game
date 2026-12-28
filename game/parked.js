@@ -34,7 +34,7 @@ export class Parked {
     const C = this.city, B = C.roadChunks, u = 1 / C.unit, P = C.roadPts;
     for (const i of B.in(k)) {
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, w = C.roadWide[r] / 10;
-      if ((kind !== 4 && kind !== 5) || w < 7 || w > 8) continue;
+      if ((kind !== 4 && kind !== 5) || w < 7 || w > 8 || C.lane(r, 1) || C.lane(r, -1)) continue;
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l2 = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l2, dz = (bz - az) / l2, n = Math.floor((l2 - 1) / PITCH), both = this.both(r, w), full = (both ? 35 : 52) + mix(r * 7 + 3, 45);
       for (let q = 0; q < n; q++) for (const s of [1, -1]) {
         const id = i * 64 + q * 2 + (s > 0 ? 1 : 0);

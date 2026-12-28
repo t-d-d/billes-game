@@ -83,7 +83,7 @@ export class Car {
     let v = this.vx * fx + this.vz * fz,
       s = this.vx * rx + this.vz * rz;
     const road = c.road(this.x, this.z),
-      onRoad = road && road.d < 0.6,
+      onRoad = road && road.d < 0.6 + Math.max(c.lane?.(road.road, 1) || 0, c.lane?.(road.road, -1) || 0),
       deck = this.y > c.pierHigh - 1 && c.onPier(this.x, this.z);
     this.on = onRoad ? 'road' : deck ? 'paving' : NAMES[c.kindAt(this.x, this.z)];
     if (road && road.d < 8 && c.roadName[road.road]) this.street = c.names[c.roadName[road.road]];

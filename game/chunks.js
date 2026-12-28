@@ -7,7 +7,7 @@ import { house } from './house.js';
 import { street } from './street.js';
 import { Marks } from './marks.js';
 import { SUN } from './sky.js';
-import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK } from './ground.js';
+import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE } from './ground.js';
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030');
@@ -230,8 +230,8 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         for (const v of [0, 2, 1, 0, 3, 2].map(i => at[i])) (R.tag = v[5]), R.v(v[0], v[1], v[2], 0, 1, 0, color, ka, v[3], v[4]);
       }
     };
-    const disc = (x, z, r, lift, color, kind) => {
-      R.tag = [kind, 128, 0, 0];
+    const disc = (x, z, r, lift, color, kind, mid = 0) => {
+      R.tag = [kind, 128, mid, 0];
       for (let i = 0; i < 10; i++) {
         const q = [0, i + 1, i].map((a, j) => { const X = x + (j ? Math.cos((a * Math.PI) / 5) * r : 0), Z = z + (j ? Math.sin((a * Math.PI) / 5) * r : 0); return [X, C.floor(X, Z) + lift, Z]; });
         for (const v of q) R.v(v[0] - x0, v[1], v[2] - z0, 0, 1, 0, color, 1, v[0] / 6, v[2] / 6);
@@ -253,19 +253,56 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         }
       }
     };
+    // a path that crosses a road goes under its tar
+    const under = (x, z) => { const q = C.road(x, z); return q && q.d < -0.9; };
+    // the white bicycle that is painted on lanes and paths, for someone who rides along dx, dz
+    const bicycle = (x, z, dx, dz, lift, size = 1) => {
+      (dx *= size), (dz *= size);
+      R.tag = [PAINT, 128, 0, 0];
+      const V = (a, b) => { const X = x - dz * a + dx * b * 1.7, Z = z + dx * a + dz * b * 1.7; return [X, C.floor(X, Z) + lift, Z]; };
+      const bar = (a, b, c, d, w = 0.045) => { const l = Math.hypot(c - a, d - b), p = (-(d - b) / l) * w, q = ((c - a) / l) * w, f = [V(a - p, b - q), V(c - p, d - q), V(c + p, d + q), V(a + p, b + q)]; for (const j of [0, 1, 2, 0, 2, 3]) R.v(f[j][0] - x0, f[j][1], f[j][2] - z0, 0, 1, 0, WHITE, 1, f[j][0] / 6, f[j][2] / 6); };
+      for (const o of [-0.36, 0.36]) for (let i = 0; i < 8; i++) { const [a, b] = [i, i + 1].map(t => (t / 8) * 6.2832); bar(o + Math.cos(a) * 0.24, -0.2 + Math.sin(a) * 0.24, o + Math.cos(b) * 0.24, -0.2 + Math.sin(b) * 0.24); }
+      for (const q of [[-0.36, -0.2, -0.16, 0.18], [-0.16, 0.18, 0.24, 0.18], [0.24, 0.18, 0, -0.2], [0, -0.2, -0.36, -0.2], [0, -0.2, -0.19, 0.28], [-0.29, 0.28, -0.09, 0.28], [0.36, -0.2, 0.22, 0.32], [0.22, 0.32, 0.36, 0.34]]) bar(...q);
+    };
     let c = 0;
     for (const i of C.roadChunks.in(k)) {
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, one = C.roadKind[r] & 32, w = C.roadWide[r] / 10, first = i === C.roadAt[r], last = i + 2 === C.roadAt[r + 1];
-      const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / 8));
-      const car = kind < C.drive, walk = kind > 0 && kind < 6, color = car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins
+      const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.roadBike[r] === 32 ? 4 : 8)));
+      const car = kind < C.drive, walk = kind < 6 && (kind > 0 || /^(Preston|London|Lewes|Old Shoreham) Road$/.test(C.names[C.roadName[r]])), color = car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins
         lift = car ? 0.115 + kind * 0.003 + mix(r, 8) * 0.0003 : 0.08, sort = car ? (kind === 7 ? PLAIN : LANES) : TRACK;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
         if (!here((X0 + X1) / 2, (Z0 + Z1) / 2)) continue;
         const clear = (!first || q > 0) && (!last || q < m - 1);
-        if (walk) strip(X0, Z0, X1, Z1, w + 4.4, 0.06, PAVE, 1, 0, 3, SLABS, w / 2);
-        strip(X0, Z0, X1, Z1, w, lift, color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 ? EDGED : LANES, w / 2);
+        const bike = C.roadBike[r];
+        if (bike === 64) { // a crossing for bicycles: two rows of white squares over the road
+          const len = l / m, dx = (X1 - X0) / len, dz = (Z1 - Z0) / len;
+          for (let t = 0.3; t < len - 0.3; t += 1) for (const o of [-1.2, 1.2]) strip(X0 + dx * t, Z0 + dz * t, X0 + dx * (t + 0.5), Z0 + dz * (t + 0.5), 0.45, 0.17, WHITE, 1, o, 1);
+          continue;
+        }
+        if (bike === 32) {
+          if (under((X0 + X1) / 2, (Z0 + Z1) / 2)) continue;
+          strip(X0, Z0, X1, Z1, 2.6, 0.108, WHITE, 1, 0, 2, CYCLE, 1.3);
+          if (l / m > 2.6 && mix(i * 16 + q, 10) === 0) { const dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m); bicycle((X0 + X1) / 2 + dz * 0.64, (Z0 + Z1) / 2 - dx * 0.64, dx, dz, 0.135, 0.75), bicycle((X0 + X1) / 2 - dz * 0.64, (Z0 + Z1) / 2 + dx * 0.64, -dx, -dz, 0.135, 0.75); }
+          continue;
+        }
+        if (bike & 16 && l / m > 5 && mix(i * 16 + q, 4) === 0) for (const s of one ? [-1] : [-1, 1]) {
+          const dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m);
+          bicycle((X0 + X1) / 2 - dz * s * w * 0.27, (Z0 + Z1) / 2 + dx * s * w * 0.27, -dx * s, -dz * s, 0.165);
+        }
+        if (bike & 3) for (const s of [-1, 1]) {
+          // a lane on this side, and the pavement outside it
+          const o = C.lane(r, s), e = w / 2 + o;
+          if (o) {
+            strip(X0, Z0, X1, Z1, o + 0.2, 0.108, WHITE, 1, s * (w / 2 + o / 2 - 0.1), 1, o > 2 ? APART : BIKE, w / 2);
+            const dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), way = one || s < 0 ? 1 : -1, b = e - 0.78;
+            if (l / m > 4 && mix(i * 16 + q, 5) === 0) bicycle((X0 + X1) / 2 - dz * s * b, (Z0 + Z1) / 2 + dx * s * b, dx * way, dz * way, 0.135);
+          }
+          if (walk) strip(X0, Z0, X1, Z1, 2.4, 0.06, PAVE, 1, s * (e + 1), 2, SLABS, e);
+        }
+        else if (walk) strip(X0, Z0, X1, Z1, w + 4.4, 0.06, PAVE, 1, 0, 3, SLABS, w / 2);
+        strip(X0, Z0, X1, Z1, w, lift, color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 && !(bike & 3) ? EDGED : LANES, w / 2);
         // drains at the kerb, and iron covers in the road
         if (car && kind < 6 && l / m > 3) {
           const id = mix(i * 16 + q, 12), dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
@@ -278,6 +315,11 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
           if (w > 6.4 && kind !== 4) strip(mx + (X0 - mx) * f * 2, mz + (Z0 - mz) * f * 2, mx + (X1 - mx) * f * 2, mz + (Z1 - mz) * f * 2, 0.16, 0.16, WHITE, 1, 0, 1);
           if (kind < 2 && !one) for (const s of [-1, 1]) strip(mx + (X0 - mx) * 0.4, mz + (Z0 - mz) * 0.4, mx + (X1 - mx) * 0.4, mz + (Z1 - mz) * 0.4, 0.1, 0.16, WHITE, 1, (s * w) / 4, 1);
         }
+      }
+      if (C.roadBike[r] > 31) {
+        if (C.roadBike[r] === 32) for (const [x, z] of last ? [[ax, az], [bx, bz]] : [[ax, az]]) if (here(x, z) && !under(x, z)) disc(x, z, 1.3, 0.1, WHITE, BIKE, 250);
+        if (++c % 12 === 0) yield;
+        continue;
       }
       if (here(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && disc(ax, az, w / 2 + 2.2, 0.052, PAVE, PLAIN);
       if (last && here(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && disc(bx, bz, w / 2 + 2.2, 0.052, PAVE, PLAIN);

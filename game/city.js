@@ -166,6 +166,11 @@ export class City {
     const land = p.reduce((a, b) => (b[1] < a[1] ? b : a));
     this.pierHigh = Math.max(4, this.floor(land[0], land[1])) + 0.15;
   }
+  // how wide the cycle lane is outside the part of a road for cars. side: 1 right, -1 left, as the road's points go
+  lane(r, side) {
+    const b = this.roadBike[r];
+    return !(b & (side > 0 ? 2 : 1)) ? 0 : b & (side > 0 ? 8 : 4) ? 2.1 : 1.6;
+  }
   car(r) {
     return (this.roadKind[r] & 31) < this.drive;
   }

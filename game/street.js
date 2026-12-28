@@ -119,7 +119,7 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
     }
     const half = C.roadWide[r.road] / 20;
     if (kind === 2) for (const s of [-1, 1]) {
-      const p = [r.x - x0 + E[0] * s * (half + 0.5), r.z - z0 + E[1] * s * (half + 0.5)];
+      const o = half + 0.5 + C.lane(r.road, s), p = [r.x - x0 + E[0] * s * o, r.z - z0 + E[1] * s * o];
       S.box(p[0], h, p[1], 0.12, 3, 0.12, DARK), S.box(p[0], h + 2.2, p[1], 0.34, 0.95, 0.34, DARK);
       for (const [o, l] of [[0.66, '#e2392e'], [0.38, '#5a3f12'], [0.1, '#12482c']]) S.box(p[0], h + 2.2 + o, p[1], 0.38, 0.18, 0.38, col(l));
     }

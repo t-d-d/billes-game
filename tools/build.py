@@ -90,6 +90,22 @@ KIND = ['trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassifie
         'service', 'track', 'unknown', 'footway', 'path', 'cycleway', 'bridleway']
 DRIVE = 11                           # kinds below this one are for cars
 seg = table('segment')
+# what OpenStreetMap says about cycle lanes, by the number of the way: lanes.py. For each side: 1 a painted lane, 2 one kept apart
+told = json.loads((RAW / 'lanes.json').read_text()) if (RAW / 'lanes.json').exists() else {}
+
+
+def lanes(r, turned):
+    """bits: 1 and 2 a lane on the left and right, 4 and 8 it is kept apart from the cars, 16 bicycles painted on the road"""
+    t = max(((told[i], (q['between'] or [0, 1])[1] - (q['between'] or [0, 1])[0]) for q in r['sources'] or [] if (i := (q['record_id'] or ' ')[1:].split('@')[0]) in told), key=lambda a: a[1], default=({}, 0))[0]
+    out = 0
+    for n, side in enumerate(('left', 'right')):
+        v = t.get(f'cycleway:{side}') or t.get('cycleway:both') or t.get('cycleway') or 'no'
+        apart = t.get(f'cycleway:{side}:buffer') == 'yes' or v == 'track'
+        if v in ('lane', 'track', 'opposite_lane'): out |= (5 if apart else 1) << (1 - n if turned else n)
+        if v == 'shared_lane': out |= 16
+    return out
+
+
 sg = shapes(seg)
 roads, names, number = [], [''], {'': 0}
 for g, r in zip(sg, seg.select(['class', 'names', 'access_restrictions', 'road_flags', 'subclass', 'sources']).to_pylist()):
@@ -108,11 +124,70 @@ for g, r in zip(sg, seg.select(['class', 'names', 'access_restrictions', 'road_f
         names.append(n)
     osm = {q['record_id'][1:].split('@')[0] for q in r['sources'] or [] if (q['record_id'] or '')[:1] == 'w'}
     wide = (ONEWAY if way else {}).get(r['class']) or WIDE[r['class']]
+    bike = lanes(r, way < 0) if kind < 8 else 0
+    # a path, or a footway, that is signed for bicycles
+    if kind in (11, 12) and any(q['access_type'] == 'designated' and 'bicycle' in ((q.get('when') or {}).get('mode') or []) for q in r['access_restrictions'] or []): bike = 32
+    if kind == 13: bike, wide = 64 if r['subclass'] == 'cycle_crossing' else 32, 2.6
     for p in getattr(c := g.intersection(EDGE), 'geoms', [c]):
         if p.geom_type == 'LineString' and p.length > 2:
             q = np.asarray(p.coords)
-            roads.append(dict(p=q[::-1] if way < 0 else q, w=wide, k=kind, n=number[n], one=abs(way), osm=osm))
+            roads.append(dict(p=q[::-1] if way < 0 else q, w=wide, k=kind, n=number[n], one=abs(way), osm=osm, bike=bike))
 print(len(roads), 'roads,', len(names), 'names,', round(sum(shapely.LineString(r['p']).length for r in roads if r['k'] < DRIVE) / 1000), 'km to drive')
+
+# Our roads are not as wide as the real ones everywhere, so some cycle paths beside them would be under them: those move out to
+# the pavement. A lane along the road is 1.6 m, or 2.1 m where it is kept apart, outside the part for cars
+beside = [r for r in roads if r['k'] < 7]
+beside_ = shapely.STRtree([shapely.LineString(r['p']) for r in beside])
+lane = lambda r, right: 0 if not r['bike'] & (1 + right) else 2.1 if r['bike'] & (4 << right) else 1.6
+push, at_node = [], {}
+point = lambda p: (round(p[0] * 4), round(p[1] * 4))
+fixed = {point(p) for r in roads if r['bike'] != 32 and r['k'] < 9 or r['bike'] == 64 for p in r['p']}
+for r in roads:
+    if r['bike'] != 32: continue
+    l = shapely.LineString(r['p'])
+    n = max(1, round(l.length / 5))
+    d = np.linspace(0, l.length, n + 1)
+    p = np.asarray([l.interpolate(t).coords[0] for t in d])
+    go = np.zeros_like(p)
+    for i, q in enumerate(p):
+        u = np.subtract(l.interpolate(d[i] + 2).coords[0], l.interpolate(d[i] - 2 if d[i] > 2 else 0).coords[0])
+        u /= max(np.hypot(*u), 1e-6)
+        worst = 0
+        for j in beside_.query(shapely.Point(q).buffer(9)):
+            s, c = beside[j], beside_.geometries[j]
+            e = c.project(shapely.Point(q))
+            if e < .01 or e > c.length - .01: continue
+            o = np.asarray(c.interpolate(e).coords[0])
+            v = np.subtract(c.interpolate(min(e + 1, c.length)).coords[0], c.interpolate(max(e - 1, 0)).coords[0])
+            v /= max(np.hypot(*v), 1e-6)
+            if abs(u @ v) < .8: continue
+            side = np.array([-v[1], v[0]])  # to the right
+            off = (q - o) @ side
+            s_ = 1 if off > .3 else -1
+            want = s['w'] / 2 + lane(s, s_ > 0) + 1.75
+            if abs(off) < want and want - abs(off) > worst: worst, go[i] = want - abs(off), side * (s_ * want - off)
+    push.append((r, p, go))
+    # where two paths meet they move together, and where one meets a road or a crossing it stays
+    for i in (0, -1):
+        k = point(p[i])
+        if k in fixed: at_node[k] = np.zeros(2)
+        elif np.hypot(*go[i]) >= np.hypot(*at_node.get(k, (0, 0))): at_node[k] = go[i]
+moved = 0
+for r, p, go in push:
+    go[0], go[-1] = at_node[point(p[0])], at_node[point(p[-1])]
+    if np.abs(go).max() < .1: continue
+    moved += 1
+    # it bends out over 25 m, or over 12 m from an end that stays
+    n = len(p)
+    soft_ = np.zeros_like(go)
+    for i in range(n):
+        near_ = [(1 - abs(i - j) / 5, j) for j in range(max(0, i - 4), min(n, i + 5))]
+        w, j = max(near_, key=lambda a: a[0] * np.hypot(*go[a[1]]))
+        soft_[i] = go[i] if np.hypot(*go[i]) > .1 else go[j] * (w * w * (3 - 2 * w))
+        for e in (0, n - 1):
+            if point(p[e]) in fixed: soft_[i] *= min(1, abs(i - e) / 2.5)
+    r['p'] = np.asarray(shapely.LineString(p + soft_).simplify(.12).coords)
+print(moved, 'cycle paths moved out from under a road,', round(sum(shapely.LineString(r['p']).length for r in roads if r['bike'] == 32) / 1000), 'km of paths,', round(sum(shapely.LineString(r['p']).length for r in roads if r['bike'] & 3) / 1000), 'km of road with a lane')
 
 # The ground is made level across each road and smooth along it, so that cars do not lean on every slope
 hat = lambda x, y: sample(H, (np.asarray(x) - X0) / CELL, (np.asarray(y) - Z0) / CELL)
@@ -460,6 +535,7 @@ hh = np.round(H * 10).astype('<i2')
 arrays = dict(
     ground=np.diff(hh, axis=1, prepend=np.int16(0)).astype('<i2'), cover=G,
     roadLen=count(tidy), roadPts=flat(tidy), roadKind=np.array([r['k'] + 32 * r['one'] for r in roads], 'u1'),
+    roadBike=np.array([r['bike'] for r in roads], 'u1'),
     roadWide=np.array([round(r['w'] * 10) for r in roads], 'u1'), roadName=np.array([r['n'] for r in roads], '<u2'),
     buildLen=count([b[0] for b in builds]), buildPts=np.concatenate([b[0] for b in builds]).astype('<i2'),
     buildTall=np.array([b[1] for b in builds], 'u1'), buildLook=np.array([b[2] for b in builds], 'u1'),

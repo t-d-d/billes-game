@@ -55,7 +55,7 @@ export const GRIT = grit();
 
 // sorts of surface, for the road mesh. The other numbers of a tag: how far from the middle of the road in eighths of a
 // metre (128 is the middle), half the road's width in eighths, and paving stones along
-export const TAR = 0, LANES = 1, EDGED = 2, PAINT = 3, SLABS = 4, APRON = 5, PLAIN = 6, PATH = 7, DRAIN = 8, COVER = 9;
+export const TAR = 0, LANES = 1, EDGED = 2, PAINT = 3, SLABS = 4, APRON = 5, PLAIN = 6, PATH = 7, DRAIN = 8, COVER = 9, BIKE = 10, APART = 11, CYCLE = 12;
 
 export function roadMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: GRIT });
@@ -121,7 +121,16 @@ if (k < 2.5) {
   }
 } else if (k < 7.5) c = vColor * (.45 + 1.1 * near1.r) * (.55 + blot * .7);
 else if (k < 8.5) c = vec3(.045) * (.5 + near1.r) * (.25 + 1.6 * step(.45, fract(vCell.w * 7.))) * step(.02, abs(lat));
-else {
+else if (k > 9.5) {
+  // where bicycles go: finer, smoother tar, with white lines. Beside a road: a line next to the cars, or two with slanting bars
+  // between them where they are kept apart. On its own: a line at each edge and a broken one down the middle
+  float along = (w.x + w.y) * .7, e = al - mid;
+  c = vec3(.135, .125, .118) * (.45 + 1.1 * near1.r) * (.6 + blot * .75);
+  float white = k > 11.5 ? max(line(al - mid + .12, .08), line(lat, .08) * step(.5, fract(vCell.w * .25)))
+    : k > 10.5 ? max(max(line(e - .06, .11), line(e - .55, .11)), step(.06, e) * step(e, .55) * step(.72, fract(vCell.w * .75 + e * 1.2))) : line(e - .08, .15);
+  c = mix(c, vec3(.62, .61, .57) * (.7 + .5 * near1.r), white * smoothstep(.1, .45, near1.r * .5 + wide.g * .55) * .92);
+  if (k < 11.5) c *= 1. - .35 * smoothstep(.25, .0, (k > 10.5 ? 2.1 : 1.6) - e);
+} else {
   // a round iron cover in its ring
   float r = length(vec2(lat, vCell.w));
   if (r > .36) discard;
