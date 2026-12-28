@@ -6,6 +6,7 @@ import { col, cols, mix } from './paint.js';
 import { HUTS, OVAL, PLAY, PARK } from './leveldata.js';
 import { toST, toXZ, within } from './skate.js';
 import { BRIDGES, MIDDLE } from './city.js';
+import { entrance } from './entrance.js';
 
 const GRANITE = cols('#dccbc0', '#d0bfb5', '#e6d6cb'), BEAM = cols('#7a6654', '#85705d', '#6e5c4d'), CREAM = col('#f3ecd9'), CREAM2 = col('#ddd4bf'), VINE = cols('#a9c04a', '#8fb040', '#c0cf5e'), SOIL = col('#57432f'),
   MINT = cols('#958cd2', '#a79fe0', '#857bc6', '#b4a9e4'), UNDER = cols('#8a86b8', '#7d8a86', '#918cc4', '#7a8578'), GREEN = cols('#5d8a35', '#4f7a30', '#72983f', '#86a34a'), HAY = cols('#c9a66e', '#b98f62', '#c7a48a', '#8fa256'), RED = cols('#d2402a', '#e0562f'), BLACK = col('#1b1d1f'), MAST = col('#6b7074'),
@@ -258,6 +259,7 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
     for (let i = 0; i < 6; i++) brick(s, t - 1.2 - i * 0.28, 1.2 - i * 0.22, 1, 0.07, 0.24, WOOD[2], 0.9, 0, y);
   }
   yield;
+  yield* entrance({ C, S, piece, leafy, group, brick, round, beam });
   return fountain(C, group);
 }
 

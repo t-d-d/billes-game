@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BRIDGES, City, MIDDLE, unpack } from '../game/city.js';
+import { ARM, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, doorway, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
 import { DEEP, POOL, RIM, height, pipeAt, toXZ, within } from '../game/skate.js';
 import { PARK } from '../game/leveldata.js';
 
-const city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))]))), S = city.skate, u = 1 / city.unit;
+const bytes = await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))])), city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))]))), S = city.skate, u = 1 / city.unit;
 // rides from one spot in the skatepark towards another and says how high and low the wheels went, and how far
 const ride = (what, from, to, gas, time = 4) => {
   const car = new Car(city), [x, z] = toXZ(...from), [X, Z] = toXZ(...to), r = { high: -9, low: 9, air: 0 };
@@ -84,6 +84,22 @@ test('both arch bridges can be ridden over from either end, and never throw anyt
     const y = car.y;
     for (let t = 0; t < 400 && Math.hypot(car.x - x, car.z - z) < 17; t++) car.update(1 / 60, { gas: 0.35 }), (top = Math.max(top, car.y - y)), assert.ok(car.bump < 1, why);
     assert.ok(Math.hypot(car.x - x, car.z - z) >= 17 && top > 1.2 && top < 3, why + ' ' + top);
+  }
+});
+
+test('every vehicle fits through the arch from St Peter\'s Place, and nothing stands in front of it', () => {
+  // the posts are placed when the park is drawn, so the test places the same ones
+  const c = new City(bytes);
+  for (const s of [1, -1]) {
+    for (const a of [2.1, 2.5]) c.post(...doorway(s * LEGS, a), 0.14);
+    c.post(...doorway(s * BOLLARDS, 3.9), 0.12);
+    for (const p of ARM) c.post(...doorway(p[0] * s, p[1]), 0.35);
+  }
+  for (const [what, lanes] of [['car', [0, 0.25, -0.25]], ['scooter', [0, 2.06, -2.06]], ['dirt', [0, 2.06, -2.06]]]) for (const b of lanes) for (const w of [1, -1]) for (const speed of [4, 15]) {
+    const car = new Car(c), [x, z] = doorway(b, 7.5 - 12 * w), [X, Z] = doorway(b, 7.5 + 12 * w), h = Math.atan2(X - x, z - Z);
+    car.become(what), car.put(x, z, h), (car.vx = Math.sin(h) * speed), (car.vz = -Math.cos(h) * speed);
+    for (let t = 0; t < 600 && Math.hypot(car.x - x, car.z - z) < 24; t++) car.update(1 / 60, { gas: 0.4 }), assert.ok(car.bump < 0.9, `${what} ${b} ${w} ${speed} ${car.bump}`);
+    assert.ok(Math.hypot(car.x - x, car.z - z) >= 24, `${what} ${b} ${w}`);
   }
 });
 

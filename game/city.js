@@ -71,6 +71,11 @@ class Bins {
 
 // the two arch bridges beside the fountain, in the measures of skate.js: how far along, and where their middle is
 export const BRIDGES = [43.6, 20.6], MIDDLE = -62.9;
+// the way in from St Peter's Place: b to the right as you come in and a into the park, from the middle of its line; how far out the
+// arch's legs and the two short posts stand, one of the curved walls, and the trees along the path (all drawn by entrance.js)
+export const doorway = (b, a) => [1601.2 + 0.9104 * b + 0.4137 * a, 189.2 + 0.4137 * b - 0.9104 * a], LEGS = 2.75, BOLLARDS = 1.4;
+export const ARM = Array.from({ length: 13 }, (_, i) => { const k = (i / 12) * 1.45; return [3.15 + 3.3 * Math.sin(k), -1.4 + 3.6 * Math.cos(k)]; });
+const AVENUE = [[-4.6, 7], [4.3, 5.6], [-4.4, 13], [4.3, 14.5], [-4.3, 19.5], [4.2, 21]];
 const LOOKOUT = toXZ(39.6, -91.9); // the wooden tower in the playground
 export class City {
   constructor(buf) {
@@ -236,6 +241,9 @@ export class City {
       }
       left = l - (t - 9.6);
     }
+    // none on the paving in front of the arch, and two rows along the path behind it
+    for (let i = big.length; i--; ) { const X = big[i][0] - 1601.2, Z = big[i][1] - 189.2, b = X * 0.9104 + Z * 0.4137, a = X * 0.4137 - Z * 0.9104; if (b > -11 && b < 17.5 && a > -9 && a < 6) big.splice(i, 1); }
+    big.push(...AVENUE.map(q => doorway(...q)));
     this.bigTrees = keep.length;
     this.trees = Int16Array.from([...keep, ...big.flat().map(v => Math.round(v * this.unit))]);
     // the other paths in the park are pale and sandy, and the walk along the hedges is wide
@@ -252,7 +260,7 @@ export class City {
     for (const l of [this.lamps, this.things]) for (let i = 0; i < l.length; i += 2) if (near(l[i] * u, l[i + 1] * u) && (l === this.lamps ? within(PARK, l[i] * u, l[i + 1] * u) > 2 : within(SKATE, l[i] * u, l[i + 1] * u) > -1.5)) l[i] = l[i + 1] = -32000;
     // these are drawn by hand
     this.byHand = new Set();
-    for (let b = 0; b < this.buildLen.length; b++) { const i = this.buildAt?.[b]; if (i !== undefined && HUTS.slice(0, 3).some(h => h.some(q => Math.hypot(q[0] - this.buildPts[i * 2] * u, q[1] - this.buildPts[i * 2 + 1] * u) < 0.4)) || (i !== undefined && Math.hypot(this.buildPts[i * 2] * u - LOOKOUT[0], this.buildPts[i * 2 + 1] * u - LOOKOUT[1]) < 3)) this.byHand.add(b); }
+    for (let b = 0; b < this.buildLen.length; b++) { const i = this.buildAt?.[b]; if (i !== undefined && HUTS.slice(0, 3).some(h => h.some(q => Math.hypot(q[0] - this.buildPts[i * 2] * u, q[1] - this.buildPts[i * 2 + 1] * u) < 0.4)) || (i !== undefined && Math.hypot(this.buildPts[i * 2] * u - LOOKOUT[0], this.buildPts[i * 2 + 1] * u - LOOKOUT[1]) < 3) || (i !== undefined && [[-10.3, 7], [10.1, 10.4]].some(q => { const [x, z] = doorway(...q); return Math.hypot(this.buildPts[i * 2] * u - x, this.buildPts[i * 2 + 1] * u - z) < 9; }))) this.byHand.add(b); }
   }
   // the young trees along the hedges by the skatepark
   smallTree(x, z) { if (x < 1610 || x > 1720 || z < 5 || z > 75) return false; const [s, t] = toST(x, z); return s > -12 && s < 80 && t > -26 && t < 1; }
