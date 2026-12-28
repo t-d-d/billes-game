@@ -43,7 +43,7 @@ export function carModel() {
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
   const S = o => new THREE.MeshStandardMaterial(o),
-    paint = new THREE.MeshPhysicalMaterial({ color: '#1668b8', metalness: 0.35, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide }),
+    paint = new THREE.MeshPhysicalMaterial({ color: '#1668b8', metalness: 0.35, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.15, side: THREE.DoubleSide }),
     glass = S({ color: '#0b0f12', roughness: 0.05, metalness: 0.4 }),
     carbon = S({ color: '#17181a', roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide }),
     rubber = S({ color: '#131314', roughness: 0.95 }),
@@ -95,6 +95,8 @@ export function carModel() {
   for (let i = 0; i < 5; i++) put(box(0.8, 0.012, 0.045), carbon, 0, 0.945 - i * 0.012, 1.6 + i * 0.07);
   put(box(1.44, 0.045, 0.05), rear, 0, 0.665, 2.262);
   put(box(1.42, 0.2, 0.12), carbon, 0, 0.39, 2.25);
+  put(box(0.52, 0.11, 0.02), S({ color: '#d9a81c', roughness: 0.5 }), 0, 0.53, 2.3);
+  for (const x of [-0.6, 0.6]) for (const y of [0.625, 0.705]) put(box(0.3, 0.014, 0.05), rear, x, y, 2.255);
   for (let i = -3; i <= 3; i++) put(box(0.015, 0.1, 0.2), carbon, i * 0.2, 0.27, 2.24);
   for (const x of [-0.09, 0.09]) put(new THREE.CylinderGeometry(0.055, 0.055, 0.16, 14).rotateX(Math.PI / 2), rim, x, 0.42, 2.3);
   const foil = (w, d, y, z, a) => { const f = put(new THREE.CylinderGeometry(d / 2, d / 2, w, 14).rotateZ(Math.PI / 2).scale(1, 0.13, 1), carbon, 0, y, z); f.rotation.x = a; return f; };
@@ -164,6 +166,60 @@ diffuseColor.rgb=mix(mix(diffuseColor.rgb,vec3(.018),dark),vec3(.012,.018,.022),
   };
   return m;
 }
+// Everything small on a car, painted on by place: lamps, grille, gaps round the doors, handles, trim and plates
+function carPaint(L, W, hood, van) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.24, metalness: 0.12, side: THREE.DoubleSide, envMapIntensity: 1.15 }), F = x => x.toFixed(3);
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt=position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vAt; float rough, glow;
+float between(float x,float a,float b){float w=max(fwidth(x),.004);return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x));}
+float gap(float x,float w){float f=fwidth(x)+1e-5;return clamp((w*.5-abs(x))/f+.5,0.,1.)*min(1.,w/f);}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float y=vAt.y,x=abs(vAt.x),front=vAt.z+${F(L / 2)},back=${F(L / 2)}-vAt.z,half_=${F(W / 2)},hood=${F(hood)};
+rough=.24;glow=0.;
+float side=smoothstep(half_*.86,half_*.9,x);
+// black along the bottom, and round the wheels' openings
+float dark=1.-smoothstep(.335,.35,y);
+// doors
+float doors=max(max(gap(front-${F(van ? 1.25 : L * 0.33)},.014),gap(front-${F(van ? 2.35 : L * 0.55)},.014)),${van ? 'gap(front-3.6,.014)' : `gap(front-${F(L * 0.77)},.014)`})*between(y,.42,hood+${van ? '1.1' : '.0'})*side;
+doors=max(doors,gap(y-.44,.012)*between(front,${F(L * 0.33)},${F(L * 0.77)})*side);
+float handle=between(y,hood-.15,hood-.115)*(between(front,${F(L * 0.55 - 0.26)},${F(L * 0.55 - 0.08)})+between(front,${F(L * 0.77 - 0.26)},${F(L * 0.77 - 0.08)}))*side;
+// bonnet edges and the crease below the windows
+float crease=gap(x-half_*.8,.012)*between(front,.3,1.25)*step(hood-.2,y);
+diffuseColor.rgb*=1.-.75*max(doors,crease);
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.35,handle);
+if(front<.62&&y<hood){
+  float lamp=between(y,hood-.29+front*.16,hood-.13+front*.13)*smoothstep(half_*.5,half_*.54,x)*(1.-smoothstep(.36,.4,front-(y-hood+.2)*.9));
+  float grille=between(y,.5,hood-.2)*(1.-smoothstep(half_*.42,half_*.45,x))*step(front,.2),mouth=between(y,.3,.42)*(1.-smoothstep(half_*.66,half_*.7,x))*step(front,.25);
+  dark=max(dark,max(grille*(.55+.45*step(.4,fract(y*22.))),mouth));
+  float core=1.-smoothstep(.03,.075,length(vec2((x-half_*.7)*.8,y-hood+.21-front*.14)));
+  diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.3,.32,.34),vec3(.95),core),lamp);
+  rough=mix(rough,.05,lamp);glow=core*lamp*.5;
+  float plate=between(y,.42,.525)*(1.-smoothstep(.25,.26,x))*step(front,.12);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8),plate);dark*=1.-plate;
+}
+if(back<.5&&y<hood+${van ? '.9' : '.12'}){
+  float lamp=between(y,hood-${van ? '.1,hood+.3' : '.2,hood-.02'})*smoothstep(half_*${van ? '.8,half_*.83' : '.5,half_*.54'},x)*(1.-smoothstep(.34,.37,back));
+  float ins=between(y,hood-.13,hood-.09);
+  diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.3,.008,.006),vec3(.55,.05,.03),ins),lamp);
+  rough=mix(rough,.08,lamp);glow-=lamp*.35;
+  float seam=max(gap(y-.56,.014),gap(x-half_*.74,.012)*step(.56,y))*step(back,.3);
+  diffuseColor.rgb*=1.-.7*seam*(1.-lamp);
+  float plate=between(y,.6,.705)*(1.-smoothstep(.25,.26,x))*step(back,.2);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.5,.05),plate);
+  dark=max(dark,between(y,.3,.42)*step(back,.3)*.9);
+}
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.017,.018),dark);
+rough=mix(rough,.6,dark);
+// dust, low down
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.18,.15),.16*(1.-dark*.8)*(1.-smoothstep(.3,.75,y)));`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glow>0.?vec3(1.,.97,.9)*glow:vec3(1.,.03,.02)*-glow;');
+  };
+  return m;
+}
 // one picture with a strip for each bus that is about
 class Signs {
   constructor(scene, f, b, y) {
@@ -221,42 +277,55 @@ export class TrafficView {
     this.sorts = SORTS.map(({ name, long: L, wide: W }) => {
       const bus = name === 'bus', van = name === 'van', suv = name === 'suv', H = bus ? 4.1 : van ? 2.3 : suv ? 1.68 : 1.47, hood = bus ? 0.5 : van ? 1.05 : suv ? 0.98 : 0.86, f = -L / 2, b = L / 2, wr = bus ? 0.48 : suv ? 0.36 : 0.32, fw = f + (bus ? 2.4 : 0.82), rw = b - (bus ? 2.6 : 0.8);
       const arch = z => { let y = 0.24; for (const w of [fw, rw]) { const d = Math.abs(z - w), a = wr + 0.07; if (d < a) y = Math.max(y, wr + Math.sqrt(a * a - d * d)); } return y; };
-      const top = bus ? () => H : curve(van ? [[f, 0.75], [f + 0.25, 0.98], [f + 0.85, 1.12], [f + 1.55, 1.98], [f + 1.9, H], [b - 0.1, H], [b, H - 0.08]] : [[f, 0.62], [f + 0.25, hood - 0.1], [f + 1.05, hood + 0.03], [f + 1.75, H - 0.1], [f + 2.2, H], [b - (suv ? 0.6 : 0.8), H - 0.04], [b - 0.15, hood + 0.12], [b, hood - 0.1]]);
-      const belt = bus ? 1.25 : hood + 0.02, pinch = bus || van ? 0.05 : 0.2, ends = z => 1 - 0.13 * Math.max(0, 1 - (z - f) / 0.35) ** 2 - 0.08 * Math.max(0, 1 - (b - z) / 0.3) ** 2;
-      const g = skin([...new Set([...range(f, b, bus ? 0.25 : 0.12), fw - wr - 0.07, fw + wr + 0.07, rw - wr - 0.07, rw + wr + 0.07])].sort((p, q) => p - q), z => {
-        const w = (W / 2) * ends(z), t = top(z), l = arch(z), s = Math.min(belt, t - 0.02), k = Math.max(0, t - s), u = Math.min(1, k / 0.5) * pinch;
-        return [[w * 0.97, l], [w, (l + s) / 2], [w * 0.985, s], [w * (1 - u * 0.5), s + k * 0.45], [w * (1 - u), s + k * 0.88], [w * (0.9 - u), t], [0, t + 0.02]];
+      const top = bus ? () => H : curve(van ? [[f, 0.78], [f + 0.12, 0.95], [f + 0.4, 1.06], [f + 0.95, 1.2], [f + 1.65, 2.0], [f + 2.0, H - 0.04], [f + 2.5, H], [b - 0.2, H], [b, H - 0.1]]
+        : [[f, 0.6], [f + 0.1, hood - 0.16], [f + 0.4, hood - 0.05], [f + 1.1, hood + 0.05], [f + 1.45, hood + 0.22], [f + 1.95, H - 0.13], [f + 2.35, H - 0.015], [f + 2.75, H], [b - (suv ? 0.75 : 1.0), H - 0.05], [b - (suv ? 0.42 : 0.55), H - 0.17], [b - 0.17, hood + 0.1], [b - 0.05, hood - 0.02], [b, hood - 0.14]]);
+      const belt = bus ? 1.25 : hood + 0.02, pinch = bus || van ? 0.05 : 0.2, deep = bus ? 0.3 : 0.5;
+      // seen from above the corners are round
+      const corner = (d, r, k) => (d >= r ? 1 : 1 - k * (1 - Math.sqrt(Math.max(0, 1 - (1 - d / r) ** 2))));
+      const ends = z => corner(z - f, deep, bus ? 0.1 : 0.3) * corner(b - z, deep * 0.8, bus || van ? 0.07 : 0.22);
+      const fine = [0.015, 0.05, 0.1, 0.17, 0.26, 0.37].flatMap(d => [f + d, b - d]);
+      const g = skin([...new Set([...range(f, b, bus ? 0.25 : 0.12), ...fine, fw - wr - 0.07, fw + wr + 0.07, rw - wr - 0.07, rw + wr + 0.07])].sort((p, q) => p - q), z => {
+        const w = (W / 2) * ends(z), t = top(z), l = arch(z), s = Math.min(belt, t - 0.02), k = Math.max(0, t - s), u = Math.min(1, k / 0.5) * pinch, m = Math.max(l + 0.01, Math.min(s - 0.01, l + (s - l) * 0.62));
+        if (bus) return [[w * 0.97, l], [w, (l + s) / 2], [w * 0.985, s], [w * (1 - u * 0.5), s + k * 0.45], [w * (1 - u), s + k * 0.88], [w * (0.9 - u), t], [0, t + 0.02]];
+        return [[w * 0.95, l], [w * 0.985, l + (m - l) * 0.35], [w, m], [w * 0.985, (m + s) / 2 + 0.02], [w * (k > 0.1 ? 0.95 : 0.86), s], [w * (1 - u * 0.55 - 0.045), s + k * 0.45], [w * (1 - u - 0.03), s + k * 0.86], [w * (0.93 - u), s + k * 0.965], [w * (0.7 - u * 0.6), t], [0, t + 0.018]];
       }, (z, j) => {
         if (bus) return 'p'; // its windows are painted on
-        const cab = z > f + 1.15 && z < (van ? f + 2.5 : b - 0.35), pillar = !van && Math.abs(z - (f + L * 0.55)) < 0.07;
-        if (j === 2 || j === 3) return cab && z > f + 1.35 && !pillar ? 'g' : 'p';
-        if (j > 3) return (z > f + 1.1 && z < f + 1.85) || (!van && z > b - 0.72 && z < b - 0.16) ? 'g' : 'p';
+        const pillar = !van && Math.abs(z - (f + L * 0.55)) < 0.05;
+        if (j === 4 || j === 5) return z > f + (van ? 1.3 : 1.55) && z < (van ? f + 2.35 : b - 0.42) && !pillar ? 'g' : 'p';
+        if (j > 6) return (z > f + (van ? 0.95 : 1.2) && z < f + (van ? 1.9 : 2.1)) || (!van && z > b - (suv ? 0.62 : 0.8) && z < b - 0.19) ? 'g' : 'p';
         return 'p';
       }, ['p', 'g']);
-      const P = new Pen(false), dark = col('#141416');
-      for (const z of [fw, rw]) for (const s of [-1, 1]) for (let i = 0; i < 14; i++) {
-        const a = (i * Math.PI) / 7, c = ((i + 1) * Math.PI) / 7, x = s * (W / 2 - 0.02), q = (r, a, x) => [x, wr + Math.cos(a) * r, z + Math.sin(a) * r], flip = v => (s > 0 ? v : v.reverse());
-        P.tri(...flip([[x, wr, z], q(wr * 0.62, a, x), q(wr * 0.62, c, x)].reverse()), col('#8b8e92'));
-        P.quad(...flip([q(wr * 0.62, a, x), q(wr * 0.62, c, x), q(wr, c, x), q(wr, a, x)]), dark);
-        P.quad(...flip([q(wr, a, x), q(wr, c, x), q(wr, c, x - s * 0.24), q(wr, a, x - s * 0.24)]), dark);
+      const P = new Pen(false), dark = col('#141416'), alloy = col('#a9adb1'), inside = col('#2a2c2f');
+      for (const z of [fw, rw]) for (const s of [-1, 1]) {
+        const x = s * (W / 2 - 0.03), q = (r, a, x) => [x, wr + Math.cos(a) * r, z + Math.sin(a) * r], flip = v => (s > 0 ? v : v.reverse()), n = 18, hub = wr * 0.68;
+        for (let i = 0; i < n; i++) {
+          const a = (i * 2 * Math.PI) / n, c = ((i + 1) * 2 * Math.PI) / n;
+          P.tri(...flip([[x - s * 0.05, wr, z], q(hub, a, x - s * 0.05), q(hub, c, x - s * 0.05)].reverse()), inside);
+          P.quad(...flip([q(hub, a, x), q(hub, c, x), q(hub * 1.07, c, x + s * 0.01), q(hub * 1.07, a, x + s * 0.01)]), alloy);
+          P.quad(...flip([q(hub * 1.07, a, x + s * 0.01), q(hub * 1.07, c, x + s * 0.01), q(wr * 0.97, c, x), q(wr * 0.97, a, x)]), dark);
+          P.quad(...flip([q(wr * 0.97, a, x), q(wr * 0.97, c, x), q(wr, c, x - s * 0.04), q(wr, a, x - s * 0.04)]), dark);
+          P.quad(...flip([q(wr, a, x - s * 0.04), q(wr, c, x - s * 0.04), q(wr, c, x - s * 0.24), q(wr, a, x - s * 0.24)]), dark);
+        }
+        for (let i = 0; i < 5; i++) { const a = (i * 2 * Math.PI) / 5, w = bus ? 0.5 : 0.17; P.quad(...flip([q(hub * 0.12, a - w * 2.4, x), q(hub * 0.12, a + w * 2.4, x), q(hub * 1.02, a + w, x), q(hub * 1.02, a - w, x)]), alloy); }
       }
-      P.box(0, 0.22, 0, W * 0.86, 0.5, L * 0.92, dark);
-      const hl = bus ? 0.7 : hood - 0.22, tl = bus ? 0.9 : hood - 0.12;
-      for (const s of [-1, 1]) P.box(s * W * 0.35, hl, f + 0.05, W * 0.17, 0.13, 0.12, col('#fffdf2')), P.box(s * W * 0.4, tl, b - 0.04, W * 0.11, bus ? 0.4 : 0.2, 0.12, col('#b0140c'));
-      P.box(0, 0.42, f + 0.02, 0.5, 0.11, 0.06, col('#efefe8'));
-      P.box(0, 0.5, b - 0.01, 0.5, 0.11, 0.06, col('#e0b93a'));
+      P.box(0, 0.24, 0, W * 0.84, 0.42, L * 0.9, dark);
+      // mirrors
+      if (!bus) for (const s of [-1, 1]) P.box(s * (W / 2 + 0.03), hood + (van ? 0.18 : 0.07), f + (van ? 1.45 : 1.68), 0.17, van ? 0.24 : 0.11, 0.09, dark);
+      const hl = 0.7, tl = 0.9;
+      if (bus) for (const s of [-1, 1]) P.box(s * W * 0.35, hl, f + 0.05, W * 0.17, 0.13, 0.12, col('#fffdf2')), P.box(s * W * 0.4, tl, b - 0.04, W * 0.11, 0.4, 0.12, col('#b0140c'));
+      if (bus) P.box(0, 0.42, f + 0.02, 0.5, 0.11, 0.06, col('#efefe8')), P.box(0, 0.5, b - 0.01, 0.5, 0.11, 0.06, col('#e0b93a'));
       if (bus) for (const s of [-1, 1]) P.box(s * 1.42, 2.35, f + 0.1, 0.16, 0.42, 0.12, dark), P.box(s * 1.3, 2.62, f + 0.14, 0.2, 0.05, 0.05, dark);
       const extra = P.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), make = (g, m) => { const o = new THREE.InstancedMesh(g, m, max); o.frustumCulled = false; o.castShadow = true; o.count = 0; scene.add(o); return o; };
-      const body = make(g, [bus ? busPaint(f, b) : new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.35, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: '#0c1013', roughness: 0.06, metalness: 0.4, side: THREE.DoubleSide })]);
+      const body = make(g, [bus ? busPaint(f, b) : carPaint(L, W, hood, van), new THREE.MeshStandardMaterial({ color: '#0a0d10', roughness: 0.04, metalness: 0.25, envMapIntensity: 1.3, side: THREE.DoubleSide })]);
       body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3);
       if (bus) g.setAttribute('second', (this.second = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3))), (this.signs = new Signs(scene, f, b, 2.6));
-      return { body, extra: make(extra.geometry, extra.material), long: L };
+      return { body, extra: make(extra.geometry, extra.material), long: L, wide: W };
     });
     this.o = new THREE.Object3D();
     this.o.rotation.order = 'YXZ';
     for (const k in LIVERY) LIVERY[k] = LIVERY[k].map(l => l.map(c => new THREE.Color(c)));
   }
-  update(cars, city) {
+  update(cars, city, blots) {
     for (const s of this.sorts) s.body.count = s.extra.count = 0;
     this.signs.mesh.count = 0;
     for (const c of cars) {
@@ -269,6 +338,7 @@ export class TrafficView {
       this.o.updateMatrix();
       s.body.setMatrixAt(i, this.o.matrix);
       s.extra.setMatrixAt(i, this.o.matrix);
+      blots?.put(c.x, c.y + 0.17, c.z, c.h, this.o.rotation.x, s.wide * 1.35, s.long * 1.16);
       if (c.sort === 3) {
         const l = LIVERY[c.bus?.kind || 'town'], [one, two] = l[(c.tint * l.length) | 0], n = this.signs.mesh.count, strip = c.bus ? this.signs.of(c, cars) : -1;
         s.body.setColorAt(i, one);

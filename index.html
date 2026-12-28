@@ -17,7 +17,7 @@
 <script>
 // Is there a newer version? Asked when the game opens, and when the player comes back to it: a game on an iPhone's Home
 // Screen stays open for days and has no reload button. The new name in the address gets past every kept copy
-window.VERSION = 15;
+window.VERSION = 16;
 {
   const look = async () => {
     try {
@@ -30,7 +30,7 @@ window.VERSION = 15;
   addEventListener('pageshow', e => { if (e.persisted) look(); });
 }
 </script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./game/bikes.js":"./game/bikes.js?12d4cd8588","./game/car.js":"./game/car.js?85fb1eb508","./game/carmodel.js":"./game/carmodel.js?30297536b4","./game/chunks.js":"./game/chunks.js?94956f7c33","./game/city.js":"./game/city.js?c192ccf1cb","./game/ground.js":"./game/ground.js?ce0cdb4b9d","./game/house.js":"./game/house.js?70d88f5611","./game/input.js":"./game/input.js?1773f848a5","./game/landmarks.js":"./game/landmarks.js?3fe302add5","./game/paint.js":"./game/paint.js?812e6ef0ea","./game/people.js":"./game/people.js?3b2cc170ad","./game/peopleview.js":"./game/peopleview.js?a1d018cd6a","./game/screen.js":"./game/screen.js?569599487d","./game/sky.js":"./game/sky.js?983cd0b643","./game/sound.js":"./game/sound.js?d6d43ec96b","./game/street.js":"./game/street.js?bcef798d32","./game/tilt.js":"./game/tilt.js?0e90c731c9","./game/traffic.js":"./game/traffic.js?3c0be5f849","./game/turn.js":"./game/turn.js?38e22ece7c","./game/walls.js":"./game/walls.js?15efd44590","data/city.bin":"./data/city.bin?48342657af","data/buses.json":"./data/buses.json?64e0e2465e"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./game/bikes.js":"./game/bikes.js?12d4cd8588","./game/car.js":"./game/car.js?85fb1eb508","./game/carmodel.js":"./game/carmodel.js?00924e66ca","./game/chunks.js":"./game/chunks.js?94956f7c33","./game/city.js":"./game/city.js?c192ccf1cb","./game/ground.js":"./game/ground.js?ce0cdb4b9d","./game/house.js":"./game/house.js?70d88f5611","./game/input.js":"./game/input.js?1773f848a5","./game/landmarks.js":"./game/landmarks.js?3fe302add5","./game/paint.js":"./game/paint.js?812e6ef0ea","./game/people.js":"./game/people.js?3b2cc170ad","./game/peopleview.js":"./game/peopleview.js?641bdd425b","./game/screen.js":"./game/screen.js?569599487d","./game/shade.js":"./game/shade.js?ff29888716","./game/sky.js":"./game/sky.js?6203b5e3a5","./game/sound.js":"./game/sound.js?d6d43ec96b","./game/street.js":"./game/street.js?bcef798d32","./game/tilt.js":"./game/tilt.js?0e90c731c9","./game/traffic.js":"./game/traffic.js?3c0be5f849","./game/turn.js":"./game/turn.js?38e22ece7c","./game/walls.js":"./game/walls.js?15efd44590","data/city.bin":"./data/city.bin?48342657af","data/buses.json":"./data/buses.json?64e0e2465e"}}</script>
 </head>
 <body data-state="load" data-way="tilt">
 <div id="stage">
@@ -81,6 +81,6 @@ window.VERSION = 15;
 </section>
 <section id="map"><canvas id="big"></canvas><p>Tap a street to go there</p><button id="b-close">Close</button></section>
 </div>
-<script type="module" src="game/main.js?365ab81659"></script>
+<script type="module" src="game/main.js?e1daba31f2"></script>
 </body>
 </html>

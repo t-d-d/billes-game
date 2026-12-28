@@ -71,7 +71,7 @@ vWear=part<.5?coat:part<1.5?legs:part<2.5?skin:part<3.5?hair:part<4.5?vec3(.035)
     this.o = new THREE.Object3D();
     this.c = new THREE.Color();
   }
-  update(all) {
+  update(all, blots) {
     const n = (this.mesh.count = Math.min(this.max, all.length)), { walk, coat, legs, skin, hair } = this.at;
     for (let i = 0; i < n; i++) {
       const p = all[i], l = p.look;
@@ -80,6 +80,7 @@ vWear=part<.5?coat:part<1.5?legs:part<2.5?skin:part<3.5?hair:part<4.5?vec3(.035)
       this.o.scale.setScalar(p.tall);
       this.o.updateMatrix();
       this.mesh.setMatrixAt(i, this.o.matrix);
+      if (p.high < 0.1) blots?.put(p.x, p.y + 0.18, p.z, p.h, 0, 0.75, 0.75);
       walk.setXYZW(i, p.phase, p.run > 0 || p.over > 0 ? 0.7 : Math.min(1, p.v) * 0.5, p.up, (l * 7.3) % 1 < 0.5 ? 0 : (l * 31.7) % 1 < 0.45 ? 1 : 0.3);
       for (const [a, list, k] of [[coat, COAT, 1], [legs, LEGS, 3.3], [skin, SKIN, 5.7], [hair, HAIR, 9.1]]) this.c.set(pick(list, (l * k) % 1)).toArray(a.array, i * 3);
     }

@@ -9,9 +9,9 @@ export function sky(renderer, scene) {
     side: THREE.BackSide,
     depthWrite: false,
     toneMapped: false,
-    uniforms: { sun: { value: SUN }, haze: { value: HAZE } },
+    uniforms: { sun: { value: SUN }, haze: { value: HAZE }, mirror: { value: 0 } },
     vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 sun, haze;
+    fragmentShader: `varying vec3 d; uniform vec3 sun, haze; uniform float mirror;
 float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
 float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 6; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return s; }
@@ -26,6 +26,12 @@ void main() {
     c = mix(c, w, a * .9);
   }
   c += vec3(1., .9, .7) * smoothstep(.9994, .9998, s) * 25.;
+  // what shiny things reflect: a dark street below, and a broken line of buildings round the edge of the sky
+  if (mirror > .5) {
+    float a = atan(v.x, v.z), roofs = .07 + .16 * n(vec2(a * 5., 1.)) + .06 * step(.5, n(vec2(a * 19., 4.)));
+    c = mix(c, vec3(.34, .33, .32) * (.6 + .6 * n(vec2(a * 14., v.y * 30.))), smoothstep(.012, -.012, v.y - roofs));
+    c = mix(c, vec3(.085, .088, .092), smoothstep(.01, -.05, v.y));
+  }
   gl_FragColor = vec4(c, 1.);
 }`,
   });
@@ -35,8 +41,12 @@ void main() {
   new THREE.CubeCamera(1, 100, box).update(renderer, one);
   scene.background = box.texture;
   const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromCubemap(box.texture).texture;
-  scene.environmentIntensity = 0.75;
+  mat.uniforms.mirror.value = 1;
+  const low = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+  new THREE.CubeCamera(1, 100, low).update(renderer, one);
+  scene.environment = pm.fromCubemap(low.texture).texture;
+  scene.environmentIntensity = 0.95;
+  low.dispose();
   pm.dispose();
 }
 

@@ -8,6 +8,7 @@ import { carModel, TrafficView } from './carmodel.js';
 import { scooterModel, dirtModel } from './bikes.js';
 import { People } from './people.js';
 import { PeopleView } from './peopleview.js';
+import { Blots } from './shade.js';
 import { landmarks } from './landmarks.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
 import { clamp } from './tilt.js';
@@ -88,6 +89,7 @@ car = new Car(city);
 // without the bus routes there is still a game
 traffic = new Traffic(city, 64, Math.random, await fetch(import.meta.resolve('data/buses.json')).then(r => (r.ok ? r.json() : [])).catch(() => []));
 view = new TrafficView(scene);
+const blots = new Blots(scene);
 people = new People(city, CROWD());
 crowd = new PeopleView(scene);
 const garage = {}, MODELS = { car: carModel, scooter: scooterModel, dirt: dirtModel };
@@ -420,8 +422,11 @@ function frame(now) {
   if (now > gapOff) $('gap').classList.remove('on');
   tick(t);
   waves(t);
-  view.update(traffic.cars, city);
-  crowd.update(people.all);
+  blots.start();
+  if (!car.air && !car.wet) blots.put(car.x, car.y + 0.17, car.z, car.h, eye.nose, show.bike ? 0.75 : 2.55, show.bike ? 2.1 : 5.1);
+  view.update(traffic.cars, city, blots);
+  crowd.update(people.all, blots);
+  blots.end();
   world.update(car.x, car.z, 4, Math.sin(car.h) * Math.min(1, car.along / 20), -Math.cos(car.h) * Math.min(1, car.along / 20));
   // the shadows' light follows the car in whole steps of its own dots, so that edges do not crawl
   const step = 150 / sun.shadow.mapSize.x, ahead = on ? 38 : 0;
