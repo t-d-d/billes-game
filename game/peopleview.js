@@ -1,6 +1,7 @@
 // What the people look like: a dozen bodies with real faces, hair and clothes, in many colours. Every bone of everybody is
 // worked out here for each picture and goes to the graphics chip as one small table, a row for each person.
 import * as THREE from 'three';
+import { bicycles, PEDAL, CRANK, HIP, GRIP } from './cycle.js';
 import { folk, picture, living, EDGE } from './folk.js';
 
 const HAIR = ['#30251e', '#46321f', '#664a30', '#94703f', '#26211f', '#85807a', '#6b3a22', '#c4a266'], TOP = ['#27344a', '#7a2c31', '#cfc8b8', '#3c5443', '#b98d2c', '#1c1d20', '#66717b', '#8f4630', '#4b3a55', '#2a5d63', '#d9d8d3', '#75604a', '#33557f', '#a9525f', '#87967e', '#e3e1da'],
@@ -68,6 +69,7 @@ vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.r
       });
       return { name: p.name, woman: p.sex === 'female', J, fix, sets, tall: p.tall, foot: J[id.footR].y, toe: J[id.toeR].y };
     });
+    this.bikes = bicycles(scene, 16);
     const by = n => this.kinds.findIndex(k => k.name === n);
     this.joggers = ['tee', 'tail', 'afro'].map(by);
     this.Q = d.bones.map(() => new THREE.Quaternion());
@@ -84,7 +86,7 @@ vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.r
     const top = n === 'suit' ? pick(['#ffffff', '#8d93a3', '#b7aea4', '#d5dae4'], r(3)) : pick(TOP, r(3));
     return (p.worn = {
       kind, top: col(top), legs: col(p.jog ? '#3a3b42' : n === 'suit' ? '#b8bcc8' : plain ? '#ffffff' : pick(LEGS, r(4))), hair: col(old ? pick(GREY, r(5)) : dark ? HAIR[pick(DARK, r(5))] : pick(HAIR, r(5))),
-      tall: (p.tall * (k.woman ? 1.66 : 1.77)) / k.tall, wide: 0.96 + r(6) * 0.1, phone: !p.jog && r(7) < 0.13, loose: 0.75 + r(8) * 0.5, tone: 0.86 + r(10) * 0.2, turn: r(9) * 6,
+      tall: (p.tall * (k.woman ? 1.66 : 1.77)) / k.tall, wide: 0.96 + r(6) * 0.1, phone: !p.jog && !p.bike && r(7) < 0.13, loose: 0.75 + r(8) * 0.5, tone: 0.86 + r(10) * 0.2, turn: r(9) * 6,
     });
   }
   // every joint of one person, into row `row` of the table
@@ -117,6 +119,7 @@ vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.r
       c.copy(a).multiply(turn(b, 0, 0, s * -(0.35 + run * 0.6 + (call ? 0.5 : 0)))).multiply(f['fore' + S]); Q[id['fing' + S]].copy(c);
       c.copy(a).multiply(turn(b, 0, 0, s * -(0.85 + run * 1.0 + (call ? 0.7 : 0)))).multiply(f['fore' + S]); Q[id['tip' + S]].copy(c);
     }
+    if (p.bike) this.ride(p, k);
     let low = 1;
     for (let i = 0; i < Q.length; i++) {
       const h = parent[i];
@@ -125,15 +128,42 @@ vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.r
     }
     // the lower foot is on the ground
     for (const S of ['R', 'L']) low = Math.min(low, P[id['foot' + S]].y - k.foot, P[id['toe' + S]].y - k.toe);
-    const rise = run * (Math.abs(Math.sin(ph + 0.4)) * 0.07) - low, D = this.data;
+    let rise = run * (Math.abs(Math.sin(ph + 0.4)) * 0.07) - low;
+    const D = this.data;
     let o = row * WIDE * 4;
+    if (p.bike) rise = HIP[0] - P[id.legR].y;
+    const along = p.bike ? HIP[1] - P[id.legR].z : 0;
     for (let i = 0; i < Q.length; i++) {
       const q = Q[i], x2 = q.x + q.x, y2 = q.y + q.y, z2 = q.z + q.z, xx = q.x * x2, xy = q.x * y2, xz = q.x * z2, yy = q.y * y2, yz = q.y * z2, zz = q.z * z2, wx = q.w * x2, wy = q.w * y2, wz = q.w * z2, j = J[i], e = P[i];
       const m0 = 1 - yy - zz, m1 = xy - wz, m2 = xz + wy, m4 = xy + wz, m5 = 1 - xx - zz, m6 = yz - wx, m8 = xz - wy, m9 = yz + wx, m10 = 1 - xx - yy;
       D[o] = m0; D[o + 1] = m1; D[o + 2] = m2; D[o + 3] = e.x - (m0 * j.x + m1 * j.y + m2 * j.z);
       D[o + 4] = m4; D[o + 5] = m5; D[o + 6] = m6; D[o + 7] = e.y + rise - (m4 * j.x + m5 * j.y + m6 * j.z);
-      D[o + 8] = m8; D[o + 9] = m9; D[o + 10] = m10; D[o + 11] = e.z - (m8 * j.x + m9 * j.y + m10 * j.z);
+      D[o + 8] = m8; D[o + 9] = m9; D[o + 10] = m10; D[o + 11] = e.z + along - (m8 * j.x + m9 * j.y + m10 * j.z);
       o += 12;
+    }
+  }
+  // on a bicycle: sitting, hands on the bars, feet going round with the pedals. Angles are from straight down, forwards
+  ride(p, k) {
+    const { Q, P, id, parent } = this, [a, b, c] = this.t, J = k.J, X = (q, x) => q.set(Math.sin(x / 2), 0, 0, Math.cos(x / 2)), lean = 0.62;
+    X(Q[id.hips], -0.3), X(Q[id.spine], -0.45), X(Q[id.chest], -lean), X(Q[id.neck], -0.3), X(Q[id.head], 0);
+    for (const S of ['R', 'L']) X(Q[id['clav' + S]], -lean);
+    for (let i = 0; i < Q.length; i++) parent[i] < 0 ? P[i].copy(J[i]) : P[i].copy(J[i]).sub(J[parent[i]]).applyQuaternion(Q[parent[i]]).add(P[parent[i]]);
+    const y0 = HIP[0] - P[id.legR].y, z0 = HIP[1] - P[id.legR].z;
+    // the turns of two bones that reach from one joint to a place
+    const reach = (from, l, m, y, z) => { const down = from.y + y0 - y, on = from.z + z0 - z, d = Math.min(Math.hypot(down, on), (l + m) * 0.998), w = v => Math.acos(Math.max(-1, Math.min(1, v))); return [Math.atan2(on, down), w((l * l + d * d - m * m) / (2 * l * d)), Math.PI - w((l * l + m * m - d * d) / (2 * l * m))]; };
+    for (const s of [1, -1]) {
+      const S = s > 0 ? 'R' : 'L', f = k.fix, t = p.phase + (s > 0 ? 0 : Math.PI), long = (m, n) => J[id[m + S]].distanceTo(J[id[n + S]]);
+      const [h, u, knee] = reach(P[id['leg' + S]], long('leg', 'shin'), long('shin', 'foot'), PEDAL[0] + Math.cos(t) * CRANK + 0.09, PEDAL[1] - Math.sin(t) * CRANK + 0.09);
+      Q[id['leg' + S]].copy(X(a, h + u)).multiply(f['leg' + S]);
+      Q[id['shin' + S]].copy(X(a, h + u - knee)).multiply(f['shin' + S]);
+      X(Q[id['foot' + S]], -0.12 + Math.sin(t) * 0.12), X(Q[id['toe' + S]], -0.05);
+      const [g, v, elbow] = reach(P[id['arm' + S]], long('arm', 'fore'), long('fore', 'hand'), GRIP[0] + 0.03, GRIP[1] + 0.07);
+      Q[id['arm' + S]].copy(X(a, g - v)).multiply(f['arm' + S]);
+      Q[id['fore' + S]].copy(X(a, g - v + elbow)).multiply(f['fore' + S]);
+      Q[id['hand' + S]].copy(X(a, g - v + elbow - 0.1)).multiply(f['fore' + S]);
+      Q[id['thumb' + S]].copy(Q[id['hand' + S]]);
+      Q[id['fing' + S]].copy(X(a, g - v + elbow - 0.9)).multiply(f['fore' + S]);
+      Q[id['tip' + S]].copy(X(a, g - v + elbow - 2)).multiply(f['fore' + S]);
     }
   }
   update(all, blots, cam) {
@@ -141,6 +171,7 @@ vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.r
     for (const k of this.kinds) for (const q of k.sets) q.mesh.count = 0;
     const eye = cam?.position, dir = cam?.getWorldDirection(this.dir);
     let row = 0;
+    this.bikes.start();
     for (const p of all) {
       const w = this.clothes(p), x = eye ? p.x - eye.x : 0, z = eye ? p.z - eye.z : 0, d = x * x + z * z;
       if (row >= ROWS) break;
@@ -148,17 +179,19 @@ vZone=zone;vHair=hair;vDye=zone<.5?vec3(legs.w):zone<1.5?top.rgb:zone<2.5?legs.r
       const sets = this.kinds[w.kind].sets, n = d < (this.close * 0.5) ** 2 ? 0 : d < (this.close * 1.8) ** 2 ? 1 : 2, q = sets.slice(n).find(q => q.mesh.count < q.many) || sets[2], i = q.mesh.count;
       if (i >= q.many) continue;
       this.pose(p, w, row);
-      this.o.position.set(p.x, p.y + 0.055 + p.high, p.z);
-      this.o.rotation.y = -p.h;
+      this.o.position.set(p.x, p.y + (p.bike ? 0.075 : 0.055) + p.high, p.z);
+      this.o.rotation.set(p.tip || 0, -p.h, 0, 'YXZ');
       this.o.scale.set(w.tall * w.wide, w.tall, w.tall * w.wide);
       this.o.updateMatrix();
       q.mesh.setMatrixAt(i, this.o.matrix);
+      if (p.bike) this.bikes.put(this.o.matrix, p.look);
       if (p.high < 0.1) blots?.put(p.x, p.y + 0.18, p.z, p.h, 0, 0.75, 0.75);
       q.at.top.setXYZW(i, ...w.top, row++);
       q.at.legs.setXYZW(i, ...w.legs, w.tone);
       q.at.hair.setXYZ(i, ...w.hair);
       q.mesh.count = i + 1;
     }
+    this.bikes.done();
     this.table.needsUpdate = true;
     for (const k of this.kinds) for (const q of k.sets) if (q.mesh.count) { q.mesh.instanceMatrix.needsUpdate = true; for (const n in q.at) q.at[n].needsUpdate = true; }
   }

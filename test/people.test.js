@@ -77,3 +77,28 @@ test('people and the rider stay light enough to draw, and far away they are simp
     for (const p of head.people) assert.deepEqual(p.levels.map((l, i) => l.i[1] / 3 < most[i] && l.n < 65536), most.map(() => true), `${p.name}: ${p.levels.map(l => l.i[1] / 3)}`);
   }
 });
+
+test('people on bicycles keep to the cycle paths and their crossings', () => {
+  const me = new Car(city), t = new People(city, 100, random);
+  me.put(...at(-0.1475, 50.8214), 0);
+  t.fill(me.x, me.z, 8, 0);
+  const u = 1 / city.unit, P = city.roadPts, far = p => { // from the middle of the nearest path
+    let best = 99;
+    for (let r = 0; r < city.roadLen.length; r++) if (city.roadBike[r] >= 32) for (let i = city.roadAt[r]; i + 1 < city.roadAt[r + 1]; i++) {
+      const a = P[i * 2] * u - p.x, b = P[i * 2 + 1] * u - p.z;
+      if (Math.abs(a) > 200 || Math.abs(b) > 200) continue;
+      const dx = P[i * 2 + 2] * u - p.x - a, dz = P[i * 2 + 3] * u - p.z - b, q = Math.min(1, Math.max(0, -(a * dx + b * dz) / (dx * dx + dz * dz || 1)));
+      best = Math.min(best, Math.hypot(a + dx * q, b + dz * q));
+    }
+    return best;
+  };
+  let n = 0, off = 0, fast = 0;
+  for (let i = 0; i < 60 * 30; i++) {
+    t.update(1 / 60, me);
+    if (i % 60) continue;
+    for (const p of t.all) if (p.bike) n++, (off += far(p) > 2.2), (fast += p.v > 3);
+  }
+  assert.ok(n > 60 && n <= 30 * t.cyclists, `${n} seen`);
+  assert.ok(off / n < 0.03, `${off} of ${n} off the path`);
+  assert.ok(fast / n > 0.8, `${fast} of ${n} riding`);
+});

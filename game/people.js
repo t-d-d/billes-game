@@ -1,5 +1,5 @@
 // People on foot. They keep to the pavements, paths, promenade and pier, there are more of them where the shops are, and
-// they always get out of the way: nobody can be run over. Numbers only, no drawing.
+// they always get out of the way: nobody can be run over. Some ride bicycles, on the cycle paths. Numbers only, no drawing.
 import { clamp } from './tilt.js';
 
 const FAR = 150, SQUARE = 64;
@@ -8,11 +8,17 @@ const WEIGHT = [0, 0.5, 0.5, 0.45, 0.22, 0.2, 0.5, 2.2, 0, 0, 0, 0.55, 0.3, 0, 0
 
 export class People {
   constructor(city, want = 100, random = Math.random) {
-    Object.assign(this, { city, want, random, all: [], by: new Map(), meet: new Map(), busy: new Map(), closed: new Map() });
+    Object.assign(this, { city, want, random, all: [], by: new Map(), meet: new Map(), rides: new Map(), joins: new Map(), busy: new Map(), closed: new Map() });
     const u = 1 / city.unit, B = city.buildPts, P = city.roadPts;
     for (let b = 0; b < city.buildLen.length; b++) if (city.buildLook[b] & 32) {
       const i = city.buildAt[b] * 2, k = this.square(B[i] * u, B[i + 1] * u);
       this.busy.set(k, (this.busy.get(k) || 0) + 1);
+    }
+    // where bicycles go: the pieces of path in each square, and what meets at each point
+    const note = (m, k, v) => { const l = m.get(k); l ? l.push(v) : m.set(k, [v]); };
+    for (let r = 0; r < city.roadLen.length; r++) if (city.roadBike[r] >= 32) for (let i = city.roadAt[r]; i < city.roadAt[r + 1]; i++) {
+      note(this.joins, P[i * 2] * 65536 + P[i * 2 + 1], i);
+      if (i + 1 < city.roadAt[r + 1] && city.path(r)) note(this.rides, this.square((P[i * 2] + P[i * 2 + 2]) * 0.5 * u, (P[i * 2 + 1] + P[i * 2 + 3]) * 0.5 * u), i);
     }
     for (let r = 0; r < city.roadLen.length; r++) {
       if (!WEIGHT[city.roadKind[r] & 31]) continue;
@@ -47,6 +53,8 @@ export class People {
     p.len = Math.hypot(bx - ax, bz - az) || 0.01;
     Object.assign(p, { ax, az, dx: (bx - ax) / p.len, dz: (bz - az) / p.len });
     p.ox = p.oz = 0;
+    // bicycles keep left
+    if (p.bike) { p.side = 1; p.off = w * 0.22; return; }
     if ((C.roadKind[r] & 31) > 6) {
       // a path beside a road that is drawn over it: they keep to the outside. One that crosses it is left alone
       const x = (ax + bx) / 2, z = (az + bz) / 2, q = C.road(x, z);
@@ -71,13 +79,13 @@ export class People {
     if ((p.way > 0 ? end + 1 < A[r + 1] : end > A[r]) && !this.inside(p.way > 0 ? end : end - 1)) { p.i = end; return this.leg(p); }
     const opts = [];
     let sum = 0;
-    for (const i of this.meet.get(P[end * 2] * 65536 + P[end * 2 + 1]) || [])
+    for (const i of (p.bike ? this.joins : this.meet).get(P[end * 2] * 65536 + P[end * 2 + 1]) || [])
       for (const way of [1, -1]) {
         const q = C.roadOf[i];
         if ((way > 0 ? i + 1 >= A[q + 1] : i <= A[q]) || this.inside(way > 0 ? i : i - 1)) continue;
         const [ax, az] = this.pt(i), [bx, bz] = this.pt(i + way), cos = ((bx - ax) * p.dx + (bz - az) * p.dz) / (Math.hypot(bx - ax, bz - az) || 1);
         if (cos < -0.95) continue;
-        const w = (cos + 1.1) ** 2 * WEIGHT[C.roadKind[q] & 31];
+        const w = (cos + 1.1) ** 2 * (p.bike ? 1 : WEIGHT[C.roadKind[q] & 31]);
         opts.push([i, way, w]);
         sum += w;
       }
@@ -86,7 +94,24 @@ export class People {
     if (o) [p.i, p.way] = o;
     else (p.i = end), (p.way = -p.way), (p.side = -p.side); // the end of a path: back again
     this.leg(p);
-    if (o) { const keep = p.s; p.s = Math.min(1, p.len); this.choose(p); p.s = keep; }
+    if (o && !p.bike) { const keep = p.s; p.s = Math.min(1, p.len); this.choose(p); p.s = keep; }
+  }
+  // how many of them may be on bicycles, which come on top of the people on foot
+  get cyclists() { return Math.round(this.want * 0.08); }
+  cycle(px, pz, near = 70, h = null) {
+    const R = this.random, a = h !== null && R() < 0.7 ? h - Math.PI / 2 + (R() - 0.5) * 1.6 : R() * 6.283, d = near + R() * (FAR - 15 - near), here = this.rides.get(this.square(px + Math.cos(a) * d, pz + Math.sin(a) * d));
+    if (!here) return;
+    const i = here[(R() * here.length) | 0];
+    if (this.inside(i)) return;
+    const way = R() < 0.5 ? 1 : -1, p = { bike: true, i: way > 0 ? i : i + 1, way, s: 0, side: 1, keep: 0.5, pace: 4.2 + R() * 2.6, look: R(), tall: 0.95 + R() * 0.1, v: 4, phase: R() * 6, up: 0, high: 0, over: 0, run: 0, rx: 0, rz: 0, tick: R(), onRoad: false, x: 0, z: 0, h: 0 };
+    this.leg(p);
+    p.s = p.len * R();
+    [p.x, p.z] = this.aim(p);
+    p.h = Math.atan2(p.dx, -p.dz);
+    const o = Math.hypot(p.x - px, p.z - pz);
+    if (o < near * 0.8 || o > FAR || this.city.indoors(p.x, p.z) || this.all.some(q => q.bike && Math.hypot(q.x - p.x, q.z - p.z) < 12)) return;
+    p.y = this.city.surface(p.x, p.z) + this.city.raise(p.x, p.z) * 1.2 + 0.05;
+    if (p.y >= 0.4) this.all.push(p);
   }
   spawn(px, pz, near = 70, h = null) {
     const R = this.random, a = h !== null && R() < 0.7 ? h - Math.PI / 2 + (R() - 0.5) * 1.6 : R() * 6.283, d = near + R() * (FAR - 15 - near), k = this.square(px + Math.cos(a) * d, pz + Math.sin(a) * d), here = this.by.get(k);
@@ -116,6 +141,7 @@ export class People {
   }
   fill(px, pz, near, h) {
     this.all = this.all.filter(p => { const d = Math.hypot(p.x - px, p.z - pz); return d > 6 && d < FAR; });
+    for (let i = 0; i < 300 && this.all.reduce((n, p) => n + !!p.bike, 0) < this.cyclists; i++) this.cycle(px, pz, near, h);
     for (let i = 0; i < 1500 && this.all.length < this.want; i++) this.spawn(px, pz, near, h);
   }
   // me: the player's vehicle. cars: the traffic, of which only what has been knocked loose is a danger
@@ -123,10 +149,11 @@ export class People {
     dt = Math.min(dt, 0.1);
     const C = this.city, bike = me.ride?.bike, danger = [{ x: me.x, z: me.z, h: me.h, vx: me.vx, vz: me.vz, half: me.ride?.half ?? 0.92, long: bike ? 1.05 : 2.3 }];
     for (const c of cars) if (c.loose) danger.push({ x: c.x, z: c.z, h: c.h, vx: c.vx, vz: c.vz, half: 1, long: 2.4 });
+    if (this.all.reduce((n, p) => n + !!p.bike, 0) < this.cyclists) this.cycle(me.x, me.z, 70, me.h);
     for (let n = 0; n < 6 && this.all.length < this.want; n++) this.spawn(me.x, me.z, 70, me.h);
     for (let k = this.all.length - 1; k >= 0; k--) {
       const p = this.all[k];
-      if (Math.hypot(p.x - me.x, p.z - me.z) > FAR || this.all.length > this.want + 3) { this.all.splice(k, 1); continue; }
+      if (Math.hypot(p.x - me.x, p.z - me.z) > FAR || this.all.length > this.want + this.cyclists + 3) { this.all.splice(k, 1); continue; }
       if (p.run > 0) {
         // jumping clear
         p.run -= dt;
@@ -134,30 +161,30 @@ export class People {
         if (!C.indoors(x, z)) (p.x = x), (p.z = z);
         p.high = Math.max(0, Math.sin(Math.min(1, 1 - p.run / p.leap) * Math.PI)) * 0.45;
         p.v = 0;
-        if (p.run <= 0) p.wait = 0.8 + p.look, (p.high = 0);
+        if (p.run <= 0) p.wait = p.bike ? 0.4 : 0.8 + p.look, (p.high = 0);
       } else if (p.wait > 0) {
         // looks back at whoever that was
         p.wait -= dt;
         p.v = 0;
         const to = Math.atan2(me.x - p.x, -(me.z - p.z));
-        p.h += Math.atan2(Math.sin(to - p.h), Math.cos(to - p.h)) * (1 - Math.exp(-6 * dt));
+        if (!p.bike) p.h += Math.atan2(Math.sin(to - p.h), Math.cos(to - p.h)) * (1 - Math.exp(-6 * dt));
       } else {
         let [tx, tz] = this.aim(p), dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
-        for (let n = 0; d < 1.2 && n < 8; n++) {
+        for (let n = 0; d < (p.bike ? 2.4 : 1.2) && n < 8; n++) {
           p.s += 0.5;
           if (p.s > p.len) (p.s = Math.max(0, p.s - p.len)), this.next(p);
           [tx, tz] = this.aim(p);
           (dx = tx - p.x), (dz = tz - p.z), (d = Math.hypot(dx, dz));
         }
         // a little quicker over a road
-        p.v += clamp(p.pace * (p.onRoad ? 1.35 : 1) - p.v, -3 * dt, 3 * dt);
+        p.v += clamp(p.pace * (p.onRoad && !p.bike ? 1.35 : 1) - p.v, -3 * dt, 3 * dt);
         p.x += (dx / (d || 1)) * p.v * dt;
         p.z += (dz / (d || 1)) * p.v * dt;
         const to = Math.atan2(dx, -dz);
         p.h += Math.atan2(Math.sin(to - p.h), Math.cos(to - p.h)) * (1 - Math.exp(-7 * dt));
       }
       if (p.over > 0) p.over -= dt, (p.high = Math.sin(clamp(1 - p.over / 0.8) * Math.PI) * 2.7);
-      p.phase += p.v * dt * (p.jog ? 3 : 4.4);
+      p.phase += p.v * dt * (p.bike ? 1.5 : p.jog ? 3 : 4.4);
       p.up += clamp((p.run > 0 || p.over > 0 ? 1 : p.wait > 0.5 ? 0.8 : 0) - p.up, -3 * dt, 9 * dt);
       if ((p.tick += dt) > 0.3) {
         p.tick = 0;
@@ -170,6 +197,8 @@ export class People {
       // up and down kerbs in one step
       const y = C.surface(p.x, p.z) + C.raise(p.x, p.z) * 1.2 + 0.05;
       p.y += clamp(y - p.y, -0.9 * dt, 0.9 * dt) + (Math.abs(y - p.y) > 0.3 ? y - p.y : 0);
+      // both wheels on the ground
+      if (p.bike) { const f = Math.sin(p.h) * 0.53, g = -Math.cos(p.h) * 0.53, at = s => C.surface(p.x + f * s, p.z + g * s) + C.raise(p.x + f * s, p.z + g * s) * 1.2; p.tip = (p.tip || 0) + (Math.atan2(at(1) - at(-1), 1.06) - (p.tip || 0)) * Math.min(1, 12 * dt); }
     }
   }
   flee(p, c) {
@@ -187,7 +216,7 @@ export class People {
           p.goes = s;
           p.rx = -fz * s * quick;
           p.rz = fx * s * quick;
-          p.h = Math.atan2(p.rx, -p.rz);
+          if (!p.bike) p.h = Math.atan2(p.rx, -p.rz);
         } else if (v > 9) {
           // no room on either side: right over the top
           if (t < 0.36) p.over = 0.8, (p.run = 0);

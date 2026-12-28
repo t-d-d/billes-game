@@ -34,6 +34,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/shops.js` | How each shop is dressed: its colours, front, awning and what stands outside |
 | `game/bikes.js` | The scooter, the trail bike and their rider |
 | `game/people.js`, `game/peopleview.js` | The people on foot: where they walk, how they jump clear, and what they look like |
+| `game/cycle.js` | The bicycles that some of the people ride |
 | `game/street.js` | Railings, garden walls, lamps, bus shelters, traffic lights and the viaduct |
 | `game/skate.js` | The shape of The Level's skatepark, for driving on and for drawing |
 | `game/level.js`, `game/leveldata.js` | Draws the skatepark and what stands in The Level; outlines from OpenStreetMap |
@@ -59,7 +60,7 @@ Cycle lanes and paths are real: which roads have a lane and on which side, and w
 
 Pavements stand 13 cm above the road, with the kerb lowered at crossings and where cycle paths meet the road. Where they are lowered is worked out, not taken from the map. A kerb knocks whatever you drive, harder the faster you go, but never turns it.
 
-The people are made up. They walk on the real pavements, paths, promenade and pier, and there are more of them near shops. They always jump clear, so nobody can be run over.
+The people are made up. They walk on the real pavements, paths, promenade and pier, and there are more of them near shops. They always jump clear, so nobody can be run over. A few ride bicycles, only on the cycle paths, and steer out of the way or hop over.
 
 ## Credits
 
