@@ -51,6 +51,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/londonroad.js` | The fronts of London Road and round Preston Circus, one by one: 113 buildings, their shops, heights and colours |
 | `game/kingsroad.js` | The fronts along King's Road and Grand Junction Road, from the i360 to the pier, one by one: 34 buildings |
 | `game/hotels.js`, `game/hoteldata.js` | The five biggest buildings there, drawn by hand: the Metropole, the Grand, the Brighton Centre, the Odeon and the Leonardo hotel |
+| `game/arches.js`, `game/archesdata.js` | The shops, bars and doors in the face of the sea wall between the i360 and the pier, the boats and parasols in front, and Shelter Hall |
 | `game/frontage.js` | What such a front may have besides windows and doors: ledges, wide windows, arches, gables, words and paintings |
 | `game/londonstreet.js`, `game/londondraw.js` | What stands on London Road and is painted on it: where the lamps, shelters, cycle stands and crossings are, and how they are drawn |
 | `game/fronts.js` | The fronts that were read quickly, a whole street at a time: turns a few numbers a house into the same kind of list as `facing.js`, which wins where both have one |
@@ -99,6 +100,8 @@ The sea front from the i360 to the end of Hove Lawns is made from photographs of
 London Road, from Preston Circus to St Peter's Church, is made from photographs of August 2024: 113 fronts with their shops, colours and windows, and the red lines, lamps and crossings of the street. Heights are judged by eye, to about half a metre and sometimes a metre. The fronts of Superdrug and of Dracula's House were behind scaffolding and are guessed. The wall paintings are our own patterns, and shops have their names but no logos. The new tall flats behind Preston Circus are missing.
 
 King's Road and Grand Junction Road, from the i360 to the Palace Pier, are made from photographs of August 2024: the Metropole, the Grand with its balconies, the Brighton Centre, the Odeon with its folded crown and the Leonardo hotel are drawn by hand, and 34 more fronts have their own colours, storeys, bays and shops. Heights are judged by eye, to about a metre. Four fronts between West Street and Middle Street and the Royal Albion stood behind scaffolding; they are drawn without it, and partly guessed. The backs of all of them are made up.
+
+Below, the shops, bars and arches in the sea wall are read from photographs of June 2019 and September 2025, so some names are older than others. Where each arch is, its shape and its colours are real to about two metres; what one sees through the windows is made up. Shelter Hall has its real outline.
 
 In the terraced streets of Hanover the fronts of 1,095 houses are close to real: the colour of the wall and the door, bay or flat windows and on which side, and how many storeys. They were read quickly from photographs, mostly of August 2024. On a sample of 60 that was read twice, 53 had nothing wrong. Heights are good to about half a metre, and roofs, window frames and front steps are still made up. The few that could not be seen keep the usual look.
 

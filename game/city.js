@@ -13,6 +13,7 @@ import { byHand, crescent, fences } from './crescentdata.js';
 import { garden, gate, isPavilion } from './paviliondata.js';
 import { estate, estateWalls } from './estatedata.js';
 import { hotels } from './hoteldata.js';
+import { arches } from './archesdata.js';
 import { pavGarden, pavGardenWalls } from './pavgardendata.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
@@ -257,7 +258,7 @@ export class City {
     pavGardenWalls(this);
     fronts(this);
     pierWalls(this);
-    if (this.shore) shoreLines(this);
+    if (this.shore) shoreLines(this), arches(this);
     for (const l of this.terrace?.fences ?? []) this.goneLines.add(l);
     for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);
     for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
