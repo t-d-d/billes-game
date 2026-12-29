@@ -17,6 +17,7 @@ import { landmarks } from './landmarks.js';
 import { church } from './church.js';
 import { gardens } from './steine.js';
 import { level as park } from './level.js';
+import { pavGarden } from './pavgarden.js';
 import { drawStation } from './station.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
 import { clamp } from './tilt.js';
@@ -107,6 +108,9 @@ const nearLevel = ms => { if (green === true || Math.hypot(car.x - 1680, car.z -
 // so is the station. From far off it is not drawn
 let shed = null, sheds = null;
 const nearStation = ms => { const d = Math.hypot(car.x - 1120, car.z - 160); if (shed) return void (shed.visible = d < 950); if (d > 800 || (d > 320 && greens && green !== true)) return; sheds ??= drawStation(city, scene, world.mats); const end = performance.now() + ms; do { const g = sheds.next(); if (g.done) return void (shed = g.value); } while (performance.now() < end); };
+// and the Royal Pavilion's garden
+let lawns = null, lawnsBy = null;
+const nearGarden = ms => { if (lawns) return void lawns.userData.tick(car.x, car.z); if (!city.pavGarden.has || Math.hypot(car.x - 1330, car.z - 920) > 620) return; lawnsBy ??= pavGarden(city, scene, world.mats, world.letters); const end = performance.now() + ms; do { const g = lawnsBy.next(); if (g.done) return void ((lawns = g.value), lawns.userData.tick(car.x, car.z)); } while (performance.now() < end); };
 simpler();
 car = new Car(city);
 // without the bus routes there is still a game
@@ -239,6 +243,7 @@ function go(x, z, h) {
   eye.h = car.h;
   chain = 0;
   if (Math.hypot(x - 1120, z - 160) < 320) nearStation(6000); // there is no ground there until it is made
+  if (Math.hypot(x - 1330, z - 920) < 260) nearGarden(4000);
 }
 
 // ---- gaps: how close, and how many one after another without a crash
@@ -512,6 +517,7 @@ function frame(now) {
   blots.end();
   nearLevel(4);
   nearStation(4);
+  nearGarden(3);
   world.update(car.x, car.z, 4, Math.sin(car.h) * Math.min(1, car.along / 20), -Math.cos(car.h) * Math.min(1, car.along / 20));
   // the shadows' light follows the car in whole steps of its own dots, so that edges do not crawl
   const step = 150 / sun.shadow.mapSize.x, ahead = on ? 38 : 0;
@@ -535,7 +541,7 @@ function frame(now) {
   }
   R.render(scene, cam);
 }
-export const game = (window.game = { car, city, world, traffic, people, crowd, trains, railView, eye, go, cam, R, hands: null, get level() { return level; }, get parkDone() { return green === true; }, get shed() { return shed; } });
+export const game = (window.game = { car, city, world, traffic, people, crowd, trains, railView, eye, go, cam, R, hands: null, get level() { return level; }, get parkDone() { return green === true; }, get shed() { return shed; }, get lawns() { return lawns; } });
 // the streets round the start are made before the menu shows
 for (let i = 0; i < 400 && world.update(car.x, car.z, 30); i++) if (i % 4 === 0) await wait(0);
 nearLevel(4000);

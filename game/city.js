@@ -5,6 +5,8 @@ import { steine } from './steinedata.js';
 import { steineFronts } from './steinefronts.js';
 import { byHand, crescent, fences } from './crescentdata.js';
 import { garden, gate, isPavilion } from './paviliondata.js';
+import { estate, estateWalls } from './estatedata.js';
+import { pavGarden, pavGardenWalls } from './pavgardendata.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
@@ -153,6 +155,8 @@ export class City {
     this.mapTrees ??= this.treeKind.length;
     this.level();
     crescent(this);
+    estate(this);
+    pavGarden(this);
     station(this);
     pierMap(this);
     const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),
@@ -231,6 +235,8 @@ export class City {
     facing(this);
     steineFronts(this);
     fences(this);
+    estateWalls(this);
+    pavGardenWalls(this);
     fronts(this);
     pierWalls(this);
     for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Pen } from './chunks.js';
 import { col } from './paint.js';
 import { pavilion } from './pavilion.js';
+import { estate } from './estate.js';
 import { pier } from './palacepier.js';
 
 export function landmarks(city, scene) {
@@ -37,6 +38,7 @@ export function landmarks(city, scene) {
     out.pod = t => (pod.position.y = y + 72 - 62 * Math.cos(t / 14));
   }
   pavilion(city, scene);
+  estate(city, scene);
   if (city.places.dome) { // the Brighton Dome, beside the Pavilion's garden
     const [x, z] = city.places.dome, h = city.floor(x, z) + 9;
     turned(x, h, z, [[14, 0], [14, 4], [14.6, 4.4], [13, 8], [9.5, 12], [5, 14.6], [1.5, 15.6], [1.5, 17.5], [0, 19]], [col('#8fa39a'), col('#7d938a')], 28);

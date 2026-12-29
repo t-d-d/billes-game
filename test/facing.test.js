@@ -7,7 +7,7 @@ import { FACING, FLINT, SCREEN, behind } from '../game/facing.js';
 const city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))]))), u = 1 / city.unit;
 
 test('every front round The Level is found on the map, once', () => {
-  const own = [...city.own].filter(([, f]) => !f.swept);
+  const own = [...city.own].filter(([b, f]) => !f.swept && !city.pavGarden.south.has(b));
   assert.equal(own.length, FACING.length);
   for (const [b, f] of own) {
     assert.ok(Math.abs(city.buildTall[b] / 2 - f.high) <= 0.25, `${b}`);

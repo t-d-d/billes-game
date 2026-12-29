@@ -6,8 +6,8 @@ import { Car } from '../game/car.js';
 
 const city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))]))), [X, Z] = city.places.pavilion;
 
-test('the Royal Pavilion and the India Gate are drawn by hand, and the Brighton Dome is not', () => {
-  const mine = [...city.byHand].filter(b => !city.steine.hand.has(b)).filter(b => { const i = city.buildAt[b] * 2; return Math.hypot(city.buildPts[i] / city.unit - X, city.buildPts[i + 1] / city.unit - Z) < 85; });
+test('the Royal Pavilion and the India Gate are drawn by hand, and only one of them is the Pavilion', () => {
+  const others = new Set([...Object.values(city.estate), ...city.pavGarden.hand, ...city.steine.hand]), mine = [...city.byHand].filter(b => !others.has(b)).filter(b => { const i = city.buildAt[b] * 2; return Math.hypot(city.buildPts[i] / city.unit - X, city.buildPts[i + 1] / city.unit - Z) < 85; });
   assert.equal(mine.length, 2);
   assert.equal(mine.filter(b => city.looks[city.buildLook[b] & 15] === 'pavilion').length, 1);
 });

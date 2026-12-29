@@ -59,6 +59,8 @@ A computer has no tilt sensor, so use the keys there.
 | `game/railview.js`, `game/trainview.js` | Draw the tracks, small stations, tunnel mouths and footbridges, and the trains |
 | `game/landmarks.js` | The i360, the Clock Tower, the West Pier and the roof of the Brighton Dome |
 | `game/pavilion.js`, `game/paviliondata.js` | The Royal Pavilion and the India Gate: their shape, from near and from far away, and what the map has to know about them |
+| `game/estate.js`, `game/estatedata.js` | The North Gate, Brighton Museum, the Dome, the Corn Exchange and the theatre on New Road, on the north side of the Pavilion's garden |
+| `game/pavgarden.js`, `game/pavgardendata.js` | The Pavilion's garden: paths, railings, beds, trees, lamps, seats, the pond, the café and the statues |
 | `game/church.js`, `game/churchdata.js` | St Peter's Church: the tower, nave, sandstone end and low hall; where it stands, and which building on the map it takes the place of |
 | `game/steine.js`, `game/steinedata.js` | The gardens from Old Steine to St Peter's Church: the Victoria Fountain, war memorial, Mazda Fountain, obelisk, café, kiosks, planting, lamps and benches; where they stand and what stops a vehicle |
 | `game/steinefronts.js` | The 182 fronts along both sides of those gardens, one by one |
@@ -97,6 +99,8 @@ The bus routes, their numbers, where they go and most of their stops are real, f
 Cycle lanes and paths are real: which roads have a lane and on which side, and which paths bicycles share with people. A path can be up to 5.5 m from its real place, because some of our roads are wider than the real ones, and its corners are rounded. Where it goes over a road it has white squares, whether or not the real one has.
 
 The Royal Pavilion is made by hand from photographs. Its domes, tent roofs and minarets stand to about a metre of where they do in reality, and its lawn front is close to the real one. The roofs, the chimneys and the south end are simpler than the real ones.
+
+The Pavilion's garden and the buildings on its north side are made by hand too. The paths, the pond and most trees are where the map has them, and the North Gate stands to about a metre of its real height. Which plant grows where, the exact places of lamps, seats and café tables, and the kinds of many trees are guesses from photographs. The backs of the houses on the south side are only roughly like the real ones.
 
 Pavements stand 13 cm above the road, with the kerb lowered at crossings and where cycle paths meet the road. Where they are lowered is worked out, not taken from the map. A kerb knocks whatever you drive, harder the faster you go, but never turns it.
 
