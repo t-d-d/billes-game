@@ -41,6 +41,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/gardens.js` | The gardens of The Level: the fountain and its water, arch bridges, huts, stone columns, café, flower beds, signs and the way in to the playground |
 | `game/plaza.js` | The floor of the fountain, the caps over its jets and the long benches |
 | `game/edgedata.js` | Where those things stand, for the car and the tests |
+| `game/facing.js` | The fronts of the houses and shops round The Level, one by one, and the flint wall |
 | `game/edges.js` | Along the park's edges: iron railings, benches, bins, bicycle stands and lockers, a flag and a hedge |
 | `game/playground.js` | The playground: floors, tower, slides, playhouse, logs, benches, shrubs and grasses |
 | `game/entrance.js` | The entrance from St Peter's Place: the arch, curved walls, lodge and café |

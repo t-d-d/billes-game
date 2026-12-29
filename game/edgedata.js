@@ -58,7 +58,7 @@ export function edgePosts(C) {
 export function worn(C) {
   const o = [], u = 1 / C.unit;
   for (let i = C.bigTrees; i < C.trees.length; i += 2) {
-    const x = C.trees[i] * u, z = C.trees[i + 1] * u, r = Math.min(2.6, (C.road(x, z, 8)?.d ?? 9) - 0.2);
+    const x = C.trees[i] * u, z = C.trees[i + 1] * u, r = Math.min(2.6, (C.road(x, z, 8)?.d ?? 9) - 0.2, Math.abs(within(PIT, x, z)) - 0.5);
     if (r > 0.8 && x > 1570 && x < 1850 && z > -96 && z < 215) o.push([x, z, r]);
   }
   return o;

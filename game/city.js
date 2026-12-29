@@ -1,4 +1,5 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
+import { SCREEN, behind, facing, flint } from './facing.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
@@ -202,6 +203,7 @@ export class City {
     // the railings behind the round path, on both sides of the second gate into the playground
     for (const q of RAILS) for (let i = 0; i + 1 < q.length; i++) this.barriers.push([...doorway(...q[i]), ...doorway(...q[i + 1]), 0.05]);
     pub(this);
+    facing(this);
     for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);
     for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
     // Bille: these young trees on the lawn beside the flag are not there in real life. Moved off the map, so that every other tree stays the same
@@ -228,6 +230,7 @@ export class City {
         if (i + 1 < this.lineAt[l + 1]) this.lineChunks.add(i, Math.min(L[i * 2], L[i * 2 + 2]) * u, Math.min(L[i * 2 + 1], L[i * 2 + 3]) * u, Math.max(L[i * 2], L[i * 2 + 2]) * u, Math.max(L[i * 2 + 1], L[i * 2 + 3]) * u);
       }
     this.lineChunks.done();
+    this.flint = flint(this);
     this.thingChunks = bins(CHUNK);
     for (let i = 0; i < this.thingKind.length; i++) this.thingChunks.add(i, this.things[i * 2] * u, this.things[i * 2 + 1] * u, this.things[i * 2] * u, this.things[i * 2 + 1] * u);
     this.thingChunks.done();
@@ -299,6 +302,7 @@ export class City {
     // trees stand close behind the wall along Union Road, but not in it nor in the drive
     for (let i = keep.length - 2; i >= 0; i -= 2) { const X = keep[i] * u - 1757.2855, Z = keep[i + 1] * u + 93.48025, b = X * 0.9886 + Z * 0.1507, a = Z * 0.9886 - X * 0.1507; if (Math.abs(b) < 100 && ((a > -2.4 && a < 6) || (Math.abs(b) < 3.6 && a > -17 && a < 6))) keep.splice(i, 2); }
     for (let b = WALLED[1] + 5, i = 0; b < WALLED[2] - 1; b += 12.5, i++) if (Math.abs(b) > 4.5) big.push(roadside(b + mix(i * 7, 10) / 5, -3.2 - mix(i * 3, 5) / 2.5));
+    for (const q of SCREEN) keep.push(...behind(...q).map(v => Math.round(v * this.unit)));
     this.bigTrees = keep.length;
     this.trees = Int16Array.from([...keep, ...big.flat().map(v => Math.round(v * this.unit))]);
     // the other paths in the park are of grey-brown grit. The walk along the hedges is wide, and those over the grass are narrower

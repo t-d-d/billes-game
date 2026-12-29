@@ -4,6 +4,7 @@ import { arch, span } from './bridge.js';
 import { rail } from './house.js';
 
 const SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#6d8449'), WOOD = col('#8b7359'), STONE = col('#cfc8b8'), LEAF = col('#a6b480'), GREY = col('#a29d92'), IRON = col('#5b6467'), WHITE = col('#e6e4dc');
+const FRAME = col('#cdbf9d'), FLINTS = ['#5e6166', '#6d7074', '#54575c'].map(col);
 const WALL = ['#b98a72', '#d9d3c6', '#a56a52', '#e6e1d6', '#9b9588'].map(col);
 
 // a low flat bar along the top of a wall, a little wider than it
@@ -67,6 +68,17 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
         // a crash barrier: a steel band on short posts
         for (const [a, b, o] of [[0.44, 0.58, 0.07], [0.58, 0.63, 0.03], [0.63, 0.77, 0.07]]) band(a, b, o);
         for (let t = 0, n = Math.max(1, Math.round(l / parts / 2.4)); t < n; t++) post(t / n, 0.09, 0.7, STEEL);
+        continue;
+      }
+      if (C.lineOf[i] === C.flint) {
+        // flints in two rows of panels, between piers and bands of pale brick, a stone along the top, and bushes behind that look over it
+        const h = 1.6, side = C.inLevel(mx + nx * 30, mz + nz * 30) || nx * -0.79 + nz * -0.61 > 0 ? 1 : -1, m = Math.max(1, Math.round((l / parts) / 2.5));
+        slab(0.3, 0.3, h, FRAME), cope(S, ex - x0, ez - z0, fx - x0, fz - z0, y0 + h, y1 + h, nx, nz, 0.21, 0.1, STONE);
+        for (let j = 0; j < m; j++) for (const [low, high] of [[0.16, 0.78], [0.94, 1.36]]) for (let r = 0, k = Math.round((high - low) / 0.105); r < k; r++) {
+          const V = (t, h) => [ex + (fx - ex) * t - x0 + nx * 0.158 * side, y0 + (y1 - y0) * t + h, ez + (fz - ez) * t - z0 + nz * 0.158 * side], cut = r % 3 ? 0.17 : 0.11, t0 = (j + cut) / m, t1 = (j + 1 - cut) / m, a = low + ((high - low) * r) / k, b = a + (high - low) / k - 0.018, v = [V(t1, a), V(t0, a), V(t0, b), V(t1, b)];
+          S.quad(...(side > 0 ? v : v.reverse()), FLINTS[mix(i * 5 + j * 3 + r * 7, 3)]);
+        }
+        for (const [o, up] of [[0.75, 0.5], [1.7, 1.3]]) leafy(F, S, ex - x0 - nx * o * side, ez - z0 - nz * o * side, fx - x0 - nx * o * side, fz - z0 - nz * o * side, y0, y1, nx, nz, 0.6, h + up + mix(i + q * 3, 5) / 9, HEDGE, i * 8 + q);
         continue;
       }
       if (kind === 1 && !C.inLevel(mx, mz)) {
