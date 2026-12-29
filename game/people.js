@@ -41,7 +41,7 @@ export class People {
     let b = this.closed.get(i);
     if (b === undefined) {
       const [ax, az] = this.pt(i), [bx, bz] = this.pt(i + 1), n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4) + 1;
-      b = false;
+      b = !!this.city.rail?.shut.has(i); // a path that would run over the rails
       for (let k = 0; k <= n && !b; k++) b = this.city.indoors(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
       this.closed.set(i, b);
     }
@@ -197,8 +197,9 @@ export class People {
           [tx, tz] = this.aim(p);
           (dx = tx - p.x), (dz = tz - p.z), (d = Math.hypot(dx, dz));
         }
-        // a little quicker over a road
-        p.v += clamp(p.pace * (p.onRoad && !p.bike ? 1.35 : 1) - p.v, -3 * dt, 3 * dt);
+        // a little quicker over a road, and no further than the gates of a railway
+        if (C.rail?.hold(p.x, p.z, dx / (d || 1), dz / (d || 1)) < 0.4) p.v = 0;
+        else p.v += clamp(p.pace * (p.onRoad && !p.bike ? 1.35 : 1) - p.v, -3 * dt, 3 * dt);
         p.x += (dx / (d || 1)) * p.v * dt;
         p.z += (dz / (d || 1)) * p.v * dt;
         const to = Math.atan2(dx, -dz);

@@ -10,6 +10,7 @@ import { scooterModel, dirtModel } from './bikes.js';
 import { Parked } from './parked.js';
 import { People } from './people.js';
 import { PeopleView } from './peopleview.js';
+import { TrainView } from './trainview.js';
 import { Blots } from './shade.js';
 import { MOUNT, fov } from './roof.js';
 import { landmarks } from './landmarks.js';
@@ -19,7 +20,7 @@ import { sky, sea, SUN, HAZE } from './sky.js';
 import { clamp } from './tilt.js';
 import { set, save, askTilt, tiltWorks, tilt, rest, read, landscape } from './input.js';
 import { scr, fit, place } from './screen.js';
-import { startSound, engine, thump, splash, beep, mute, quiet } from './sound.js';
+import { startSound, engine, rumble, thump, splash, beep, mute, quiet } from './sound.js';
 
 const $ = id => document.getElementById(id), body = document.body, state = s => (body.dataset.state = s), at = () => body.dataset.state;
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -89,7 +90,7 @@ let city, world, car, traffic, view, show, tick, people, crowd;
 const eye = { mode: 0, h: 0, x: 0, y: 0, z: 0, shake: 0, lean: 0, dive: 0, tilt: 0, nose: 0 };
 state('load');
 try {
-  city = await fetchCity(import.meta.resolve('data/city.bin'), p => ($('load').firstElementChild.style.width = p * 90 + '%'));
+  city = await fetchCity(import.meta.resolve('data/city.bin'), p => ($('load').firstElementChild.style.width = p * 90 + '%'), import.meta.resolve('data/railway.bin'));
 } catch (e) {
   $('tag').textContent = typeof DecompressionStream === 'undefined' ? 'This browser is too old for the game. Update the phone, or try another browser.' : 'The map did not load. Check the connection and open the page again.';
   throw e;
@@ -109,6 +110,9 @@ const parked = new Parked(city);
 traffic = new Traffic(city, 64, Math.random, await fetch(import.meta.resolve('data/buses.json')).then(r => (r.ok ? r.json() : [])).catch(() => []), parked);
 view = new TrafficView(scene, city);
 const blots = new Blots(scene);
+const trains = city.rail.trains, railView = new TrainView(scene, city.rail);
+trains.time = Math.random() * 900;
+trains.update(0);
 people = new People(city, CROWD());
 crowd = new PeopleView(scene);
 const garage = {}, MODELS = { car: carModel, scooter: scooterModel, dirt: dirtModel };
@@ -147,6 +151,12 @@ const SC = 0.22, sheet = document.createElement('canvas');
     g.stroke();
   }
 }
+// the railways: dark, with pale dashes along the middle
+{
+  const g = sheet.getContext('2d');
+  for (const [w, c, dash] of [[7, '#4d5157', []], [3, '#f4f2ea', [16, 16]]]) for (const p of city.rail.tracks) { g.lineWidth = w; g.strokeStyle = c; g.setLineDash(dash); g.beginPath(); for (const [x, , z] of p) g.lineTo(x, z); g.stroke(); }
+  g.setLineDash([]);
+}
 const mini = $('mini').getContext('2d');
 function drawMini() {
   const g = mini, s = 260, k = 0.42 / SC / (1 + Math.abs(car.along) / 90);
@@ -159,6 +169,9 @@ function drawMini() {
   g.drawImage(sheet, -(car.x - city.x0) * SC, -(car.z - city.z0) * SC);
   g.fillStyle = '#c2413a';
   for (const c of traffic.cars) g.fillRect((c.x - car.x) * SC - 1.2, (c.z - car.z) * SC - 1.2, 2.4, 2.4);
+  // trains: a blue line as long as they are
+  g.strokeStyle = '#1b5fa8', g.lineWidth = 2.4;
+  for (const n of trains.now) { g.beginPath(); for (let i = 0; i < n.coaches; i++) { const c = trains.coach(n, i, {}); g.lineTo((c.x + c.dx * 9 - car.x) * SC, (c.z + c.dz * 9 - car.z) * SC), g.lineTo((c.x - c.dx * 9 - car.x) * SC, (c.z - c.dz * 9 - car.z) * SC); } g.stroke(); }
   g.restore();
   g.fillStyle = '#0b4f8f';
   g.strokeStyle = '#fff';
@@ -448,17 +461,19 @@ function frame(now) {
   if (at() === 'map') return;
   t += dt;
   const on = at() === 'drive';
+  trains.update(dt, on ? car : null);
+  railView.update(cam.position.x, cam.position.z, t);
   if (on) {
     const i = game.hands ? game.hands() : read(dt);
     car.braking = i.brake;
     car.update(dt, i);
     traffic.update(dt, car, people.all);
     people.update(dt, car, traffic.cars);
-    if (traffic.hit > 2 || car.bump > 3) {
-      const h = Math.max(traffic.hit, car.bump);
+    if (traffic.hit > 2 || car.bump > 3 || trains.hit > 2) {
+      const h = Math.max(traffic.hit, car.bump, trains.hit);
       thump(h);
       eye.shake = Math.min(0.5, h * 0.02);
-      if (traffic.hit > 2 || car.bump > 5) chain = 0;
+      if (traffic.hit > 2 || trains.hit > 2 || car.bump > 5) chain = 0;
       if (h > 6) navigator.vibrate?.(60);
     }
     if (car.jolt > 0.1) {
@@ -470,6 +485,7 @@ function frame(now) {
     else if (car.wet) say('Splash!');
   }
   engine(on ? car : { along: 0, gas: 0, slip: 0 }, dt);
+  rumble(on ? trains.loud : 0, trains.bell, t);
   pose(dt);
   look(dt);
   if (now > gapOff) $('gap').classList.remove('on');
@@ -515,7 +531,7 @@ function frame(now) {
   }
   R.render(scene, cam);
 }
-export const game = (window.game = { car, city, world, traffic, people, crowd, eye, go, cam, R, hands: null, get level() { return level; }, get parkDone() { return green === true; }, get shed() { return shed; } });
+export const game = (window.game = { car, city, world, traffic, people, crowd, trains, railView, eye, go, cam, R, hands: null, get level() { return level; }, get parkDone() { return green === true; }, get shed() { return shed; } });
 // the streets round the start are made before the menu shows
 for (let i = 0; i < 400 && world.update(car.x, car.z, 30); i++) if (i % 4 === 0) await wait(0);
 nearLevel(4000);

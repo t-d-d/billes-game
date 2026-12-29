@@ -2,7 +2,7 @@
 
 | Files | From | Licence |
 | --- | --- | --- |
-| `city.bin`, `buses.json` | OpenStreetMap contributors and Overture Maps | see the README |
+| `city.bin`, `buses.json`, `railway.bin` | OpenStreetMap contributors and Overture Maps | see the README |
 | the trees in `city.bin` (`treeKind`, and part of `trees`) | Brighton & Hove City Council, public map server, "Tree Risk Zones" | none stated, see the README |
 | `walls/brick.webp` | "Brick 4" by Rob Tuytel, polyhaven.com/a/brick_4 | CC0 1.0 |
 | `walls/detail.webp` | "Painted Plaster 017" by ambientCG (Lennart Demes), ambientcg.com/view?id=PaintedPlaster017; "Bark Brown 02" from Poly Haven, polyhaven.com/a/bark_brown_02 | CC0 1.0 |

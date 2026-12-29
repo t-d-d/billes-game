@@ -288,6 +288,7 @@ export class Traffic {
         }
         for (const p of people) if (p.onRoad && Math.abs(p.x - c.x) < 40 && Math.abs(p.z - c.z) < 40) look(p.x, p.z, 1);
         if (me.vx * c.dx + me.vz * c.dz > -3) look(me.x, me.z, 4.6);
+        if (this.city.rail) room = Math.min(room, this.city.rail.hold(c.x + (c.dx * size.long) / 2, c.z + (c.dz * size.long) / 2, c.dx, c.dz) + 2.5);
         if ((c.tick -= dt) <= 0) (c.tick = 0.1), this.extend(c), this.plan(c);
         let pull = 0, swing = 0.16, side = c.signal;
         if (c.bus) {
@@ -311,7 +312,7 @@ export class Traffic {
         const v = Math.min(c.limit, c.safe, ease, Math.max(0, (room - 3) * 0.7)), dv = clamp(v - c.v, -9 * dt, 2.5 * dt);
         c.brake = dv < -1.5 * dt || c.v < 0.2 ? 1 : 0;
         c.v = Math.max(0, c.v + dv);
-        c.wait = c.v < 0.4 && !c.stands && !c.done ? c.wait + dt : 0;
+        c.wait = c.v < 0.4 && !c.stands && !c.done && !this.city.rail?.gates.some(g => g.shut && Math.hypot(g.x - c.x, g.z - c.z) < 90) ? c.wait + dt : 0;
         c.push = c.wait > (c.signal ? 7 : 2.5) ? 3 : c.push - dt;
         c.s += c.v * dt;
         c.shift += clamp(pull - c.shift, -swing * c.v * dt, swing * c.v * dt);

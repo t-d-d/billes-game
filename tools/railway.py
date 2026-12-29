@@ -284,6 +284,14 @@ while todo:
     for j, l in links[i]:
         if -v - l * .07 > more.get(j, .02): more[j] = -v - l * .07; heapq.heappush(todo, (v + l * .07, j))
 for i, v in more.items(): moved[i] -= v
+# two streets side by side go down together
+pair = cKDTree(where).query_pairs(14, output_type='ndarray')
+pair = np.concatenate([pair, pair[:, ::-1]])
+pair = pair[moved[pair[:, 0]] < -.3]
+apart = np.maximum(0, np.hypot(*(where[pair[:, 0]] - where[pair[:, 1]]).T) - 6) * .1
+for _ in range(6):
+    v = moved[pair[:, 0]] + apart
+    np.minimum.at(moved, pair[:, 1], np.where((v < 0) & (moved[pair[:, 1]] < .1), v, moved[pair[:, 1]]))
 print(f'at most {max(more.values()):.1f} m more under bridges')
 
 decks, mouths, keep = [], [], []
@@ -326,6 +334,7 @@ for how, up, ids, ps in groups:
                 a, b, lo, hi = (a, b, more, more + hi - lo) if side > 0 else (b, a, more, more + hi - lo)
                 mouths.append([*a, *b, road_level(a) + 1.1, road_level(b) + 1.1, h - 1.2, lo, hi, h + 4.25, 0])
 # the ends of the tunnels
+hills = []
 tips = [(np.array(g.coords[i]), unit(np.subtract(g.coords[j], g.coords[i]))) for g in dark for i, j in ((0, 1), (-1, -2)) if MAP.buffer(-60).contains(shapely.Point(g.coords[i])) and any(o.distance(shapely.Point(g.coords[i])) < .1 for o in open_)]
 while tips:
     p, u = tips[0]
@@ -333,13 +342,14 @@ while tips:
     tips = [t for t in tips if not any(t is s for s in same)]
     v = np.array([-u[1], u[0]])
     s, t = [(q - p) @ u for q, _ in same], [(q - p) @ v for q, _ in same]
-    o = p + u * (max(s) - 0) - u * 2.2  # a little out of the hill
+    o = p + u * (max(s) - 0) - u * 4.4  # a little out of the hill
     h, lo, hi = rail_at(o), min(t) - 2.7, max(t) + 2.7
     more = min(15, max(4, (ground(o + v * (lo + hi) / 2) - h) * 1.1))
     a, b = o + v * (lo - more), o + v * (hi + more)
     top = max(h + 6.6, h + min(9, ground(p + u * 2) - h + .8))
-    mouths.append([*b, *a, top, top, h - 1.2, more, more + hi - lo, h + 5.3, 1])
-    keep.append(shapely.LineString([o + u * 2, o + u * 60]).buffer(1).union(shapely.Polygon([o + v * (lo - 2) + u * 2, o + v * (hi + 2) + u * 2, o + v * (hi + 2) + u * 40, o + v * (lo - 2) + u * 40])))
+    mouths.append([*a, *b, top, top, h - 1.2, more, more + hi - lo, h + 5.3, 1])
+    hills.append((o + v * (lo + hi) / 2, u, v, (hi - lo) / 2 + 5, top))
+    keep.append(shapely.LineString([o + u * 4, o + u * 60]).buffer(1).union(shapely.Polygon([o + v * (lo - 2) + u * 4, o + v * (hi + 2) + u * 4, o + v * (hi + 2) + u * 40, o + v * (lo - 2) + u * 40])))
 print(len(decks), 'bridges,', len(mouths), 'mouths')
 
 # ---- the ground: every 2 m, in the squares of 8 m that change
@@ -347,7 +357,7 @@ print(len(decks), 'bridges,', len(mouths), 'mouths')
 free = [q for g in open_ for q in many(g.difference(on_viaduct), 'LineString')]
 dots = np.concatenate([points(g, 2) for g in free])
 tops, near = np.array([rail_at(p) for p in dots]), cKDTree(dots)
-reach = shapely.union_all([bed.buffer(45), *[shapely.Point(p).buffer(14) for p, d in zip(where, moved) if abs(d) > .05]])
+reach = shapely.union_all([bed.buffer(45), *[shapely.Point(o).buffer(90) for o, *_ in hills], *[shapely.Point(p).buffer(20) for p, d in zip(where, moved) if abs(d) > .05]])
 shapely.prepare(reach)
 ci, cj = (a.ravel() for a in np.meshgrid(np.arange(NX - 1), np.arange(NZ - 1)))
 ok = shapely.contains_xy(reach, X0 + ci * 8 + 4, Z0 + cj * 8 + 4) & (ci > 0) & (cj > 0) & (ci < NX - 2) & (cj < NZ - 2)
@@ -361,14 +371,17 @@ half, sort, change = np.array([w for _, w, _ in info]), np.array([k for *_, k in
 d, i = roads.query(P, k=16, distance_upper_bound=60)
 i = np.minimum(i, len(half) - 1)
 edge = d - half[i]
-one, pick = np.arange(len(P)), edge.argmin(1)
-up, e = np.where(np.isfinite(edge[one, pick]), change[i[one, pick]], 0), np.maximum(0, edge[one, pick] - GAP)
+one, pick, edge_ = np.arange(len(P)), edge.argmin(1), edge.min(1)
+# where streets meet each has a say, the nearer the more
+say = np.where(np.isfinite(edge), np.exp(-np.maximum(edge, 0) / .7) / (np.minimum(d, 99) + 2) ** 2, 0)
+up, e = np.where(say.sum(1) > 1e-12, (say * change[i]).sum(1) / np.maximum(say.sum(1), 1e-12), 0), np.maximum(0, edge[one, pick] - GAP)
 now = was + np.sign(up) * np.maximum(0, np.abs(up) - np.where(np.isfinite(e), e, 99) * .8)
 hold = np.where(sort[i] < 8, edge, 99).min(1) < GAP
 for g in keep: hold |= shapely.contains_xy(g, P[:, 0], P[:, 1])
 houses = [g.buffer(1.5) for g in map(shapely.Polygon, np.split(A['buildPts'].reshape(-1, 2) / U, np.cumsum(A['buildLen'])[:-1])) if wide_area.contains(g.centroid) and reach.intersects(g.centroid) and g.buffer(0).intersection(bed).area < 2 and not any(q.intersects(g) for q, *_ in platforms)]
 q = shapely.STRtree(houses).query(shapely.points(P), 'within')[0]
 home = np.zeros(len(P), bool); home[q] = True
+home &= edge_ >= 1.2  # not where a street runs along its wall
 d, i = near.query(P)
 d = np.sqrt(np.maximum(0, d * d - .3))
 lvl, away = tops[i] - DEEP, np.maximum(0, d - BED)
@@ -381,7 +394,27 @@ for g, main, _ in platforms:
     use = (d[s] > 3.6) & (dp < away[s])
     lvl[s[use]], away[s[use]], flat[s[use & (dp < .1)]] = top[use], dp[use], 2
 new = np.where(hold | home, now, np.clip(now, lvl - away * BANK, lvl + away * CUT))
+# between tracks it is nearly flat
+yard_ = bed.buffer(15).buffer(-15.5); shapely.prepare(yard_)
+flat_ = shapely.contains_xy(yard_, P[:, 0], P[:, 1]) & ~hold & ~home
+new = np.where(flat_, np.clip(new, lvl - away * .3, lvl + away * .06), new)
 new = np.where(home & ~hold, was, new)
+# above a tunnel's mouth the hill slopes back from the wall
+for o, u, v, w, top in hills:
+    s, t = (P - o) @ u, np.abs((P - o) @ v)
+    lim = np.where((s > 1) & (s < 60) & (t < 60), top - 1 + np.maximum(0, np.maximum(s - 4, 0) + np.maximum(t - w, 0) * .8) * .8, 1e9)
+    new = np.where(home, new, np.minimum(new, lim))
+# between the two walls that a bridge rests on it is as low as the street
+spots_ = cKDTree(where)
+for ax, az, bx, bz, w, _ in decks:
+    u, l = unit((bx - ax, bz - az)), math.dist((ax, az), (bx, bz))
+    s, t = (P - (ax, az)) @ u, np.abs((P - (ax, az)) @ np.array([-u[1], u[0]]))
+    i = np.where((s > -1.2) & (s < l + 1.2) & (t < w + 5) & ~home)[0]
+    k = spots_.query(P[i], k=6)[1]
+    street_ = (floor(where[k, 0], where[k, 1]) + moved[k]).mean(1)
+    new[i] = np.minimum(new[i], street_ + np.maximum(0, t[i] - w - 2) * .4)
+# the edge of all that stays as it was, so that there is no crack
+new = np.where(np.bincount(back.ravel(), minlength=len(P)) < np.where((P % 8 == 0).all(1), 4, np.where((P % 8 == 0).any(1), 2, 1)), was, new)
 inside = shapely.contains_xy(station.buffer(.3), P[:, 0], P[:, 1])
 new, flat = np.where(inside, was, new), np.where(hold | home | inside, 0, flat)
 delta = np.round((new - was) * 50).astype(int)

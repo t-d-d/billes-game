@@ -7,6 +7,8 @@ import { wallMaterial, DETAIL } from './walls.js';
 import { house } from './house.js';
 import { Letters } from './signs.js';
 import { street } from './street.js';
+import { span } from './bridge.js';
+import { railway, GRAVEL, BANK, CUT } from './railview.js';
 import { Marks } from './marks.js';
 import { tree } from './trees.js';
 import { SUN } from './sky.js';
@@ -135,7 +137,7 @@ export class World {
     this.city = city;
     this.scene = scene;
     this.live = new Map();
-    this.letters = new Letters(city.signs.map(s => s[4]));
+    this.letters = new Letters([...city.signs.map(s => s[4]), ...(city.rail?.names || [])]);
     this.marks = new Marks(city);
     this.job = null;
     this.reach = 3.4;
@@ -218,7 +220,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       };
     group.position.set(x0, 0, z0);
     // ground
-    const G = new Pen(true), ix = [], holes = [], steps = [];
+    const G = new Pen(true), ix = [], holes = [], steps = [], dug = [];
     const gi = ci * n, gj = cj * n, hi = (i, j) => C.high[Math.min(C.nz - 1, Math.max(0, j)) * C.nx + Math.min(C.nx - 1, Math.max(0, i))];
     for (let j = 0; j <= n; j++)
       for (let i = 0; i <= n; i++) {
@@ -228,6 +230,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         if (i < n && j < n && C.skate.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([C.skate, i, j, kind, nx / l, (2 * cell) / l, nz / l]);
         else if (i < n && j < n && C.station.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([C.station, i, j, kind, nx / l, (2 * cell) / l, nz / l]);
         else if (i < n && j < n && C.pit.cuts(x0 + i * cell, z0 + j * cell, cell)) steps.push([i, j, kind, nx / l, (2 * cell) / l, nz / l]);
+        else if (i < n && j < n && C.rail?.at(x0 + i * cell, z0 + j * cell)) dug.push([i, j, C.rail.at(x0 + i * cell, z0 + j * cell)]);
         else if (i < n && j < n) {
           const q = j * (n + 1) + i;
           ix.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2);
@@ -238,7 +241,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const z = cell / 8, q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const X = i * cell + p * z, Z = j * cell + q * z; return [X, Z, -gone.edge(X + x0, Z + z0)]; }), o = [];
       q.forEach((v, k) => { const w = q[(k + 1) % 4]; if (v[2] > 0) o.push(v); if (v[2] > 0 !== w[2] > 0) { const t = v[2] / (v[2] - w[2]); o.push(v.map((c, h) => c + (w[h] - c) * t)); } });
       const at = G.n;
-      for (const v of o) G.v(v[0], C.ground0(v[0] + x0, v[1] + z0), v[1], ...m, turf(C, kind, v[0] + x0, v[1] + z0), 0.97, v[0] / 8, v[1] / 8);
+      for (const v of o) G.v(v[0], C.ground0(v[0] + x0, v[1] + z0) + (C.rail ? C.rail.delta(v[0] + x0, v[1] + z0) : 0), v[1], ...m, turf(C, kind, v[0] + x0, v[1] + z0), 0.97, v[0] / 8, v[1] / 8);
       for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
     }
     // the hollow in The Level: small squares again, and along its edge each side of the line has its own height
@@ -252,6 +255,18 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
       }
     }
+    // cuttings and banks for the railway: squares of 2 m, but one of 8 m where it is as flat as that
+    for (const [i, j, no] of dug) {
+      const at = G.n, X = i * cell, Z = j * cell, high = [], sorts = C.rail.sort.subarray((no - 1) * 25, no * 25), y = (x, z) => C.floor(x + x0, z + z0);
+      for (let b = 0; b < 5; b++) for (let a = 0; a < 5; a++) high.push(y(X + a * 2, Z + b * 2));
+      const even = !C.rail.rough(no), by = even ? 4 : 1;
+      for (let b = 0; b < 5; b += by) for (let a = 0; a < 5; a += by) {
+        const px = X + a * 2, pz = Z + b * 2, q = b * 5 + a, nx = (y(px - 1, pz) - y(px + 1, pz)) / 2, nz = (y(px, pz - 1) - y(px, pz + 1)) / 2, l = Math.hypot(nx, 1, nz), kind = C.cover[Math.min(C.nz - 1, gj + j + (b > 2)) * C.nx + Math.min(C.nx - 1, gi + i + (a > 2))], steep = l > 1.75;
+        G.v(px, high[q], pz, nx / l, 1 / l, nz / l, sorts[q] || C.rail.under(px + x0, pz + z0) ? GRAVEL : steep ? CUT : l > 1.08 ? BANK : turf(C, kind, px + x0, pz + z0), 0.96, px / 8, pz / 8);
+      }
+      const w = 4 / by;
+      for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) { const q = at + b * (w + 1) + a; if (!even) { const h = b * 5 + a, v = [high[h], high[h + 1], high[h + 5], high[h + 6]]; if (Math.max(...v) - Math.min(...v) > 1 && C.rail.hole(X + a * 2 + 1 + x0, Z + b * 2 + 1 + z0)) continue; } ix.push(q, q + w + 1, q + 1, q + 1, q + w + 1, q + w + 2); }
+    }
     add(G, this.mats.ground, ix);
     yield;
     // roads: flat strips just above the ground, cut into lengths of up to 8 m to follow it
@@ -262,6 +277,11 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       // down a slope in The Level it goes in short lengths
       if (whole && l > 1.2 && C.pit.cuts((ax + bx) / 2 - l / 2, (az + bz) / 2 - l / 2, l)) {
         for (let i = 0, m = Math.ceil(l); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, 6, kind, mid, false);
+        return;
+      }
+      // the same where the ground is cut or banked for the railway
+      if (whole && l > 2.5 && C.rail?.bumpy((ax + bx) / 2, (az + bz) / 2, l / 2)) {
+        for (let i = 0, m = Math.ceil(l / 2); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, Math.max(parts, Math.min(6, Math.ceil(w / 1.8))), kind, mid, false);
         return;
       }
       const n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l;
@@ -382,6 +402,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     };
     let c = 0;
     for (const i of C.roadChunks.in(k)) {
+      if (C.rail?.shut.has(i)) continue; // a path that would run over the rails
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, one = C.roadKind[r] & 32, w = C.roadWide[r] / 10, first = i === C.roadAt[r], last = i + 2 === C.roadAt[r + 1];
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.path(r) ? 4 : 8)));
       const car = kind < C.drive, walk = C.walks[r], color = C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
@@ -497,6 +518,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.floor(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
     });
     yield* street(C, k, x0, z0, pens, R, this.light);
+    if (C.rail) yield* railway(C, k, x0, z0, pens, R, this.light, span);
     add(W, this.mats.wall, null, true);
     add(R, this.mats.road);
     add(F, this.mats.leaf, null, true);

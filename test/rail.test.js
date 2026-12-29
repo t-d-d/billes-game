@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync as read } from 'node:fs';
 import { City, unpack } from '../game/city.js';
+import { Traffic } from '../game/traffic.js';
 import { Trains, ROUND, COACH, WIDE } from '../game/rail.js';
 
+const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const open = f => unpack(new Blob([read(new URL('../data/' + f, import.meta.url))]));
 const city = new City(await open('city.bin'), await open('railway.bin')), rail = city.rail;
 const o = [0, 0, 0], tracksAt = (x, z, dx, dz, half) => {
@@ -80,4 +82,21 @@ test('the car stands on a platform, and its side stops it from the track', () =>
   assert.equal(hits, 1);
   rail.stop(x, z, 1, y + 0.1, () => hits++);
   assert.equal(hits, 1);
+});
+test('cars wait at the level crossing until the train is through', () => {
+  const T = rail.trains, g = rail.gates[0], traffic = new Traffic(city, 40, seeded(3)), me = { x: g.x + g.ux * 60, z: g.z + g.uz * 60, h: 0, y: 0, vx: 0, vz: 0, along: 0 };
+  T.time = 20;
+  traffic.fill(me.x, me.z, 20, 0);
+  let crossed = 0, waited = 0;
+  for (let t = 0; t < 400; t += 0.1) {
+    T.update(0.1);
+    traffic.update(0.1, me);
+    for (const c of traffic.cars) {
+      const a = (c.x - g.x) * g.ux + (c.z - g.z) * g.uz, b = Math.abs((c.z - g.z) * g.ux - (c.x - g.x) * g.uz);
+      if (b > g.road || Math.abs(a) > 60) continue;
+      if (Math.abs(a) < g.half - 2) { crossed++; assert.ok(!(T.now.some(n => Array.from({ length: n.coaches }, (_, i) => T.coach(n, i)).some(k => Math.abs((c.x - k.x) * k.dx + (c.z - k.z) * k.dz) < 11 && Math.abs((c.x - k.x) * k.dz - (c.z - k.z) * k.dx) < 2))), `a train meets a car at ${t} s`); }
+      else if (g.down > 0.9 && c.v < 0.2) waited++;
+    }
+  }
+  assert.ok(crossed > 0 && waited > 0, `${crossed} over, ${waited} waiting`);
 });

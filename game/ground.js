@@ -55,7 +55,7 @@ export const GRIT = grit();
 
 // sorts of surface, for the road mesh. The other numbers of a tag: how far from the middle of the road in eighths of a
 // metre (128 is the middle), half the road's width in eighths, and paving stones along
-export const TAR = 0, LANES = 1, EDGED = 2, PAINT = 3, SLABS = 4, APRON = 5, PLAIN = 6, PATH = 7, DRAIN = 8, COVER = 9, BIKE = 10, APART = 11, CYCLE = 12, RING = 13, SHARED = 14;
+export const TAR = 0, LANES = 1, EDGED = 2, PAINT = 3, SLABS = 4, APRON = 5, PLAIN = 6, PATH = 7, DRAIN = 8, COVER = 9, BIKE = 10, APART = 11, CYCLE = 12, RING = 13, SHARED = 14, RAILWAY = 15; // along a railway the last number is in metres
 
 export function roadMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: GRIT });
@@ -121,7 +121,14 @@ if (k < 2.5) {
   }
 } else if (k < 7.5) c = vColor * (.45 + 1.1 * near1.r) * (.55 + blot * .7);
 else if (k < 8.5) c = vec3(.045) * (.5 + near1.r) * (.25 + 1.6 * step(.45, fract(vCell.w * 7.))) * step(.02, abs(lat));
-else if (k > 12.5) {
+else if (k > 14.5) {
+  // a railway: grey stones with rust on them, a sleeper every 0.65 m, and a dirty line down the middle. From far away the sleepers fade
+  float a = vCell.w / .65, f = fwidth(a), s = clamp((.2 - abs(fract(a) - .5)) / max(f, .02) + .5, 0., 1.);
+  s = mix(s, .4, smoothstep(.3, 1., f)) * smoothstep(1.3, 1.24, al);
+  vec3 stones = vec3(.3, .27, .235) * (.15 + 1.75 * near1.r) * (.6 + blot * .75);
+  c = mix(stones, vec3(.36, .34, .31) * (.6 + .7 * near1.r) * (.8 + .4 * luck(vec2(floor(a), 3.))), s * .85);
+  c *= 1. - .35 * exp(-pow(lat / .3, 2.)) * (.5 + blot) - .3 * exp(-pow((al - .75) / .16, 2.));
+} else if (k > 12.5) {
   // one wide path for bicycles and people: tarmac with a single white line down the middle
   c = mix(mix(tar * 1.9 + .035, vec3(.155, .155, .16) * (.7 + .6 * wide.r), .72), vec3(.56, .55, .52) * (.75 + .5 * near1.r), (k > 13.5 ? 0. : 1.) * line(lat - .25, .11) * smoothstep(.1, .45, near1.r * .5 + wide.g * .55) * .95);
   c *= 1. - .4 * smoothstep(.35, .0, mid - al);

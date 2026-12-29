@@ -1,6 +1,6 @@
 // What stands along the streets: railings, garden walls, hedges, lamps with lights between them, bus shelters, traffic lights, groynes and bridges.
 import { col, mix } from './paint.js';
-import { arch, span } from './bridge.js';
+import { arch } from './bridge.js';
 import { rail } from './house.js';
 
 const SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#6d8449'), WOOD = col('#8b7359'), STONE = col('#cfc8b8'), LEAF = col('#a6b480'), GREY = col('#a29d92'), IRON = col('#5b6467'), WHITE = col('#e6e4dc');
@@ -31,18 +31,17 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
     const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), kind = C.lineKind[C.lineOf[i]];
     if (l < 0.1 || C.goneLines.has(C.lineOf[i]) || C.greenLines.has(C.lineOf[i])) continue; // drawn by corner.js
     if (kind > 4) {
-      const L = C.lineOf[i], mx = (ax + bx) / 2 - x0, mz = (az + bz) / 2 - z0, first = i === C.lineAt[L];
-      if (mx < 0 || mz < 0 || mx >= 256 || mz >= 256 || (kind === 6 && !first)) continue;
-      const floor = (x, z) => C.floor(x + x0, z + z0), a = [ax - x0, az - z0], b = [bx - x0, bz - z0];
-      if (kind === 5) arch({ W, S }, floor, a, b, C.high5[L], light, first, i + 2 === C.lineAt[L + 1]);
-      else span({ W, S }, floor, a, b, Math.hypot(P[i * 2 + 4] * u - bx, P[i * 2 + 5] * u - bz), floor((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) + 6.1);
+      // a viaduct for trains. The other bridges come from railview.js
+      const mx = (ax + bx) / 2 - x0, mz = (az + bz) / 2 - z0, high = C.rail?.tops.get(C.lineOf[i]), n = i - C.lineAt[C.lineOf[i]];
+      if (!high || mx < 0 || mz < 0 || mx >= 256 || mz >= 256) continue;
+      arch({ W, S }, (x, z) => C.floor(x + x0, z + z0), [ax - x0, az - z0], [bx - x0, bz - z0], high[n], high[n + 1], light);
       yield;
       continue;
     }
     const parts = Math.ceil(l / 9);
     for (let q = 0; q < parts; q++) {
       const [ex, ez, fx, fz] = [q / parts, (q + 1) / parts].flatMap(t => [ax + (bx - ax) * t, az + (bz - az) * t]), mx = (ex + fx) / 2, mz = (ez + fz) / 2;
-      if (mx < x0 || mz < z0 || mx >= x0 + 256 || mz >= z0 + 256 || C.skate.inside(mx, mz) || C.bridgeWall(mx, mz)) continue;
+      if (mx < x0 || mz < z0 || mx >= x0 + 256 || mz >= z0 + 256 || C.skate.inside(mx, mz) || C.bridgeWall(mx, mz) || (C.rail?.near(mx, mz, 9) && [0, 0.25, 0.5, 0.75, 1].some(t => C.rail.covers(ex + (fx - ex) * t, ez + (fz - ez) * t)))) continue;
       const y0 = y(ex, ez), y1 = y(fx, fz), nx = (fz - ez) / Math.hypot(fx - ex, fz - ez), nz = -(fx - ex) / Math.hypot(fx - ex, fz - ez);
       if (kind === 0) { rail(F, ex - x0, ez - z0, fx - x0, fz - z0, y0 + 0.05, y1 + 0.05, 1.2, SEA, 0.255, 0.49, 5); continue; }
       const metal = C.metal.get(C.lineOf[i]);

@@ -1,6 +1,6 @@
 // All sound is made here from waves and noise. Nothing is downloaded.
 import { clamp } from './tilt.js';
-let A = null, out, eng, wind, tyre, muted = false;
+let A = null, out, eng, wind, tyre, train, muted = false;
 
 export function startSound() {
   if (A) return void A.resume?.();
@@ -26,6 +26,7 @@ export function startSound() {
   };
   wind = hiss('bandpass', 500, 0.6);
   tyre = hiss('bandpass', 1500, 5);
+  train = hiss('lowpass', 260, 0.8);
   const g = A.createGain(), low = A.createBiquadFilter();
   low.type = 'lowpass';
   g.gain.value = 0;
@@ -65,6 +66,14 @@ export function engine(car, dt) {
   tyre.g.gain.setTargetAtTime(car.air ? 0 : car.on === 'shingle' ? clamp(v / 15) * 0.5 : clamp((car.slip - 2.5) / 7) * 0.3, t, 0.05);
   tyre.b.frequency.setTargetAtTime(car.on === 'shingle' ? 700 : 1400 + car.slip * 40, t, 0.05);
 }
+// a train going by: 0 far away, 1 right beside it. near: how close a level crossing that is shutting is, which rings
+let rang = 0;
+export function rumble(loud, near = 0, t = 0) {
+  if (!A || A.state !== 'running') return;
+  train.g.gain.setTargetAtTime(loud * loud * 0.9, A.currentTime, 0.15);
+  train.b.frequency.setTargetAtTime(180 + loud * 420, A.currentTime, 0.2);
+  if (near > 0.05 && Math.abs(t - rang) > 0.42) (rang = t), beep(Math.round(t / 0.42) % 2 ? 740 : 620, 0.3, near * 0.12);
+}
 export function thump(hard) {
   if (!A || hard < 1.5) return;
   const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(), t = A.currentTime;
@@ -87,11 +96,11 @@ export function splash(hard) {
   s.connect(b).connect(g).connect(out);
   s.start(t, Math.random()), s.stop(t + 0.45);
 }
-export function beep(f, long = 0.15) {
+export function beep(f, long = 0.15, loud = 0.25) {
   if (!A) return;
   const o = A.createOscillator(), g = A.createGain(), t = A.currentTime;
   o.frequency.value = f;
-  g.gain.setValueAtTime(0.25, t);
+  g.gain.setValueAtTime(loud, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + long);
   o.connect(g).connect(out);
   o.start();

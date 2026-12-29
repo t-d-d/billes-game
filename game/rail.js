@@ -73,13 +73,25 @@ export class Rail {
   }
   // the number of the changed square that starts here, or 0
   at(x, z) { return this.square[Math.round((z - this.city.z0) / 8) * this.nx + Math.round((x - this.city.x0) / 8)] || 0; }
+  // is the ground in changed square no. n more than two flat triangles?
+  rough(n) {
+    const k = (this.even ??= new Uint8Array(this.sort.length / 25 + 1));
+    if (!k[n]) {
+      const o = (n - 1) * 25, R = this.rise, S = this.sort, a = R[o], b = R[o + 4], c = R[o + 20], d = R[o + 24];
+      k[n] = 1;
+      for (let q = 0; q < 25 && k[n] === 1; q++) { const u = (q % 5) / 4, v = ((q / 5) | 0) / 4; if (S[o + q] !== S[o] || Math.abs(R[o + q] - (u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v))) > 2) k[n] = 2; }
+    }
+    return k[n] === 2;
+  }
+  // the same for the square that a place is in, and for those within r of it
+  bumpy(x, z, r) { const C = this.city; for (const i of [-r, 0, r]) for (const j of [-r, 0, r]) { const n = this.square[(((z + j - C.z0) / 8) | 0) * this.nx + (((x + i - C.x0) / 8) | 0)]; if (n && this.rough(n)) return true; } return false; }
   // what one stands on: stones beside the rails, a platform, or a bridge for somebody who is already as high as that. f: the ground
   stand(x, z, f, from) {
     const C = this.city, a = (x - C.x0) / 8, b = (z - C.z0) / 8, k = (b | 0) * this.nx + (a | 0), l = this.above.get(k);
     if (this.square[k]) f += this.read(x, z, true);
     if (l) for (const { platform: p, span: s } of l) {
       if (p) { const y = this.top(p, x, z); if (y > f && from > y + 0.45 && within(p.ring, x, z)) f = y; }
-      else if (from < 1e8) { const t = (x - s.a[0]) * s.dx + (z - s.a[1]) * s.dz, y = s.y0 + (s.y1 - s.y0) * clamp(t / s.long) + 0.1; if (from > y - 0.6 && y > f && t > -0.8 && t < s.long + 0.8 && Math.abs((z - s.a[1]) * s.dx - (x - s.a[0]) * s.dz) < s.half) f = y; }
+      else if (from < 1e8) { const t = (x - s.a[0]) * s.dx + (z - s.a[1]) * s.dz, y = s.y0 + (s.y1 - s.y0) * clamp(t / s.long) + 0.1; if (from > y - 0.6 && y > f && t > -3.3 && t < s.long + 3.3 && Math.abs((z - s.a[1]) * s.dx - (x - s.a[0]) * s.dz) < s.half) f = y; }
     }
     return f;
   }
@@ -99,6 +111,23 @@ export class Rail {
       if (near * s < r) hit((nx / near) * s, (nz / near) * s, Math.min(r - near * s, 0.3));
     }
   }
+  // how far it is to the line where one waits for a level crossing that is shutting, for whoever is at x, z and goes along dx, dz
+  hold(x, z, dx, dz) {
+    for (const g of this.gates) {
+      if (!g.shut || Math.abs(x - g.x) > 90 || Math.abs(z - g.z) > 90) continue;
+      const to = dx * g.ux + dz * g.uz, a = ((x - g.x) * g.ux + (z - g.z) * g.uz) * Math.sign(to), b = Math.abs((z - g.z) * g.ux - (x - g.x) * g.uz), far = -a - g.half - 3.2;
+      if (Math.abs(to) > 0.6 && b < g.road + 4 && far > -1.2) return Math.max(0, far);
+    }
+    return 99;
+  }
+  // is this under or right beside a bridge over a street? No grass there
+  under(x, z) { return this.spans.some(s => { if (s.arch || Math.abs(x - s.a[0]) > 90 || Math.abs(z - s.a[1]) > 90) return false; const t = (x - s.a[0]) * s.dx + (z - s.a[1]) * s.dz; return t > -4 && t < s.long + 4 && Math.abs((z - s.a[1]) * s.dx - (x - s.a[0]) * s.dz) < s.half + 4; }); }
+  // is this in the opening of a tunnel, where the ground would stand like a wall across the line?
+  hole(x, z) {
+    return this.mouths.some(([ax, az, bx, bz, , , , lo, hi]) => { if (Math.abs(x - ax) > 80 || Math.abs(z - az) > 80) return false; const l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, t = (x - ax) * dx + (z - az) * dz, o = (x - ax) * dz - (z - az) * dx; return t > lo - 0.6 && t < hi + 0.6 && o > -0.6 && o < 7; });
+  }
+  // is there a platform here, or a track? No fence stands there
+  covers(x, z) { return this.near(x, z, 1.9) || !!this.above.get((((z - this.city.z0) / 8) | 0) * this.nx + (((x - this.city.x0) / 8) | 0))?.some(v => v.platform && within(v.platform.ring, x, z)); }
   // is a track closer than r?
   near(x, z, r) {
     for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const a of this.reach.get(this.cell(x + i * r, z + j * r)) || []) {
@@ -209,7 +238,7 @@ export class Trains {
     this.time = (this.time ?? 0) + dt;
     this.now = this.when(this.time);
     this.hit = 0;
-    this.loud = 0;
+    this.loud = this.bell = 0;
     const o = {};
     for (const g of this.rail.gates) {
       // down when a train is about 11 seconds away, up when the last coach is through
@@ -221,6 +250,7 @@ export class Trains {
       g.shut = shut ? g.shut + dt : 0;
       g.down = clamp(g.down + (g.shut > 3 ? dt : -dt) / 4);
       for (const a of g.arms) a[5] = g.down > 0.7 ? -1e9 : 1e9;
+      if (me && shut) this.bell = Math.max(this.bell, clamp(1 - Math.hypot(me.x - g.x, me.z - g.z) / 120));
     }
     if (!me) return;
     for (const t of [...this.now, ...this.idle]) {
