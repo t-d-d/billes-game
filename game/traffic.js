@@ -52,7 +52,7 @@ export class Traffic {
     if (c.bus) return this.busLeg(c);
     const [ax, az] = this.pt(c.i), [bx, bz] = this.pt(c.i + c.way), len = Math.hypot(bx - ax, bz - az) || 0.01;
     const r = this.city.roadOf[c.i], w = this.city.roadWide[r] / 10, kind = this.city.roadKind[r] & 31, one = this.city.roadKind[r] & 32;
-    const lanes = this.lanes(kind, w, one, this.lined(r, w, c.way));
+    const lanes = this.city.preston?.mid.get(r)?.lanes ?? this.lanes(kind, w, one, this.lined(r, w, c.way));
     return { ax, az, bx, bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, lanes, off: lanes[c.lane] ?? lanes[0], kerb: 0, one, m: 0, limit: (kind < 2 ? 15.5 : kind < 4 ? 13 : 9) * c.mood };
   }
   // how far left of the middle: by the kerb, and on wide roads by the middle too

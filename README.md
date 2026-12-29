@@ -54,6 +54,8 @@ A computer has no tilt sensor, so use the keys there.
 | `game/arches.js`, `game/archesdata.js` | The shops, bars and doors in the face of the sea wall between the i360 and the pier, the boats and parasols in front, and Shelter Hall |
 | `game/frontage.js` | What such a front may have besides windows and doors: ledges, wide windows, arches, gables, words and paintings |
 | `game/londonstreet.js`, `game/londondraw.js` | What stands on London Road and is painted on it: where the lamps, shelters, cycle stands and crossings are, and how they are drawn |
+| `game/prestonroad.js` | The fronts of Preston Road from Preston Circus to the park, one by one: 100 buildings, their shops, garden walls and steps, and the tall flats behind the circus |
+| `game/prestonstreet.js`, `game/prestondraw.js` | What stands on Preston Road and is painted on it: red and yellow lines, parking bays with cars, lamps, bollards, planters and hire bicycles, and how they are drawn |
 | `game/fronts.js` | The fronts that were read quickly, a whole street at a time: turns a few numbers a house into the same kind of list as `facing.js`, which wins where both have one |
 | `game/crescent.js`, `game/crescentdata.js` | Hanover Crescent: its wall, gates, lodges, parking bays and front gardens; where they stand and what stops a vehicle |
 | `game/station.js`, `game/stationdata.js` | Brighton station, inside and out: its floor, walls, roof, platforms and ways in; where they stand and what stops a vehicle |

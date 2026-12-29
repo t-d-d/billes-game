@@ -72,6 +72,7 @@ const DISH = col('#7b7f82'), STEEL = col('#8f9498'), PIPE = cols('#23272a', '#d9
 // what it sells: a number from shops.js]
 export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look, shop, tall, ground, signs = [], own = null, x = 0, z = 0 }) {
   if (own?.back) return setBack(arguments[0], arguments[1]);
+  if (own?.parts) return parted(arguments[0], arguments[1]);
   const N = p.length, color = own ? paintOf(own.color) : WALLS[look][mix(b * 31 + 7, WALLS[look].length)], seed = mix(b, 251), ONE = own?.swept && look !== 'brick' ? PAINTED : SINGLE, BARE = look === 'brick' ? CELL.brickwork : CELL.blank;
   let area = 0;
   const L = p.map((a, i) => { const q = p[(i + 1) % N]; area += (a[0] * q[1] - q[0] * a[1]) / 2; return Math.hypot(q[0] - a[0], q[1] - a[1]); });
@@ -147,7 +148,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       const n1 = mineToo && (O ?? own).lower ? (O ?? own).lower[0] : 0, mid = base + (own?.low ?? high * n1), u0 = W.tag[3] >= SINGLE && l < 1.4 ? 0.2 : 0, u1 = u0 ? 0.8 : bays || 1;
       // where the doors have a place of their own the picture's ground floor, which has some too, is left out
       const up = mineToo && (own.doors || own.lower) && bays ? 1 : 0, over = n1 ? 0 : up, tag = W.tag;
-      if (n1) (W.tag = tag[3] === SINGLE ? tag : [STYLE.terrace, floors + up, seed, PLAIN]), face(W, ...a, ...q, base, mid, u0, u1, up, n1 + up, paintOf((O ?? own).lower[1])), (W.tag = tag);
+      if (n1) (W.tag = own.bareLow ? [...CELL.blank, seed, ONE] : tag[3] === SINGLE ? tag : [STYLE.terrace, floors + up, seed, PLAIN]), face(W, ...a, ...q, base, mid, u0, u1, up, n1 + up, paintOf((O ?? own).lower[1])), (W.tag = tag);
       if (over) W.tag = [tag[0], floors + 1, seed, PLAIN];
       face(W, ...a, ...q, n1 ? mid : base, top, u0, u1, n1 + over, floors + over, color, n1 ? 1 : 0.8);
     }
@@ -259,6 +260,11 @@ function setBack(pens, o) {
   (moved[i] = back(a)), (moved[j] = back(q));
   house(pens, { ...o, p: [a, q, back(q), back(a)], side: [1, 0, 2, 0], ground: [ground[i], ground[j], y, y], lo: Math.min(o.lo, y), look: 'terrace', signs: signs.filter(s => s[1] === i).map(s => [s[0], 0, ...s.slice(2)]), own: { shop, shops, tidy, swept, slabs, color: own.color, high: own.low, low: own.low, floors: 1, cols: 0, flat: 1, main: 0, party: [2] } });
   house(pens, { ...o, p: moved, shop: false, signs: signs.filter(s => s[1] !== i), own: { ...own, back: 0, slabs: own.upper, shop: null, shops: null, cols: own.cols ?? 0 } });
+}
+// one outline on the map that is really a few buildings of different heights: each has its own corners, in metres on the map, and its own words
+function parted(pens, o) {
+  const { own, ground, signs, x, z } = o, X = x - o.p[0][0], Z = z - o.p[0][1], i = own.main, y = Math.min(ground[i], ground[(i + 1) % ground.length]);
+  for (const q of own.parts) { const p = q.p.map(v => [v[0] - X, v[1] - Z]); house(pens, { ...o, p, side: q.side, ground: p.map(() => y), signs: [], x: q.p[0][0], z: q.p[0][1], look: q.look ?? own.look, own: { ...own, parts: null, ...q } }); }
 }
 const kept = new Map(), paintOf = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h));
 

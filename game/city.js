@@ -8,6 +8,8 @@ import { hoveFronts } from './hovefronts.js';
 import { londonRoad } from './londonroad.js';
 import { marineParade } from './marineparade.js';
 import { kingsRoad } from './kingsroad.js';
+import { prestonRoad, prestonWide } from './prestonroad.js';
+import { prestonStreet } from './prestonstreet.js';
 import { londonStreet } from './londonstreet.js';
 import { byHand, crescent, fences } from './crescentdata.js';
 import { garden, gate, isPavilion } from './paviliondata.js';
@@ -165,6 +167,7 @@ export class City {
     this.treeKind ??= new Uint8Array(this.trees.length / 2);
     this.mapTrees ??= this.treeKind.length;
     this.level();
+    prestonWide(this);
     crescent(this);
     estate(this);
     hotels(this);
@@ -249,6 +252,7 @@ export class City {
     facing(this);
     steineFronts(this);
     londonRoad(this);
+    prestonRoad(this);
     marineParade(this);
     this.kingsLeft = kingsRoad(this);
     hove(this);
@@ -275,6 +279,7 @@ export class City {
     for (const q of edgePosts(this)) this.post(...q);
     for (const [x, z] of this.indiaGate?.corners || []) this.post(x, z, 0.6);
     londonStreet(this);
+    prestonStreet(this);
     this.lampChunks = bins(CHUNK);
     for (let i = 0; i < this.lamps.length; i += 2) this.lampChunks.add(i, this.lamps[i] * u, this.lamps[i + 1] * u, this.lamps[i] * u, this.lamps[i + 1] * u);
     this.lampChunks.done();

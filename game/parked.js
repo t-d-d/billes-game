@@ -48,8 +48,8 @@ export class Parked {
         l.push({ x, z, h: Math.atan2(dx, -dz) + (s > 0 ? 0 : Math.PI) + (mix(id + 2, 100) - 50) / 1500, sort, tint: mix(id + 3, 1000) / 1000, y: (C.surface(x, z) + C.surface(x - dz * s, z + dx * s)) / 2, gone: false });
       }
     }
-    // those in the bays of Hanover Crescent
-    for (const c of C.bays || []) if (B.cell(c.x, c.z) === k) l.push({ ...c, y: C.surface(c.x, c.z), gone: false });
+    // those in the bays of Hanover Crescent and Preston Road
+    for (const c of [...(C.bays || []), ...(C.preston?.cars || [])]) if (B.cell(c.x, c.z) === k) l.push({ ...c, y: C.surface(c.x, c.z), gone: false });
     this.known.set(k, l);
     if (this.known.size > 90) this.known.delete(this.known.keys().next().value);
     return l;

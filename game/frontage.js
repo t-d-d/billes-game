@@ -3,6 +3,7 @@
 // the right as you face it; heights are metres above the pavement. londonroad.js uses them.
 import { col, mix } from './paint.js';
 import { CELL, SINGLE } from './walls.js';
+import { gaps } from './prestonroad.js';
 
 const kept = new Map(), C = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h));
 export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top, seed, color }) {
@@ -30,6 +31,47 @@ export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top
   };
   (O.slabs || []).forEach(([f0, f1, y0, y1, o, c]) => block(f0 * l, f1 * l, base + y0, base + y1, o, c ? C(c) : color));
   (O.glass || []).forEach(([f0, f1, y0, y1, nx = 1, ny = 1, frame = '#e9e7e0', o = 0.03], i) => { if (o > 0.1) block(f0 * l - 0.12, f1 * l + 0.12, base + y0 - 0.15, base + y1 + 0.15, o - 0.01, C(frame)); glass(f0 * l, f1 * l, base + y0, base + y1, nx, ny, frame, o, i); });
+  // a box anywhere in front of the wall or in its roof: along, how far out, how high
+  const box = (t0, t1, o0, o1, y0, y1, c, k = 1) => {
+    flat(t0, t1, y0, y1, o1, c, k), flat(t1, t0, y0, y1, o0, c, k * 0.9), S.quad(P(t1, o0, y0), P(t1, o1, y0), P(t1, o1, y1), P(t1, o0, y1), c, k * 0.86), S.quad(P(t0, o1, y0), P(t0, o0, y0), P(t0, o0, y1), P(t0, o1, y1), c, k * 0.86);
+    S.quad(P(t1, o1, y1), P(t0, o1, y1), P(t0, o0, y1), P(t1, o0, y1), c, k * 1.05);
+  };
+  // the same with its top drawn in, and no hard edges
+  const bush = (t0, t1, o0, o1, y0, y1, c) => {
+    const s = Math.min(0.3, (o1 - o0) * 0.25), m = y0 + (y1 - y0) * 0.7, lo = [[t1, o1], [t0, o1], [t0, o0], [t1, o0]], hi = [[t1 - s, o1 - s], [t0 + s, o1 - s], [t0 + s, o0 + s], [t1 - s, o0 + s]];
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; S.quad(P(...lo[i], y0), P(...lo[j], y0), P(...lo[j], m), P(...lo[i], m), c, 0.85), S.quad(P(...lo[i], m), P(...lo[j], m), P(...hi[j], y1), P(...hi[i], y1), c, 0.95); }
+    S.quad(...hi.map(v => P(...v, y1)), c, 1.05);
+  };
+  // a door up some steps, with a handrail on each side: [along, how high, the door's colour]
+  for (const [f, h, c] of O.stairs || []) {
+    const t = Math.max(0.75, Math.min(l - 0.75, f * l)), n = Math.max(2, Math.round(h / 0.19)), stone = C('#d6d1c4'), y = base + h, iron = C('#22262a');
+    block(t - 0.55, t + 0.55, y, y + 2.55, 0.05, C('#ecebe5')), block(t - 0.43, t + 0.43, y, y + 2.05, 0.08, C(c)), block(t - 0.4, t + 0.4, y + 2.12, y + 2.42, 0.07, C('#2b3942'));
+    for (let i = 0; i < n; i++) { const e = i ? 0.45 + i * 0.26 : 0; box(t - 0.62, t + 0.62, e, 0.71 + i * 0.26, base - 0.1, y - (h * i) / n, stone, i % 2 ? 0.94 : 1); }
+    const far = 0.45 + n * 0.26, at = (e, o) => { const v = P(t + e, o, 0); return [v[0], v[2]]; };
+    for (const e of [-0.6, 0.6]) rail(F, ...at(e, 0.1), ...at(e, far), y, base + 0.1, 0.85, iron, 0.012, 0.245, 3.2);
+  }
+  // a low wall along the pavement with a pier each side of the way in: [how far out, how high, colour, 'iron' for railings on it, [ways in]]
+  if (O.plot) {
+    const [o, h, c, iron, ways] = O.plot, k = C(c), cap = C('#cfc9ba'), cut = gaps(l, ways), pier = t => { const u = Math.max(0.2, Math.min(l - 0.2, t)), y = base + h + (iron ? 0.75 : 0.35); box(u - 0.19, u + 0.19, o - 0.19, o + 0.19, base - 0.1, y, k), box(u - 0.24, u + 0.24, o - 0.24, o + 0.24, y, y + 0.1, cap); };
+    for (const [t0, t1] of cut) {
+      box(t0, t1, o - 0.11, o + 0.11, base - 0.1, base + h, k), box(t0, t1, o - 0.15, o + 0.15, base + h, base + h + 0.07, cap);
+      if (iron) { const u = P(t0, o, 0), v = P(t1, o, 0); rail(F, u[0], u[2], v[0], v[2], base + h + 0.05, base + h + 0.05, 0.7, C('#22262a'), 0.012, 0.245, 3.2); }
+      if (t0 > 0.5) pier(t0 + 0.1);
+      if (t1 < l - 0.5) pier(t1 - 0.1);
+    }
+    box(0, 0.16, 0, o, base - 0.1, base + h, k);
+  }
+  // a hedge: [from, to, how far out, how deep, how high]
+  for (const [f0, f1, o, deep, h] of O.hedge || []) for (let i = 0, t0 = f0 * l, t1 = f1 * l, m = Math.max(1, Math.round((t1 - t0) / 1.3)); i < m; i++) { const id = mix(seed + i * 7, 11) / 11, a = t0 + ((t1 - t0) * i) / m; bush(a - 0.1, a + (t1 - t0) / m + 0.1, o - deep * (0.45 + id * 0.1), o + deep * (0.4 + id * 0.15), base - 0.1, base + h * (0.8 + id * 0.35), C(id > 0.5 ? '#5d7f3e' : '#668a46')); }
+  // small rooms that stand out of the roof: [along, how wide, colour]
+  for (const [f, w, c = '#e9e7e0'] of O.dormers || []) {
+    const t = f * l, k = C(c), lead = C('#74777b'), y0 = top + 0.6, y1 = top + 1.95, o = -0.85, back = -2.75;
+    flat(t - w / 2, t + w / 2, y0 - 0.1, y1, o, k), glass(t - w / 2 + 0.15, t + w / 2 - 0.15, y0 + 0.12, y1 - 0.12, w > 1.8 ? 3 : 2, 1, '#e9e7e0', o + 0.03, 5);
+    for (const s of [-1, 1]) { const q = [P(t + (s * w) / 2, o, y0 - 0.1), P(t + (s * w) / 2, o, y1), P(t + (s * w) / 2, back, y1)]; S.tri(...q, k, 0.8), S.tri(...q.reverse(), k, 0.8); }
+    const e = w / 2 + 0.12, ridge = y1 + 0.55, R = C(O.roof ?? '#5b5d63');
+    S.tri(P(t + w / 2, o, y1), P(t - w / 2, o, y1), P(t, o, ridge - 0.05), k);
+    for (const s of [-1, 1]) { const q = [P(t + s * e, o + 0.15, y1 - 0.05), P(t, o + 0.15, ridge), P(t, back - 0.7, ridge), P(t + s * e, back, y1 - 0.05)]; S.quad(...(s > 0 ? q : [...q].reverse()), R), S.quad(...(s > 0 ? [...q].reverse() : q), R, 0.6); }
+  }
   // columns that stand half out of the wall, with a foot and a wider top: [along, from, to, how thick]
   for (const [f, y0, y1, r, c] of O.columns || []) {
     const t = f * l, k = c ? C(c) : color, p = [[-1, 0.02], [-0.62, 0.8], [0, 1.1], [0.62, 0.8], [1, 0.02]];
@@ -47,6 +89,7 @@ export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top
     const t0 = f0 * l, t1 = f1 * l, y = base + y0, solid = kind[0] === '#', q = [[t0, 0], [t0, o], [t1, o], [t1, 0]].map(([t, e]) => { const v = P(t, e, y); return [v[0], v[2]]; });
     block(t0, t1, y - 0.16, solid ? y + 0.95 : y, o, C(solid ? kind : O.deck ?? '#ecebe5'));
     if (kind === 'iron') for (let i = 0; i < 3; i++) rail(F, ...q[i], ...q[i + 1], y, y, 1.02, C('#22262a'), 0.012, 0.245, 3.2);
+    if (kind === 'steel') for (let i = 0; i < 3; i++) for (const [e0, e1] of [[0.12, 0.28], [0.36, 0.52], [0.6, 0.76], [0.9, 1]]) { const c = C('#8d9193'), [u, v] = [q[i], q[i + 1]]; S.quad([v[0], y + e0, v[1]], [u[0], y + e0, u[1]], [u[0], y + e1, u[1]], [v[0], y + e1, v[1]], c), S.quad([u[0], y + e0, u[1]], [v[0], y + e0, v[1]], [v[0], y + e1, v[1]], [u[0], y + e1, u[1]], c, 0.7); }
     if (kind === 'glass') flat(t0, t1, y + 0.05, y + 1, o, C('#9db6bd')), flat(t0, t1, y + 1, y + 1.06, o, C('#e4e6e6'));
     if (hood) {
       const h = C(hood), f = [P(t1, o + 0.12, y + up - 0.35), P(t0, o + 0.12, y + up - 0.35), P(t0, 0, y + up + 0.2), P(t1, 0, y + up + 0.2)], n = Math.max(1, Math.round((t1 - t0) / 2.6));

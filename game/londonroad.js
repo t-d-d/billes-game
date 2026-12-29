@@ -163,17 +163,19 @@ export const LONDON = [
 
 // finds them on the map, gives each its height, its kind and the names on its boards. The walls between two houses are drawn, because the one next
 // door may be lower or further back
-export function londonRoad(C) {
-  const u = 1 / C.unit, left = LONDON.slice(), B = C.buildPts, near = [];
+export function londonRoad(C) { return placeFronts(C, LONDON, [1180, 1560, -370, 230], 2); }
+// box: only buildings that begin in here, west, east, north, south. swept: a number that tells one street's list from another's
+export function placeFronts(C, list, box, swept) {
+  const u = 1 / C.unit, left = list.slice(), B = C.buildPts, near = [];
   for (let b = 0; b < C.buildLen.length; b++) {
     const s = C.buildAt[b], e = C.buildAt[b + 1], x0 = B[s * 2] * u, z0 = B[s * 2 + 1] * u;
-    if (x0 < 1180 || x0 > 1560 || z0 < -370 || z0 > 230 || C.byHand.has(b) || C.own.has(b)) continue;
+    if (x0 < box[0] || x0 > box[1] || z0 < box[2] || z0 > box[3] || C.byHand.has(b) || C.own.has(b)) continue;
     let i = -1, w = -1;
     for (let k = s; k < e && i < 0; k++) if (C.wallSide[k] === 1) { const j = k + 1 < e ? k + 1 : s, x = ((B[k * 2] + B[j * 2]) * u) / 2, z = ((B[k * 2 + 1] + B[j * 2 + 1]) * u) / 2; (i = left.findIndex(q => Math.hypot(q[0] - x, q[1] - z) < 0.6)), (w = k - s); }
     if (i < 0) { near.push(b); continue; }
     const f = left.splice(i, 1)[0][2], shop = !f.noShop || f.shops ? 32 : 0, party = [];
     for (let k = s; k < e; k++) if (C.wallSide[k] === 2) party.push(k - s);
-    C.own.set(b, { look: 'terrace', cols: 0, tidy: f.back ? 1 : 0, ...f, swept: 2, main: w, party });
+    C.own.set(b, { look: 'terrace', cols: 0, tidy: f.back ? 1 : 0, ...f, swept, main: w, party });
     C.buildTall[b] = Math.round(f.high * 2);
     C.buildLook[b] = (C.buildLook[b] & 16) | C.looks.indexOf(f.look ?? 'terrace') | shop;
     // its names are in the list of shops: those of the map stay only on its other sides
@@ -181,7 +183,7 @@ export function londonRoad(C) {
     for (const g of [f, ...Object.values(f.walls || {})]) for (const t of [...(g.shops || []).map(q => q.name), ...(g.text || []).map(q => q[0])]) if (t) C.signs.push([b, w, 50, 1, t]);
   }
   const by = new Set();
-  for (const b of C.own.keys()) if (C.own.get(b).swept === 2) for (const v of [-1, 0, 1]) for (const h of [-1, 0, 1]) by.add((Math.round((B[C.buildAt[b] * 2] * u) / 16) + v) * 4096 + Math.round((B[C.buildAt[b] * 2 + 1] * u) / 16) + h);
+  for (const b of C.own.keys()) if (C.own.get(b).swept === swept) for (const v of [-1, 0, 1]) for (const h of [-1, 0, 1]) by.add((Math.round((B[C.buildAt[b] * 2] * u) / 16) + v) * 4096 + Math.round((B[C.buildAt[b] * 2 + 1] * u) / 16) + h);
   for (const b of near) if (by.has(Math.round((B[C.buildAt[b] * 2] * u) / 16) * 4096 + Math.round((B[C.buildAt[b] * 2 + 1] * u) / 16))) for (let k = C.buildAt[b]; k < C.buildAt[b + 1]; k++) if (C.wallSide[k] === 2) C.wallSide[k] = 0;
   return left;
 }
