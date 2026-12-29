@@ -164,6 +164,7 @@ export class Car {
     if (deck) this.street = 'Brighton Palace Pier';
     const skate = !!c.skate?.inside(this.x, this.z);
     if (skate) this.on = 'road', this.street = 'The Level';
+    if (c.station?.inside(this.x, this.z)) this.street = 'Brighton station';
     const g = I.ground[this.on];
     if (this.wet) {
       // in the sea

@@ -225,7 +225,8 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         const a = gi + i, b = gj + j, nx = hi(a - 1, b) - hi(a + 1, b), nz = hi(a, b - 1) - hi(a, b + 1), l = Math.hypot(nx, 2 * cell, nz);
         const h = hi(a, b), kind = C.cover[Math.min(C.nz - 1, b) * C.nx + Math.min(C.nx - 1, a)];
         G.v(i * cell, h - C.pit.depth(x0 + i * cell, z0 + j * cell), j * cell, nx / l, (2 * cell) / l, nz / l, turf(C, kind, x0 + i * cell, z0 + j * cell), h < 0.4 ? 0.8 : 0.94 + mix(a * 7919 + b, 100) / 900, (i * cell) / 8, (j * cell) / 8);
-        if (i < n && j < n && C.skate.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([i, j, kind, nx / l, (2 * cell) / l, nz / l]);
+        if (i < n && j < n && C.skate.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([C.skate, i, j, kind, nx / l, (2 * cell) / l, nz / l]);
+        else if (i < n && j < n && C.station.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([C.station, i, j, kind, nx / l, (2 * cell) / l, nz / l]);
         else if (i < n && j < n && C.pit.cuts(x0 + i * cell, z0 + j * cell, cell)) steps.push([i, j, kind, nx / l, (2 * cell) / l, nz / l]);
         else if (i < n && j < n) {
           const q = j * (n + 1) + i;
@@ -233,11 +234,11 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         }
       }
     // the ground stops at the edge of the skatepark: small squares there, cut along it
-    for (const [i, j, kind, ...m] of holes) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {
-      const z = cell / 8, q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const X = i * cell + p * z, Z = j * cell + q * z; return [X, Z, -C.skate.edge(X + x0, Z + z0)]; }), o = [];
+    for (const [gone, i, j, kind, ...m] of holes) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {
+      const z = cell / 8, q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const X = i * cell + p * z, Z = j * cell + q * z; return [X, Z, -gone.edge(X + x0, Z + z0)]; }), o = [];
       q.forEach((v, k) => { const w = q[(k + 1) % 4]; if (v[2] > 0) o.push(v); if (v[2] > 0 !== w[2] > 0) { const t = v[2] / (v[2] - w[2]); o.push(v.map((c, h) => c + (w[h] - c) * t)); } });
       const at = G.n;
-      for (const v of o) G.v(v[0], C.floor(v[0] + x0, v[1] + z0), v[1], ...m, turf(C, kind, v[0] + x0, v[1] + z0), 0.97, v[0] / 8, v[1] / 8);
+      for (const v of o) G.v(v[0], C.ground0(v[0] + x0, v[1] + z0), v[1], ...m, turf(C, kind, v[0] + x0, v[1] + z0), 0.97, v[0] / 8, v[1] / 8);
       for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
     }
     // the hollow in The Level: small squares again, and along its edge each side of the line has its own height
@@ -325,7 +326,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       }
     };
     const P4 = C.roadPts, turnAt = (i, j) => { const a = [P4[i * 2 + 2] - P4[i * 2], P4[i * 2 + 3] - P4[i * 2 + 1]], b = [P4[j * 2 + 2] - P4[j * 2], P4[j * 2 + 3] - P4[j * 2 + 1]]; return (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b) || 1); };
-    const hold = {}, beside = (x, z) => inCorner(x, z) || C.crescent.bay(x, z) < 4.6;
+    const hold = {}, beside = (x, z) => inCorner(x, z) || C.crescent.bay(x, z) < 4.6 || C.station.edge(x, z) > -3.5;
     // the pavement along one length of road, on side s, starting e from its middle. own: the piece of road it belongs to
     const pave = (own, ax, az, bx, bz, s, e) => {
       const l = Math.hypot(bx - ax, bz - az) || 1e-6, dx = (bx - ax) / l, dz = (bz - az) / l, mx = (ax + bx) / 2 - dz * s * (e + 1.5), mz = (az + bz) / 2 + dx * s * (e + 1.5), far = Math.hypot(l / 2, 1.5) + 0.1;
@@ -389,7 +390,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
-        if (!here((X0 + X1) / 2, (Z0 + Z1) / 2)) continue;
+        if (!here((X0 + X1) / 2, (Z0 + Z1) / 2) || C.station.inside((X0 + X1) / 2, (Z0 + Z1) / 2)) continue; // the station has its own floor
         const clear = (!first || q > 0) && (!last || q < m - 1);
         const bike = C.roadBike[r];
         if (bike === 64) { // a crossing for bicycles: two rows of white squares over the road
@@ -454,7 +455,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         continue;
       }
       if (!first && (walk || C.roadBike[r] & 3) && here(ax, az)) bend(i, ax, az, w, r, walk);
-      const shown = (x, z) => here(x, z) && !(kind === 7 && C.crossed(x, z));
+      const shown = (x, z) => here(x, z) && !C.station.inside(x, z) && !(kind === 7 && C.crossed(x, z));
       if (shown(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && (first || turnAt(i - 1, i) < 0.99) && corner(ax, az, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
       if (last && shown(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && corner(bx, bz, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
       if (++c % 12 === 0) yield;
