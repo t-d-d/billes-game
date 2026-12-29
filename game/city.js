@@ -10,6 +10,9 @@ import { marineParade } from './marineparade.js';
 import { parkRoads } from './parkroads.js';
 import { kemptown } from './kemptown.js';
 import { northLaine } from './northlaine.js';
+import { lanes } from './lanes.js';
+import { laneBricks } from './lanesground.js';
+import { laneStreet } from './lanesstreet.js';
 import { kempStreet } from './kempstreet.js';
 import { northRoad, walled } from './northroad.js';
 import { parkEdge } from './parkedge.js';
@@ -279,6 +282,8 @@ export class City {
     this.kempLeft = kemptown(this);
     this.laineLeft = northLaine(this);
     this.northLeft = northRoad(this);
+    this.lanesLeft = lanes(this);
+    laneBricks(this);
     this.freshLeft = freshfield(this);
     this.kingsLeft = kingsRoad(this);
     hove(this);
@@ -310,6 +315,7 @@ export class City {
     londonStreet(this);
     prestonStreet(this);
     kempStreet(this);
+    laneStreet(this);
     this.lampChunks = bins(CHUNK);
     for (let i = 0; i < this.lamps.length; i += 2) this.lampChunks.add(i, this.lamps[i] * u, this.lamps[i + 1] * u, this.lamps[i] * u, this.lamps[i + 1] * u);
     this.lampChunks.done();

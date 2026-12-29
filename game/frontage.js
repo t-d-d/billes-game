@@ -7,6 +7,7 @@ import { gaps } from './prestonroad.js';
 import { KEMPART } from './kemptownart.js';
 import { NORTHART } from './northlaineart.js';
 import { NORTHROADART } from './northart.js';
+import { LANEART } from './lanesart.js';
 
 const kept = new Map(), C = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h));
 export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top, seed, color }) {
@@ -147,6 +148,7 @@ const dot = (p, x, y, r, o, c, n = 6) => p.shape(Array.from({ length: n }, (_, i
 const ART = {
   ...KEMPART,
   ...NORTHART, ...NORTHROADART,
+  ...LANEART,
   // squares cut in two, each half another colour
   cubes(p, y0, y1, f0 = 0, f1 = 1) {
     const X = ['#d8508c', '#3f7fc4', '#f0a03c', '#26262c', '#7a58a8', '#e8e2da', '#e2564a', '#58b4c8', '#26262c'], w = 0.95;

@@ -22,13 +22,14 @@ import { tree } from './trees.js';
 import { SUN } from './sky.js';
 import { within } from './skate.js';
 import { inCorner } from './cornerdata.js';
-import { roadMaterial, groundMaterial, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING, SHARED } from './ground.js';
+import { roadMaterial, groundMaterial, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING, SHARED, BRICKS } from './ground.js';
+import { BROWNS, REDS, UNDER, bricked, layBricks } from './lanesground.js';
 // how a path for bicycles is drawn, by City.path
 const LOOKS = [0, CYCLE, SHARED, RING];
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 // the grass of The Level is a fresher green, and its old trees are darker than those in the streets
-const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), onVerge = (x, z) => x > 1572 && x < 1846 && z > -95 && z < 215 && within(PARK, x, z) > -24, turf = (C, kind, x, z) => (onVerge(x, z) ? LAWN : C.crescent.lawn(x, z) || C.pavGarden.lawn(x, z) || C.parkland.lawn(x, z) || C.queens.lawn(x, z) ? LAWN : GROUND[kind]);
+const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), onVerge = (x, z) => x > 1572 && x < 1846 && z > -95 && z < 215 && within(PARK, x, z) > -24, turf = (C, kind, x, z) => bricked(x, z) ? UNDER : (onVerge(x, z) ? LAWN : C.crescent.lawn(x, z) || C.pavGarden.lawn(x, z) || C.parkland.lawn(x, z) || C.queens.lawn(x, z) ? LAWN : GROUND[kind]);
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030'), GRITTY = col('#c4ab95'), PRESTON = { tar: col('#86868a'), path: col('#a09a92'), buff: col('#c2ab88'), stone: col('#aaa598') };
 // what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
 const leaves = () => paint(1024, 1024, (g, w, h) => {
@@ -368,7 +369,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (let i = 0; i < p.length; i++) {
         if (side[i] !== 1) continue;
         const a = p[i], q = p[(i + 1) % p.length], l = Math.hypot(q[0] - a[0], q[1] - a[1]);
-        if (l < 2) continue;
+        if (l < 2 || bricked((a[0] + q[0]) / 2 + x0 + ((q[1] - a[1]) / l) * 1.5, (a[1] + q[1]) / 2 + z0 - ((q[0] - a[0]) / l) * 1.5)) continue;
         const nx = (q[1] - a[1]) / l, nz = -(q[0] - a[0]) / l, r = C.road((a[0] + q[0]) / 2 + x0 + nx, (a[1] + q[1]) / 2 + z0 + nz, 12);
         if (!r || r.d > (look === 'suburb' ? 3.5 : 11) || r.d < 0) continue;
         const o = Math.min(r.d + 1.2, 11), high = bulges(this.city, a[0] + x0, a[1] + z0, q[0] + x0, q[1] + z0, o, 1, -o / 2, 0.045), m = Math.ceil(l / (high ? 1.5 : 8)), n = Math.max(1, Math.round(l / m / 0.75)), rows = [[0, 0.7, 1]];
@@ -469,13 +470,14 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (const o of [-0.36, 0.36]) for (let i = 0; i < 8; i++) { const [a, b] = [i, i + 1].map(t => (t / 8) * 6.2832); bar(o + Math.cos(a) * 0.24, -0.2 + Math.sin(a) * 0.24, o + Math.cos(b) * 0.24, -0.2 + Math.sin(b) * 0.24); }
       for (const q of [[-0.36, -0.2, -0.16, 0.18], [-0.16, 0.18, 0.24, 0.18], [0.24, 0.18, 0, -0.2], [0, -0.2, -0.36, -0.2], [0, -0.2, -0.19, 0.28], [-0.29, 0.28, -0.09, 0.28], [0.36, -0.2, 0.22, 0.32], [0.22, 0.32, 0.36, 0.34]]) bar(...q);
     };
+    layBricks(C, R, x0, z0, CHUNK, BRICKS);
     let c = 0;
     for (const i of C.roadChunks.in(k)) {
       if (C.rail?.shut.has(i) || C.parkland.gone.has(C.roadOf[i])) continue; // a path that would run over the rails
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, one = C.roadKind[r] & 32, w = C.roadWide[r] / 10, first = i === C.roadAt[r], last = i + 2 === C.roadAt[r + 1];
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.path(r) ? 4 : 8)));
-      const car = kind < C.drive, walk = C.walks[r], grit = C.pavGarden.paths.has(r), color = grit ? GRITTY : C.parkland.looks.has(r) ? PRESTON[C.parkland.looks.get(r)] : C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
-        lift = car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = car && !grit ? (kind === 7 ? PLAIN : LANES) : TRACK;
+      const car = kind < C.drive, walk = C.walks[r], grit = C.pavGarden.paths.has(r), brick = C.bricks.red.has(r) ? REDS : C.bricks.brown.has(r) ? BROWNS : null, tarred = C.bricks.tar.has(r), color = brick ? brick : tarred ? ASPHALT : grit ? GRITTY : C.parkland.looks.has(r) ? PRESTON[C.parkland.looks.get(r)] : C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
+        lift = brick ? (brick === BROWNS ? 0.19 : 0.14) + mix(r, 8) * 0.0003 : car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = brick ? BRICKS : tarred ? LANES : car && !grit ? (kind === 7 ? PLAIN : LANES) : TRACK;
       stone = r === C.crescent.road ? BLOCKS : C.queens.red.has(r) ? RUSTY : PAVE;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {

@@ -14,14 +14,15 @@ test('every way under a house is found, and a car gets through it from the stree
   assert.equal(city.ways.length, PASSAGES.length);
   for (const w of city.ways) for (let t = -4; t <= w.l + 4; t += 0.5) {
     let free = false;
-    for (let o = -1; o <= 1 && !free; o += 0.1) free = !stopped(w.x + w.dx * t - w.dz * o, w.z + w.dz * t + w.dx * o, 1);
+    for (let o = -1; o <= 1 && !free; o += 0.1) free = !stopped(w.x + w.dx * t - w.dz * o, w.z + w.dz * t + w.dx * o, w.narrow ? 0.45 : 1); // the narrow ones of The Lanes are for bikes
     assert.ok(free, `${w.name} ${t}`);
   }
 });
 
 test('each of the three vehicles rides through, both ways, without a knock', () => {
-  for (const w of city.ways) for (const kind of ['car', 'scooter', 'dirt']) for (const back of [0, 1]) {
-    const car = new Car(city, kind), s = back ? -1 : 1, t0 = back ? w.out + 3 : w.in - 3, along = () => ((car.x - w.x) * w.dx + (car.z - w.z) * w.dz - t0) * s;
+  for (const w of city.ways) for (const kind of w.narrow ? ['scooter', 'dirt'] : ['car', 'scooter', 'dirt']) for (const back of [0, 1]) {
+    const car = new Car(city), s = back ? -1 : 1, t0 = back ? w.out + 3 : w.in - 3, along = () => ((car.x - w.x) * w.dx + (car.z - w.z) * w.dz - t0) * s;
+    car.become(kind);
     car.put(w.x + w.dx * t0, w.z + w.dz * t0, Math.atan2(w.dx * s, -w.dz * s));
     for (let t = 0; t < 8 && along() < w.out - w.in + 5; t += 1 / 60) car.update(1 / 60, { gas: car.along < 5 ? 1 : 0 });
     assert.ok(along() >= w.out - w.in + 5, `${w.name} ${kind} ${back}: ${along().toFixed(1)} of ${(w.out - w.in + 5).toFixed(1)}`);

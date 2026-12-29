@@ -13,6 +13,10 @@ export const PASSAGES = [
   { name: 'Fleet Street arch', from: [1224.4, 107], to: [1225.2, 87.5], half: 3, high: 3.6, wall: '#c9c9c4' },
   { name: 'Gloucester Passage', from: [1427.05, 437.6], to: [1425, 449.4], half: 1.15, high: 2.3, wall: '#d8d2c2' }, // a doorway of a metre or so in real life
   { name: 'Barrack Yard, North Road', from: [1395.4, 629], to: [1392.9, 641.4], half: 2.3, high: 4, wall: '#d8d2c6' },
+  // The Lanes. narrow: too tight for a car, or with something in the way of one on either side
+  { name: 'Brighton Square to Brighton Place', from: [1183, 1015.3], to: [1193.2, 1019.8], half: 1.3, high: 2.9, round: 0.5, wall: '#d9cfbb', narrow: 1 },
+  { name: 'Poplar Place', from: [1138.8, 889.9], to: [1132.1, 903.2], half: 1.45, high: 3.4, round: 0.8, wall: '#dcd8cc' },
+  { name: 'Dukes Lane', from: [1080, 983.2], to: [1066, 978.2], half: 1, high: 2.9, wall: '#e4e2da', narrow: 1 },
 ];
 // tunnels of a railway that closed long ago, deep under the houses: the map has them as roads
 const BURIED = 'Kemp Town Branch Line';

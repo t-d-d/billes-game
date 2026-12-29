@@ -55,7 +55,7 @@ export const GRIT = grit();
 
 // sorts of surface, for the road mesh. The other numbers of a tag: how far from the middle of the road in eighths of a
 // metre (128 is the middle), half the road's width in eighths, and paving stones along
-export const TAR = 0, LANES = 1, EDGED = 2, PAINT = 3, SLABS = 4, APRON = 5, PLAIN = 6, PATH = 7, DRAIN = 8, COVER = 9, BIKE = 10, APART = 11, CYCLE = 12, RING = 13, SHARED = 14, RAILWAY = 15; // along a railway the last number is in metres
+export const TAR = 0, LANES = 1, EDGED = 2, PAINT = 3, SLABS = 4, APRON = 5, PLAIN = 6, PATH = 7, DRAIN = 8, COVER = 9, BIKE = 10, APART = 11, CYCLE = 12, RING = 13, SHARED = 14, RAILWAY = 15, BRICKS = 16; // along a railway the last number is in metres
 
 export function roadMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: GRIT });
@@ -121,6 +121,14 @@ if (k < 2.5) {
   }
 } else if (k < 7.5) c = vColor * (.45 + 1.1 * near1.r) * (.55 + blot * .7);
 else if (k < 8.5) c = vec3(.045) * (.5 + near1.r) * (.25 + 1.6 * step(.45, fract(vCell.w * 7.))) * step(.02, abs(lat));
+else if (k > 15.5) {
+  // bricks laid flat, in rows a little askew to the map as the streets are. From far away they run together
+  vec2 b = vec2(w.x * .92 + w.y * .39, w.y * .92 - w.x * .39) / vec2(.25, .125);
+  float row = floor(b.y), a = b.x + .5 * mod(row, 2.), far = smoothstep(.35, 1.1, fwidth(b.y) + fwidth(b.x) * .5), one = luck(vec2(floor(a), row));
+  float g = max(line(fract(b.y + .5) - .5, .13), line(fract(a + .5) - .5, .065)) * (1. - far);
+  c = vColor * (.5 + near1.r) * (.5 + blot * .75) * mix(.72 + .56 * one, 1., far);
+  c = mix(c, c * mix(vec3(1.), vec3(.62, .66, .78), step(.86, one)), 1. - far) * (1. - .5 * g) * (1. - .08 * far);
+}
 else if (k > 14.5) {
   // a railway: grey stones with rust on them, a sleeper every 0.65 m, and a dirty line down the middle. From far away the sleepers fade
   float a = vCell.w / .65, f = fwidth(a), s = clamp((.2 - abs(fract(a) - .5)) / max(f, .02) + .5, 0., 1.);

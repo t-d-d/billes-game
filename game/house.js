@@ -182,9 +182,9 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       for (const [g, h, y, up] of steps) shelf(S, a, d, n, g, h, y + (up - y) * 0.98, 0.18, 0.35, TRIM);
       for (const [g, h, y0, up, D] of steps) if (D.awning && h - g > 2.4) {
         // an awning, let down over the pavement: plain, or in stripes with a cut edge
-        const w = Math.min(7, h - g - 0.5), t = (g + h - w) / 2, y = y0 + (up - y0) * 0.755, m = D.striped ? Math.max(4, Math.min(9, Math.round(w / 0.5))) : 1, P = (s, o, y) => [a[0] + d[0] * s + n[0] * o, y, a[1] + d[1] * s + n[1] * o];
+        const E = D.out ?? 1.3, w = Math.min(7, h - g - 0.5), t = (g + h - w) / 2, y = y0 + (up - y0) * 0.755, m = D.striped ? Math.max(4, Math.min(9, Math.round(w / 0.5))) : 1, P = (s, o, y) => [a[0] + d[0] * s + n[0] * o, y, a[1] + d[1] * s + n[1] * o];
         for (let k = 0; k < m; k++) {
-          const u = t + (w * k) / m, v = t + (w * (k + 1)) / m, c = k % 2 ? CHALK : D.awning, f = [P(v, 1.3, y - 0.5), P(u, 1.3, y - 0.5), P(u, 0.1, y), P(v, 0.1, y)], e = [P(v, 1.3, y - (k % 2 ? 0.7 : 0.74)), P(u, 1.3, y - (k % 2 ? 0.7 : 0.74)), P(u, 1.3, y - 0.5), P(v, 1.3, y - 0.5)];
+          const u = t + (w * k) / m, v = t + (w * (k + 1)) / m, c = k % 2 ? CHALK : D.awning, f = [P(v, E, y - 0.5), P(u, E, y - 0.5), P(u, 0.1, y), P(v, 0.1, y)], e = [P(v, E, y - (k % 2 ? 0.7 : 0.74)), P(u, E, y - (k % 2 ? 0.7 : 0.74)), P(u, E, y - 0.5), P(v, E, y - 0.5)];
           S.quad(...f, c), S.quad(...e, c), S.quad(...f.reverse(), c, 0.55);
         }
       }

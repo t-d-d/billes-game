@@ -274,8 +274,8 @@ test('shops and other buildings have their real names, on a wall that faces a st
     if (!name) continue; // only what it sells is known
     assert.ok(b < city.buildLen.length && i < city.buildLen[b] && t >= 0 && t <= 100 && sort < 2, name);
     assert.ok(name.length > 1 && name.length <= 40, name);
-    // nobody's own name or front door
-    assert.ok(!/^(mr|mrs|ms|miss|dr|prof)\.? |^flat \d+|https?:|www\./i.test(name), name);
+    // nobody's own name or front door. Dr. Martens is a make of boots, with a shop in Ship Street
+    assert.ok(name === 'Dr. Martens' || !/^(mr|mrs|ms|miss|dr|prof)\.? |^flat \d+|https?:|www\./i.test(name), name);
     assert.equal(city.wallSide[city.buildAt[b] + i], 1, name + ' faces a street');
     const k = (city.buildAt[b] + i) * 2, r = city.road(city.buildPts[k] / 5, city.buildPts[k + 1] / 5, 32);
     if (r) (by[city.names[city.roadName[r.road]]] ??= new Set()).add(name);
