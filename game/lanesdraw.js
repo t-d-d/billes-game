@@ -53,4 +53,15 @@ export const LANEDRAW = {
     const D = [[-0.7, 10.2], [-0.35, 10.55], [0.15, 10.6], [0.6, 10.3], [0.15, 10.35], [-0.3, 10.25]].map(([a, y]) => P(a, 0, y));
     for (let i = 1; i + 1 < D.length; i++) both(S, D[0], D[i], D[i + 1], COPPER);
   },
+  // a square tower on the corner of a house, with a clock on each side and a pointed top
+  tower(q, { bar, P, S }) {
+    const [wall, cap, pale] = [q.paint, q.cap, '#e8e4d8'].map(c => col(c)), e = (r, y) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => P(a, b, y)), h = q.half, up = [[e(h, q.from), wall], [e(h, q.to), wall], [e(h + 0.3, q.to), cap], [e(h + 0.3, q.to + 0.4), cap], [e(h * 0.8, q.to + 0.4), cap], [e(h * 0.45, q.to + q.tip * 0.6), cap], [e(0.05, q.to + q.tip), cap]];
+    for (let j = 0; j + 1 < up.length; j++) for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; S.quad(up[j][0][i], up[j + 1][0][i], up[j + 1][0][k], up[j][0][k], up[j + 1][1], 0.85 + (i % 2) * 0.15); }
+    for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const y = q.to - 1.5, r = h * 0.55, disc = (r, o, c) => { for (let i = 0; i < 12; i++) both(S, ...[null, i, i + 1].map(k => { const s = k === null ? 0 : Math.cos((k * Math.PI) / 6) * r, t = k === null ? 0 : Math.sin((k * Math.PI) / 6) * r; return P(a * (h + o) + b * s, b * (h + o) + a * s, y + t); }), c); };
+      disc(r + 0.15, 0.03, cap), disc(r, 0.06, pale);
+      for (const [s, t] of [[0, 0.8], [0.5, 0.2]]) bar(P(a * (h + 0.09), b * (h + 0.09), y), P(a * (h + 0.09) + b * s * r, b * (h + 0.09) + a * s * r, y + t * r), 0.035, IRON);
+    }
+    bar(P(0, 0, q.to + q.tip), P(0, 0, q.to + q.tip + 1.2), 0.04, IRON);
+  },
 };

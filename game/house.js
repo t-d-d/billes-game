@@ -177,7 +177,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       }
       if (faces && shop && mix(b * 17, 3) === 0) S.box(a[0] + d[0] * l * 0.8 + n[0] * 0.06, base + high * 1.32, a[1] + d[1] * l * 0.8 + n[1] * 0.06, 0.26, 0.34, 0.26, ALARM[mix(b, 4)]);
     }
-    if (!faces || l < 3) continue;
+    if (!faces || l < (O ? 2.5 : 3)) continue;
     if (store) {
       for (const [g, h, y, up] of steps) shelf(S, a, d, n, g, h, y + (up - y) * 0.98, 0.18, 0.35, TRIM);
       for (const [g, h, y0, up, D] of steps) if (D.awning && h - g > 2.4) {

@@ -23,6 +23,12 @@ test('every front of the list stands on the map, once, with all its sides', () =
   }
 });
 
+test('the hotel on North Street stands there once, and its canopy is above a head', () => {
+  const at = [...city.laneFronts].find(([, f]) => f[7]?.shops?.some(s => s.name === 'Premier Inn'));
+  assert.ok(at && city.byHand.has(at[0] + 1) && !city.signs.some(s => s[0] === at[0] + 1));
+  for (const s of at[1][7].slabs) assert.ok(s[4] < 0.5 || s[2] > 4);
+});
+
 test('the brick areas have no dents, and lie in the alleys but not on North Street', () => {
   for (const q of BRICKED) q.forEach((a, i) => { const b = q[(i + 1) % q.length], c = q[(i + 2) % q.length]; assert.ok((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 0, `${b}`); });
   for (const [x, z] of [[1138, 980], [1157, 1034], [1168, 1001], [1200, 1030], [1190, 975]]) assert.ok(bricked(x, z), `${x} ${z}`);

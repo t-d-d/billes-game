@@ -44,6 +44,8 @@ export function laneStreet(C) {
   put('roof', { x: 1149.5, z: 1001.6, dx: 0.914, dz: 0.406, long: 12.6, half: 1.75, y: 3.1 });
   put('bridge', { x: 1264, z: 1031.2, dx: 0.97, dz: 0.24, long: 5, half: 3.6, y: 3.9 });
   put('spire', { x: 1160.6, z: 1013.6, dx: 0.914, dz: 0.406 });
+  // on two corners of North Street: the clock over the pink bank, and the tower of the Chapel Royal
+  put('tower', { x: 1220, z: 932.4, dx: 0.82, dz: 0.57, from: 11, to: 17.4, half: 1.5, paint: '#cfb3a2', cap: '#8f8a80', tip: 3 }), put('tower', { x: 1238.4, z: 952.3, dx: 0.84, dz: 0.545, from: -0.5, to: 16.5, half: 2, paint: '#b8695a', cap: '#8f5044', tip: 4.4 });
 }
 // no other way comes out here
 function clear(C, own, x, z) {
