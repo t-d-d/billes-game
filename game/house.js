@@ -225,6 +225,8 @@ const faced = i => { const q = p[(i + 1) % N], v = x > 1640 || z > 200 ? [-0.79,
         }
     } else if (look === 'flats' && floors > 3) for (let f = 1; f < floors; f += 1) if (mix(b, 2)) shelf(S, a, d, n, 0.4, l - 0.4, base + f * high - 0.1, 0.14, 0.9, TRIM);
   }
+  if (own?.stack && main >= 0) stack(S, p[main], p[(main + 1) % N], L[main], top + (own.attic ? own.attic * 0.6 : own.hip || own.cone ? 0.9 : 0.2));
+  if (own?.hip || own?.cone) return hipped(W, S, { p, L, main, top, seed, own, color });
   if (own?.attic) return attic(W, S, { p, L, main, top, color, seed, high: own.attic, roof: paintOf(own.roof ?? '#474b52') });
   roofs({ W, S, light }, { b, p, L, area, look, top, color, main, seed, N, side, shop, own });
 }
@@ -251,8 +253,8 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
     slab(t - 0.54, t + 0.54, y, 2.5, 0.05, TRIM), slab(t - 0.43, t + 0.43, y, 2.1, 0.08, paintOf(c)), slab(t - 0.4, t + 0.4, y + 2.16, 0.24, 0.07, GLASS), slab(t - 0.6, t + 0.6, y - 0.1, 0.24, 0.42, CHALK);
   }
   for (const [f, s] of own.wins || []) { W.tag = [...CELL.bay, seed, SINGLE]; const t = Math.max(0.7, Math.min(l - 0.7, f * l)); face(W, ...at(t - 0.65, 0.03), ...at(t + 0.65, 0.03), Y(s) + 0.1, Y(s + 1) - 0.25, 0.04, 0.96, 0.02, 0.98, color, 1); }
-  for (const [f, s0, s1, round] of own.bays || []) {
-    const w = Math.min(2.5, l * 0.56), m = Math.max(w / 2 + 0.1, Math.min(l - w / 2 - 0.1, f * l)), y0 = Y(s0), y1 = Y(s1) - 0.08, out = round ? 0.7 : 0.75, pt = (round ? [[0, 0], [0.2, 0.7], [0.5, 1], [0.8, 0.7], [1, 0]] : [[0, 0], [0.22, 1], [0.78, 1], [1, 0]]).map(([t, o]) => at(m - w / 2 + w * t, o * out));
+  for (const [f, s0, s1, round, wide] of own.bays || []) {
+    const w = wide ?? Math.min(2.5, l * 0.56), m = Math.max(w / 2 + 0.1, Math.min(l - w / 2 - 0.1, f * l)), y0 = Y(s0), y1 = Y(s1) - 0.08, out = round ? w * 0.28 : 0.75, pt = (round ? [[0, 0], [0.2, 0.7], [0.5, 1], [0.8, 0.7], [1, 0]] : [[0, 0], [0.22, 1], [0.78, 1], [1, 0]]).map(([t, o]) => at(m - w / 2 + w * t, o * out));
     W.tag = [...(round ? CELL.bow : CELL.bay), seed, SINGLE];
     for (let j = 0; j + 1 < pt.length; j++) { const slim = !round && j !== 1; face(W, ...pt[j], ...pt[j + 1], y0, y1, slim ? 0.2 : 0, slim ? 0.8 : 1, s0, s1, color); }
     if (!round) bayRoof(W, S, at(m), d, n, w, out, y1, true, 0.5, LEAD, seed);
@@ -262,6 +264,21 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
     }
     if (s0) slab(m - w / 2, m + w / 2, y0 - 0.1, 0.12, out * 0.75, TRIM);
   }
+  // flat columns with a scroll at the top, like an ammonite, and corner stones
+  for (const f of own.pilasters || []) {
+    const t = Math.max(0.27, Math.min(l - 0.27, f * l)), y = Y(own.floors > 2 ? 1 : 0) + 0.15, y1 = top - 0.75, pale = color;
+    slab(t - 0.21, t + 0.21, y, y1 - y, 0.1, pale), slab(t - 0.26, t + 0.26, y, 0.3, 0.14, pale), slab(t - 0.24, t + 0.24, y1 - 0.06, 0.1, 0.15, pale), slab(t - 0.3, t + 0.3, y1 + 0.34, 0.1, 0.2, pale);
+    for (const o of [-0.07, 0.07]) S.quad(P(t + o + 0.025, 0.104, y + 0.35), P(t + o - 0.025, 0.104, y + 0.35), P(t + o - 0.025, 0.104, y1 - 0.12), P(t + o + 0.025, 0.104, y1 - 0.12), pale, 0.62);
+    for (const s of [-1, 1]) for (const [r, o, k] of [[0.17, 0.13, 1], [0.1, 0.17, 0.72]]) for (let j = 0; j < 8; j++) { const g = i => P(t + s * 0.14 + Math.cos(i * 0.7854) * r, o, y1 + 0.18 + Math.sin(i * 0.7854) * r); S.tri(g(j + 1), g(j), P(t + s * 0.14, o + 0.03, y1 + 0.18), pale, k); }
+  }
+  if (own.quoins) for (const e of [0, 1]) for (let y = base + 0.4, k = 0; y < top - 0.7; y += 0.36, k++) { const w = k % 2 ? 0.24 : 0.42; slab(e ? l - w : 0, e ? l : w, y, 0.31, 0.045, color); }
+  // a small balcony at one window
+  for (const [f, s, w, o = 0.62, i = 0] of own.rails || []) {
+    const t = Math.max(w / 2 + 0.05, Math.min(l - w / 2 - 0.05, f * l)), y = Y(s) + 0.18, q = o > 1 && !i ? [[-w / 2, 0], [-w * 0.36, o * 0.7], [0, o], [w * 0.36, o * 0.7], [w / 2, 0]] : [[-w / 2, i], [-w / 2, o], [w / 2, o], [w / 2, i]];
+    for (let j = 0; j + 1 < q.length; j++) { const [u, v] = [q[j], q[j + 1]]; rail(F, ...at(t + u[0], u[1]), ...at(t + v[0], v[1]), y, y, 0.95, IRON, ...BALCONY, 3.2); S.quad(P(t + v[0], v[1], y - 0.12), P(t + u[0], u[1], y - 0.12), P(t + u[0], u[1], y), P(t + v[0], v[1], y), TRIM); if (j) S.tri(P(t + v[0], v[1], y), P(t + u[0], u[1], y), P(t - w / 2, i, y), TRIM), S.tri(P(t + u[0], u[1], y - 0.12), P(t + v[0], v[1], y - 0.12), P(t - w / 2, i, y - 0.12), TRIM, 0.7); }
+  }
+  if (own.hood !== undefined) { const t = own.hood * l; slab(t - 0.85, t + 0.85, Y(0) + 2.75, 0.1, 0.8, paintOf('#4a4740')); }
+  if (own.porch) { const t = own.porch * l; slab(t - 0.95, t + 0.95, base, 2.95, 1.1, TRIM), slab(t - 1.05, t + 1.05, base + 2.9, 0.18, 1.22, TRIM); for (const s of [-1, 1]) S.quad(P(t + s * 0.43 + 0.36, 1.12, base + 0.35), P(t + s * 0.43 - 0.36, 1.12, base + 0.35), P(t + s * 0.43 - 0.36, 1.12, base + 2.6), P(t + s * 0.43 + 0.36, 1.12, base + 2.6), PANE); }
   if (own.panel) slab(l * own.panel[0] - 0.8, l * own.panel[0] + 0.8, Y(1) + 0.6, 1.6, 0.06, paintOf(own.panel[1]));
   for (const [f0, f1, s0, s1] of own.boxes || []) {
     // glass boxes in dark frames
@@ -308,6 +325,42 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
     if (rise > 1) shelf(S, A, d, n, m - 1.5, m + 1.5, base, 3.6, 0.16, c), shelf(S, A, d, n, m - 0.95, m + 0.95, base, 3, 0.2, IRON);
   }
 }
+// a big chimney on the wall between two houses, with a row of orange pots
+function stack(S, a, q, l, y) {
+  const d = [(q[0] - a[0]) / l, (q[1] - a[1]) / l], n = [d[1], -d[0]], m = [a[0] + d[0] * 0.5 - n[0] * 5, a[1] + d[1] * 0.5 - n[1] * 5], c = TRIM, P = (t, o, h) => [m[0] + d[0] * t + n[0] * o, h, m[1] + d[1] * t + n[1] * o];
+  for (const [w, o, h0, h1, k] of [[0.42, 0.95, y - 1.4, y + 2, 0.86], [0.5, 1.04, y + 1.75, y + 2, 0.92]]) { const q = [[-w, -o], [-w, o], [w, o], [w, -o]]; for (let j = 0; j < 4; j++) { const [u, v] = [q[j], q[(j + 1) % 4]]; S.quad(P(...u, h0), P(...v, h0), P(...v, h1), P(...u, h1), c, k); } S.quad(...q.map(v => P(...v, h1)), c, 0.7); }
+  for (let j = 0; j < 4; j++) { const o = -0.66 + j * 0.44; for (let e = 0; e < 6; e++) { const [u, v] = [e, e + 1].map(i => [Math.cos(i * 1.0472), Math.sin(i * 1.0472)]), R = (v, r, h) => P(v[0] * r, o + v[1] * r, h); S.quad(R(u, 0.15, y + 2), R(v, 0.15, y + 2), R(v, 0.11, y + 2.62), R(u, 0.11, y + 2.62), CLAY); } S.quad(P(-0.09, o - 0.09, y + 2.6), P(-0.09, o + 0.09, y + 2.6), P(0.09, o + 0.09, y + 2.6), P(0.09, o - 0.09, y + 2.6), IRON); }
+}
+// a low roof of slates that slopes on every side where no other house stands, and looks a little over the walls
+function hipped(W, S, { p, L, main, top, seed, own, color }) {
+  const N = p.length, i = Math.max(0, main), roof = paintOf(own.roof ?? '#5d5a56'), rise = 1.5;
+  let q = p, joined = k => own.party?.includes(k);
+  if (own.cone) {
+    const c = p.reduce((s, v) => [s[0] + v[0] / N, s[1] + v[1] / N], [0, 0]), to = (v, k, y) => [c[0] + (v[0] - c[0]) * k, y, c[1] + (v[1] - c[1]) * k];
+    for (let k = 0; k < N; k++) { const a = p[k], b = p[(k + 1) % N]; tiled(W, seed, roof, [to(b, 1.05, top), to(a, 1.05, top), to(a, 0.35, top + rise), to(b, 0.35, top + rise)]); S.quad(to(b, 1, top - 0.12), to(a, 1, top - 0.12), to(a, 1.05, top + 0.02), to(b, 1.05, top + 0.02), color, 0.7); }
+    return lid(S, p.map(v => to(v, 0.35, 0)).map(v => [v[0], v[2]]), top + rise);
+  }
+  if (N > 4) {
+    // only over the part along the street; what is behind it is flat
+    const a = p[i], b = p[(i + 1) % N], l = L[i], n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], end = (v, w, len) => { const k = len > 5.5 ? 1 : 0, d = k ? [(w[0] - v[0]) / len, (w[1] - v[1]) / len] : n, D = Math.min(9.5, k ? len : 9); return [v[0] + d[0] * D, v[1] + d[1] * D]; };
+    lid(S, p, top + 0.02);
+    const was = [own.party?.includes((i + 1) % N), own.party?.includes((i + N - 1) % N)];
+    q = [a, b, end(b, p[(i + 2) % N], L[(i + 1) % N]), end(a, p[(i + N - 1) % N], L[(i + N - 1) % N])], joined = k => (k === 1 ? was[0] : k === 3 ? was[1] : false);
+  }
+  const M = q.length, line = (k, o) => { const a = q[k], b = q[(k + 1) % M], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return [[a[0] - d[1] * o, a[1] + d[0] * o], d]; };
+  const ring = (o, y) => q.map((_, k) => { const [a, d] = line((k + M - 1) % M, joined((k + M - 1) % M) ? 0 : o), [b, e] = line(k, joined(k) ? 0 : o), x = d[0] * e[1] - d[1] * e[0], t = Math.abs(x) < 0.05 ? 0 : ((b[0] - a[0]) * e[1] - (b[1] - a[1]) * e[0]) / x; return [a[0] + d[0] * t, y, a[1] + d[1] * t]; });
+  const low = ring(-0.32, top), high = ring(2.5, top + rise), wall = ring(0, top - 0.14);
+  for (let k = 0; k < M; k++) {
+    const m = (k + 1) % M;
+    if (joined(k)) { for (const f of [[wall[m], wall[k], high[k], high[m]], [high[m], high[k], wall[k], wall[m]]]) S.quad(...f, BRICK); continue; }
+    tiled(W, seed, roof, [low[m], low[k], high[k], high[m]]), S.quad(wall[m], wall[k], low[k], low[m], color, 0.7);
+  }
+  lid(S, high.map(v => [v[0], v[2]]), top + rise);
+}
+function lid(S, q, y) {
+  for (const t of THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(...v)), [])) { const [u, v, w] = t.map(k => q[k]), f = (v[0] - u[0]) * (w[1] - u[1]) - (w[0] - u[0]) * (v[1] - u[1]) > 0; for (const c of f ? [u, w, v] : [u, v, w]) S.v(c[0], y, c[1], 0, 1, 0, LEAD); }
+}
+const CLAY = col('#c4603a');
 const PANE = col('#526472'), PANELS = cols('#d9b45a', '#cf9aa0', '#9fb9c6', '#c9c06a');
 // a slate storey that leans back from the street, with windows that stand out of it
 function attic(W, S, { p, L, main, top, color, seed, high, roof }) {

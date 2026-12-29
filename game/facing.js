@@ -5,6 +5,7 @@
 // A house is found by the middle of its outline. high: metres to the eaves. floors. cols: windows side by side, 0 for a plain wall.
 // bays: [how far along from the right, as you face it; first storey; last storey; 1 if round]. doors: [along, colour]. wins: [along, storey]
 // bands: [storey line, colour, how high, how far out]. lower: [storeys, their colour]. slim: the outline itself has the bay in it
+import { HOUSES } from './crescentdata.js';
 const WHITE = '#ecebe5', CREAM = '#efe8d6', GREIGE = '#bdb9af', GREY = '#8d8c83', INK = '#24262a', LIME = '#cfd7ba', STUCCO = '#e9e2d0', TAN = '#b5a686', RED = '#a8282c', NIGHT = '#1f2124', TILED = '#7d6655', TERRA = '#cf9870';
 const dark = { paint: NIGHT, ink: '#efece2', awning: null }, balcony = { rail: 1 }, hood = { rail: 1, hood: '#5d6f68' }, black = { rail: 1, hood: INK };
 const villa = { look: 'cream', color: LIME, high: 6.6, floors: 2, roof: '#5f6266' }, terrace = { look: 'cream', color: CREAM, high: 8, floors: 2, cols: 3, balcony, attic: 1.5, bands: [[1.72, CREAM, 0.16, 0.16], [2, CREAM, 0.3, 0.4]], doors: [[0.86, INK]] };
@@ -51,7 +52,6 @@ export const FACING = [
   [1765, 81, { ...villa, cols: 3, bays: [[0.2, 0, 1], [0.8, 0, 1]], doors: [[0.5, INK]] }],
   [0, 0, { near: [1766, 69], ...villa, cols: 2 }],
   [0, 0, { near: [1771, 64], ...villa, cols: 2 }],
-  [0, 0, { near: [1777, 58], ...villa, color: '#e6dfc2', high: 3.4, floors: 1, cols: 1, roof: '#8a4a38' }],
   [1750, 95, { look: 'cream', color: '#efece2', high: 13, floors: 4, flat: 1, bands: [[1, '#efece2', 0.18, 0.12], [4, '#efece2', 0.35, 0.35]] }],
   [1747, 102, { ...terrace, color: '#ead9a9', balcony: null, bands: [[1.72, '#ead9a9', 0.16, 0.16], [2, '#ead9a9', 0.3, 0.4]] }],
   [1742, 107, terrace], [1738, 113, terrace], [1733, 118, terrace],
@@ -62,6 +62,7 @@ export const FACING = [
   [1683, 177, tall], [1680, 181, { ...tall, cols: 2 }], [1676, 185, tall],
   [1671, 190, bowed], [1666, 197, bowed], [1659, 205, bowed], [1656, 211, bowed],
   [1628, 241, { look: 'works', color: '#b5b1a7', high: 16, floors: 5, flat: 1, ribbon: 1, bands: [[5, '#b5b1a7', 0.4, 0.15]], shop: { paint: '#2b2d30', ink: '#efece2', awning: null } }],
+  ...HOUSES,
 ];
 
 // The long flint wall along Richmond Terrace, from the lodge to the bend: panels of dark flints in frames of pale brick
@@ -81,7 +82,7 @@ export function facing(C) {
   const u = 1 / C.unit, own = new Map(), left = FACING.map(([x, z, f]) => [f.near ?? [x, z], f]);
   for (let b = 0; b < C.buildLen.length; b++) {
     const s = C.buildAt[b], e = C.buildAt[b + 1], x0 = C.buildPts[s * 2] * u, z0 = C.buildPts[s * 2 + 1] * u;
-    if (x0 < 1500 || x0 > 1830 || z0 < -80 || z0 > 280 || C.byHand.has(b)) continue;
+    if (x0 < 1500 || x0 > 1910 || z0 < -80 || z0 > 280 || C.byHand.has(b)) continue;
     let x = 0, z = 0;
     for (let i = s; i < e; i++) x += (C.buildPts[i * 2] * u) / (e - s), z += (C.buildPts[i * 2 + 1] * u) / (e - s);
     // the middle of a front was easier to read off for some
@@ -90,7 +91,8 @@ export function facing(C) {
     const i = left.findIndex(([[X, Z], f]) => (f.near ? front.some(q => Math.hypot(q[0] - X, q[1] - Z) < 1) : Math.hypot(x - X, z - Z) < 1.3));
     if (i < 0) continue;
     const f = left.splice(i, 1)[0][1];
-    own.set(b, f), (C.buildTall[b] = Math.round(f.high * 2));
+    // which of its walls stand against next door
+    own.set(b, { ...f, party: Array.from({ length: e - s }, (_, k) => k).filter(k => C.wallSide[s + k] === 2) }), (C.buildTall[b] = Math.round(f.high * 2));
     if (f.look) C.buildLook[b] = (C.buildLook[b] & ~15) | C.looks.indexOf(f.look);
     if (f.shop) C.buildLook[b] |= 32;
     if (f.only) C.signsOn.set(b, (C.signsOn.get(b) || []).filter(q => !/grub/i.test(q[4])));

@@ -1,5 +1,6 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
 import { SCREEN, behind, facing, flint } from './facing.js';
+import { byHand, crescent, fences } from './crescentdata.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
@@ -133,6 +134,7 @@ export class City {
     this.metal = new Map();
     this.lineKind = this.lineKind.map((k, l) => (k === 7 || k === 8 ? (this.metal.set(l, k), 2) : k));
     this.level();
+    crescent(this);
     const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),
       u = 1 / this.unit;
     // roads, piece by piece: a piece is the number of its first point
@@ -204,6 +206,7 @@ export class City {
     for (const q of RAILS) for (let i = 0; i + 1 < q.length; i++) this.barriers.push([...doorway(...q[i]), ...doorway(...q[i + 1]), 0.05]);
     pub(this);
     facing(this);
+    fences(this);
     for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);
     for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
     // Bille: these young trees on the lawn beside the flag are not there in real life. Moved off the map, so that every other tree stays the same
@@ -323,6 +326,7 @@ export class City {
     // these are drawn by hand
     this.byHand = new Set();
     for (let b = 0; b < this.buildLen.length; b++) { const i = this.buildAt?.[b]; if (i !== undefined && HUTS.slice(0, 3).some(h => h.some(q => Math.hypot(q[0] - this.buildPts[i * 2] * u, q[1] - this.buildPts[i * 2 + 1] * u) < 0.4)) || (i !== undefined && Math.hypot(this.buildPts[i * 2] * u - LOOKOUT[0], this.buildPts[i * 2 + 1] * u - LOOKOUT[1]) < 3) || (i !== undefined && [[-10.3, 7], [10.1, 10.4]].some(q => { const [x, z] = doorway(...q); return Math.hypot(this.buildPts[i * 2] * u - x, this.buildPts[i * 2 + 1] * u - z) < 9; }))) this.byHand.add(b); }
+    for (let b = 0, i = 0; b < this.buildLen.length; i += this.buildLen[b++]) { let x = 0, z = 0; for (let k = 0; k < this.buildLen[b]; k++) (x += (this.buildPts[(i + k) * 2] * u) / this.buildLen[b]), (z += (this.buildPts[(i + k) * 2 + 1] * u) / this.buildLen[b]); if (byHand(this, x, z)) this.byHand.add(b); }
   }
   // the young trees along the hedges by the skatepark
   smallTree(x, z) { if (x < 1610 || x > 1720 || z < 5 || z > 75) return false; const [s, t] = toST(x, z); return s > -12 && s < 80 && t > -26 && t < 1; }
@@ -358,6 +362,7 @@ export class City {
     }
     // by the Open Market there is a bus bay, and all of the pavement is paved
     if (inCorner(x, z)) (e = Math.min(e, offTar(x, z))), (p = Math.min(p, PAVED[0] + 0.75 - onPaving(x, z) * 1.5));
+    e = Math.min(e, this.crescent.bay(x, z));
     if (byPub(x, z)) p = Math.min(p, PAVED[0] + 0.75 - onForecourt(x, z) * 1.5); // so is the corner by the pub
     if (edge && e < 0.001) e = 0.001;
     if (e <= 0 || p >= PAVED[1]) return 0;
@@ -379,7 +384,9 @@ export class City {
   // on the tar of a real road, a little in from its edge: ways for people on foot that cross it are not drawn there
   crossed(x, z) { for (const i of this.kerbBins.in(this.kerbBins.cell(x, z))) if ((this.roadKind[this.roadOf[i]] & 31) < 7 && this.beside(i, x, z) < -0.35) return true; return false; }
   // road that is not on the map
-  tarred(x, z) { return inCorner(x, z) && offTar(x, z) < 0; }
+  tarred(x, z) { return this.added(x, z) < 0; }
+  // how far a spot is outside it, or 9 where there is none near
+  added(x, z) { return Math.min(inCorner(x, z) ? offTar(x, z) : 9, this.crescent.bay(x, z)); }
   car(r) {
     return (this.roadKind[r] & 31) < this.drive;
   }

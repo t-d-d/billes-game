@@ -10,14 +10,14 @@ import { street } from './street.js';
 import { Marks } from './marks.js';
 import { SUN } from './sky.js';
 import { within } from './skate.js';
-import { inCorner, offTar } from './cornerdata.js';
+import { inCorner } from './cornerdata.js';
 import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING, SHARED } from './ground.js';
 // how a path for bicycles is drawn, by City.path
 const LOOKS = [0, CYCLE, SHARED, RING];
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 // the grass of The Level is a fresher green, and its old trees are darker than those in the streets
-const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), onVerge = (x, z) => x > 1572 && x < 1846 && z > -95 && z < 215 && within(PARK, x, z) > -24, turf = (C, kind, x, z) => (onVerge(x, z) ? LAWN : GROUND[kind]);
+const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), onVerge = (x, z) => x > 1572 && x < 1846 && z > -95 && z < 215 && within(PARK, x, z) > -24, turf = (C, kind, x, z) => (onVerge(x, z) ? LAWN : C.crescent.lawn(x, z) ? LAWN : GROUND[kind]);
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030');
 // what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
 const leaves = () => paint(1024, 1024, (g, w, h) => {
@@ -127,7 +127,7 @@ class Pen {
   }
 }
 
-const BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
+const BLOCKS = col('#a3947c'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
 export class World {
   constructor(city, scene) {
     this.city = city;
@@ -294,6 +294,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     // Pavements: a kerb and paving stones, cut away where another road comes through. A cell has corners [x, z, d, t, f]: d how far
     // it is from the kerb of its own road, t how far along, f how far outside all the others
     const TOP = [0, 0.7, 1.4, ...PAVED], FEW = [0, ...PAVED], base = 0.1, lie = h => base + h * 1.2;
+    let stone = PAVE; // Hanover Crescent has small buff blocks
     const cell4 = (q, sink, flat) => {
       let cut = false;
       if (q.some(v => v[4] <= 0)) {
@@ -309,7 +310,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       }
       let area = 0;
       const V = q.map((v, i) => { const w = q[(i + 1) % q.length], d = Math.max(0, Math.min(v[2], v[4])), g = (v[6] ??= C.floor(v[0], v[1])); area += v[0] * w[1] - w[0] * v[1]; return [v[0] - x0, g + (v[2] >= PAVED[1] ? 0.02 : lie(flat ? KERB : (v[5] ??= C.raise(v[0], v[1], true))) - sink), v[1] - z0, d, v[3], g]; });
-      const put = (v, y, d, n, k) => { R.tag = [SLABS, 128 + d * 8, 0, v[4]]; R.v(v[0], y, v[2], ...n, PAVE, k, (v[0] + x0) / 6, (v[2] + z0) / 6); };
+      const put = (v, y, d, n, k) => { R.tag = [SLABS, 128 + d * 8, 0, v[4]]; R.v(v[0], y, v[2], ...n, stone, k, (v[0] + x0) / 6, (v[2] + z0) / 6); };
       for (let i = 1; i + 1 < V.length; i++) for (const j of area > 0 ? [0, i + 1, i] : [0, i, i + 1]) put(V[j], V[j][1], V[j][3] + 0.07, [0, 1, 0], 1);
       // the face of the kerb, towards the road
       for (let i = 0; i < V.length; i++) {
@@ -322,7 +323,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       }
     };
     const P4 = C.roadPts, turnAt = (i, j) => { const a = [P4[i * 2 + 2] - P4[i * 2], P4[i * 2 + 3] - P4[i * 2 + 1]], b = [P4[j * 2 + 2] - P4[j * 2], P4[j * 2 + 3] - P4[j * 2 + 1]]; return (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b) || 1); };
-    const hold = {};
+    const hold = {}, beside = (x, z) => inCorner(x, z) || C.crescent.bay(x, z) < 4.6;
     // the pavement along one length of road, on side s, starting e from its middle. own: the piece of road it belongs to
     const pave = (own, ax, az, bx, bz, s, e) => {
       const l = Math.hypot(bx - ax, bz - az) || 1e-6, dx = (bx - ax) / l, dz = (bz - az) / l, mx = (ax + bx) / 2 - dz * s * (e + 1.5), mz = (az + bz) / 2 + dx * s * (e + 1.5), far = Math.hypot(l / 2, 1.5) + 0.1;
@@ -335,12 +336,12 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const near = hold.all.filter(i => C.beside(i, mx, mz) < far);
       const gone = (x, z) => hold.cuts.some(i => { const [a, b, c, d] = C.cuts[i], t = Math.min(1, Math.max(0, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1))); return Math.hypot(x - a - (c - a) * t, z - b - (d - b) * t) < 4; });
       const n = Math.max(1, Math.round(l / 1.35)), w = l / 0.75;
-      const at = (i, d) => { const t = i / n, x = ax + (bx - ax) * t - dz * s * (e + d), z = az + (bz - az) * t + dx * s * (e + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, x, z)); if (inCorner(x, z)) f = Math.min(f, offTar(x, z)); return [x, z, d, t * w, f]; };
+      const at = (i, d) => { const t = i / n, x = ax + (bx - ax) * t - dz * s * (e + d), z = az + (bz - az) * t + dx * s * (e + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, x, z)); f = Math.min(f, C.added(x, z)); return [x, z, d, t * w, f]; };
       const lay = (i, j, rows, flat) => { const A = rows.map(d => at(i, d)), B = rows.map(d => at(j, d)); for (let r = 0; r + 1 < rows.length; r++) cell4([A[r], B[r], B[r + 1], A[r + 1]], 0, flat); };
-      if (!near.length && !hold.cuts.length && !inCorner(mx, mz)) return lay(0, n, FEW, true);
+      if (!near.length && !hold.cuts.length && !beside(mx, mz)) return lay(0, n, FEW, true);
       // small cells only where another road or a crossing changes it, one long one for the rest
       const busy = [];
-      for (let i = 0; i <= n; i++) { const q = at(i, 1.1); busy.push(((near.length || inCorner(q[0], q[1])) && [0, 1.1, PAVED[1]].some(d => at(i, d)[4] < 0.05)) || gone(q[0], q[1])); }
+      for (let i = 0; i <= n; i++) { const q = at(i, 1.1); busy.push(((near.length || beside(q[0], q[1])) && [0, 1.1, PAVED[1]].some(d => at(i, d)[4] < 0.05)) || gone(q[0], q[1])); }
       for (let i = 0; i < n; ) {
         let j = i + 1;
         if (!busy[i] && !busy[j]) { while (j < n && !busy[j + 1]) j++; lay(i, j, FEW, true); } else lay(i, j, hold.cuts.length ? TOP : FEW, false);
@@ -349,7 +350,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     };
     // the same round the end of a road, or round a bend
     const corner = (x, z, e) => {
-      const near = [...C.kerbBins.in(C.kerbBins.cell(x, z))].filter(i => C.beside(i, x, z) < 3.2), n = 10, TOP = FEW, at = (i, d) => { const a = (i / n) * 6.28319, X = x + Math.cos(a) * (e + 0.02 + d), Z = z + Math.sin(a) * (e + 0.02 + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, X, Z)); if (inCorner(X, Z)) f = Math.min(f, offTar(X, Z)); return [X, Z, d, (a * e) / 0.75, f]; };
+      const near = [...C.kerbBins.in(C.kerbBins.cell(x, z))].filter(i => C.beside(i, x, z) < 3.2), n = 10, TOP = FEW, at = (i, d) => { const a = (i / n) * 6.28319, X = x + Math.cos(a) * (e + 0.02 + d), Z = z + Math.sin(a) * (e + 0.02 + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, X, Z)); f = Math.min(f, C.added(X, Z)); return [X, Z, d, (a * e) / 0.75, f]; };
       let old = TOP.map(d => at(0, d));
       for (let i = 1; i <= n; i++) { const now = TOP.map(d => at(i, d)); for (let j = 0; j + 1 < TOP.length; j++) cell4([old[j], now[j], now[j + 1], old[j + 1]], 0.007, false); old = now; }
     };
@@ -382,6 +383,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.path(r) ? 4 : 8)));
       const car = kind < C.drive, walk = C.walks[r], color = C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
         lift = car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = car ? (kind === 7 ? PLAIN : LANES) : TRACK;
+      stone = r === C.crescent.road ? BLOCKS : PAVE;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
@@ -480,7 +482,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     c = 0;
     const at = C.trees, bark = BARK, green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
     for (const i of C.treeChunks.in(k)) {
-      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = i >= C.bigTrees ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(x + x0, z + z0) ? 0.45 : 1), g = (onVerge(x + x0, z + z0) ? SHADY : green)[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
+      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = i >= C.bigTrees ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(x + x0, z + z0) ? 0.45 : 1), g = Math.hypot(x + x0 - 1876, z + z0 + 58) < 2 ? PLUM : (onVerge(x + x0, z + z0) ? SHADY : green)[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
       // a trunk that leans a little and forks into limbs
       const rnd = n => mix(i * 31 + n, 1000) / 1000, limb = (a, b, r0, r1, n = 4) => {
         for (let q = 0; q < n; q++) {

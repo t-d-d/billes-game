@@ -42,6 +42,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/plaza.js` | The floor of the fountain, the caps over its jets and the long benches |
 | `game/edgedata.js` | Where those things stand, for the car and the tests |
 | `game/facing.js` | The fronts of the houses and shops round The Level, one by one, and the flint wall |
+| `game/crescent.js`, `game/crescentdata.js` | Hanover Crescent: its wall, gates, lodges, parking bays and front gardens; where they stand and what stops a vehicle |
 | `game/edges.js` | Along the park's edges: iron railings, benches, bins, bicycle stands and lockers, a flag and a hedge |
 | `game/playground.js` | The playground: floors, tower, slides, playhouse, logs, benches, shrubs and grasses |
 | `game/entrance.js` | The entrance from St Peter's Place: the arch, curved walls, lodge and café |
