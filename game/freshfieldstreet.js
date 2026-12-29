@@ -83,8 +83,8 @@ export function freshStreet(C) {
   // before the houses, about 3 metres in front of them
   const homes = [];
   for (const [b, o] of C.own) {
-    if (o.swept !== MARK || !o.wall) continue;
-    const s = C.buildAt[b], at = k => [C.buildPts[(s + k) * 2] * u, C.buildPts[(s + k) * 2 + 1] * u], A = at(o.keep[o.main]), B = at(o.keep[(o.main + 1) % o.keep.length]), l = Math.hypot(B[0] - A[0], B[1] - A[1]), m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    if ((o.swept !== MARK && o.beside === undefined) || !o.wall) continue;
+    const s = C.buildAt[b], at = k => [C.buildPts[(s + k) * 2] * u, C.buildPts[(s + k) * 2 + 1] * u], i = o.beside ?? o.main, A = at(o.keep[i]), B = at(o.keep[(i + 1) % o.keep.length]), l = Math.hypot(B[0] - A[0], B[1] - A[1]), m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
     const k = Object.keys(W).reduce((a, k) => (where(W[k].p, ...m)[0] < where(W[a].p, ...m)[0] ? k : a), 'up'), w = W[k], [d, mid] = where(w.p, ...m), q = along(w.p, mid), side = (m[0] - q.x) * q.n[0] + (m[1] - q.z) * q.n[1] > 0 ? 1 : -1, sA = where(w.p, ...A)[1], sB = where(w.p, ...B)[1];
     homes.push({ b, o, k, w, d, side, l, sA, sB, lo: Math.min(sA, sB), hi: Math.max(sA, sB) });
   }

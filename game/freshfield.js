@@ -4,6 +4,7 @@
 // drawing in this file, so that the tests can read it. The street itself is in freshfieldstreet.js.
 import { placeRound } from './parkroads.js';
 import { front } from './steinefronts.js';
+import { REDEND } from './kemptown.js';
 
 const WHITE = '#f3f1ea', CREAM = '#efe4ca', BRICK = '#96523f', RED = '#a85a40', BROWN = '#5e4a40', TILE = '#7d4635', SLATE = '#5f6469', OLD = '#7a6a58', BLACK = '#26272b', NAVY = '#26344f', IRON = 'iron';
 // Along a front everything is a share counted from the right as you face it, and heights are metres above the pavement (see frontage.js). wall:
@@ -43,7 +44,6 @@ const vivid = h => { const v = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16
 // each: the middle of its outline, which way it looks (degrees), how high, storeys, colour, and the front from left to right as you face it (see marineparade.js)
 export const FRESH = [
   // Freshfield Road, the west side, from Eastern Road up
-  [2196.6, 1044.8, 107, 21.5, 7, '#e9e0c8', 'wwwwwww', { look: 'flats', flat: 1, lower: [2, BRICK], bands: 7, wall: 'rail' }],
   [2217.4, 1007.9, 106, 12.8, 3, '#8f8a80', '', { look: 'flats', flat: 1, glass: [0.7, 4.7, 8.7].flatMap(y => [0, 1, 2, 3, 4, 5, 6].map(i => [0.17 + i * 0.118, 0.27 + i * 0.118, y + 0.4, y + 2.5, 3, 2, '#dcd8cc'])), slabs: [[0, 0.13, 0, 13.2, 0.25, '#e8e6de'], ...[4.05, 8.05, 12.4].map(y => [0.13, 1, y, y + 0.4, 0.18, '#d5d1c5'])], door: '#4a5258', wall: 'rail' }],
   mews([2261.3, 976.2, 116], 'wc'), mews([2263.5, 971.7, 117], 'cw'), mews([2265.7, 967.3, 117], 'dc', 'picket'), mews([2267.8, 963.0, 115], 'cd'), mews([2269.9, 958.6, 116], 'dc', 'picket'), mews([2272.0, 954.2, 115], 'cd'), mews([2274.2, 949.6, 117], 'cw'), mews([2277.0, 944.4, 117], 'cww', 'hedged', { gables: [[0.79, 1.9, 1, WHITE, 0.8]] }),
   [2277.0, 938.6, 66, 6, 2, '#e6e4de', 'wwww', { gables: [[0.5, 3, 1.5, WHITE, 0.2]], roof: OLD, wall: 'green' }],
@@ -100,7 +100,6 @@ export const FRESH = [
   [2482.6, 691.3, 308, 6, 2, WHITE, '-c', { roof: '#6a4a3e', wall: 'chalk' }], [2476.8, 693.6, 307, 6, 2, '#dde6ec', 'wwd', { flat: 1, wall: 'chalk' }], [2473.6, 697.9, 308, 6, 2, '#e3e8ee', 'dc', { roof: '#6a4a3e', wall: 'chalk' }], [2472.7, 704.1, 308, 5.9, 2, '#6a6d72', 'cd', { roof: '#6a4a3e', wall: 'low' }], [2469.2, 708.8, 306, 5.9, 2, '#e6e9ec', 'dc', { roof: '#6a4a3e', wall: 'chalk' }], [2466.5, 712.7, 308, 5.9, 2, '#c3d6ea', 'cd', { door: NAVY, roof: '#6a4a3e', wall: 'chalk' }],
   [2459.1, 720.5, 307, 6.2, 2, '#eee8dc', 'wwcw', { hip: 1, roof: '#6b564a', slabs: [[0.06, 0.2, 0, 2.2, 0.03, '#d8d8d4']], wall: ['white', [[0.13, 3], [0.6, 1.4]]] }], ...[[2427.1, 764.3, 331], [2421.3, 767.5, 331]].map(p => [...p, 4.9, 2, '#e4ddcc', 'wd', { roof: '#6b564a', slabs: [[0.55, 1, 2.6, 4.7, 0.03, '#96523f']], bands: 0, wall: 'low' }]), ...[[2413.1, 775.4, 309, '#e9e4d4'], [2408.9, 780.7, 308, '#e6e0cc']].map(p => [...p.slice(0, 3), 4.7, 2, p[3], 'wd', { roof: '#6b564a', bands: 0, wall: 'green' }]),
   // the big hall by Eastern Road: brick with stone columns, pale panels, a dark blue edge
-  [2292.3, 1081.0, 293, 7.4, 2, '#d9d6cc', '', { look: 'flats', flat: 1, slabs: [[0, 1, 0, 3.7, 0.12, '#8f4a3a'], [0, 1, 6.2, 6.6, 0.2, '#8f959a'], [0, 1, 6.6, 7.6, 0.35, '#2b3a5a'], ...Array.from({ length: 12 }, (_, i) => [i * 0.0895, i * 0.0895 + 0.012, 0, 6.2, 0.3, '#cfc8b8'])], bands: 0 }],
   // Montague Place, the east side, from St George's Road up
   [2308.3, 1265.3, 293, 6.4, 2, '#ecebe6', 'dw', { roof: SLATE, bands: 0 }],
   [2329.6, 1259.7, 294, 5.2, 1, '#7b6a58', '', { flat: 1, gables: [[0.5, 19, 3.3, WHITE, 0.1, '#7b6a58']], slabs: [[0.06, 0.24, 0, 3.6, 0.04, '#7a1f2c'], [0.4, 0.6, 0, 3.6, 0.04, '#7a1f2c'], [0.76, 0.94, 0, 3.6, 0.04, '#7a1f2c'], [0.28, 0.72, 3.7, 4.6, 0.1, WHITE]], text: [['1ST CLASS GARAGE', 0.5, 4.15, 0.6, '#7a1f2c', 0.42, 0.14]], bands: 0 }],
@@ -108,9 +107,8 @@ export const FRESH = [
   [2326.3, 1223.9, 293, 6.9, 3, WHITE, 'c', { up: 1, to: 2, doors: [[0.17, '#7d8288']], roof: SLATE }], [2327.9, 1220.1, 292, 6.9, 3, WHITE, 'c', { up: 1, to: 2, doors: [[0.17, '#a8232c']], roof: SLATE }], [2329.5, 1216.3, 294, 6.9, 3, WHITE, 'c', { up: 1, to: 2, doors: [[0.17, NAVY]], roof: SLATE }], [2331.2, 1212.5, 292, 6.9, 3, WHITE, 'c', { up: 1, to: 2, shop: { paint: '#e4e2da', ink: '#33373b' }, roof: SLATE }],
   // past College Street
   [2336.8, 1200.4, 294, 8.4, 3, WHITE, 'dw', { door: '#33373b', roof: SLATE }], [2338.9, 1195.7, 292, 8.4, 3, '#dcdce4', 'wd', { lower: [1, BRICK], door: '#a8232c', roof: SLATE }], [2341.1, 1190.6, 295, 8.4, 3, '#dcdce4', 'dw', { lower: [1, BRICK], door: '#d99aa8', roof: SLATE }],
-  [2367.8, 1177.6, 294, 8.6, 3, '#8f4f3e', 'wwcwwcwwcwwcww', { attic: 2.8, roof: SLATE, bays: '#ecebe4', dormers: [0.1, 0.24, 0.38, 0.52, 0.66, 0.8, 0.93].map(f => [f, 1.7]), bands: 0, door: '#33373b' }],
+  [2367.8, 1177.6, 294, 9.7, 3, '#8f4f3e', 'wwcwwcwwcwwcww', { attic: 2.8, roof: SLATE, bays: '#ecebe4', dormers: [0.1, 0.24, 0.38, 0.52, 0.66, 0.8, 0.93].map(f => [f, 1.7]), bands: 0, door: '#33373b' }],
   // Montague Place, the west side: buff flats, the day centre, the tall block
-  [2326.0, 1169.4, 110, 12.6, 4, '#a58a6a', 'wwwwww', { hip: 1, roof: '#4b4d53', bands: 0, door: '#33505a', wall: ['low', [[0.5, 2]]] }],
   [2298.0, 1194.8, 108, 3.4, 1, '#9a6a50', 'wwdww', { flat: 1, slabs: [[0, 1, 2.85, 3.5, 0.3, WHITE]], bands: 0, wall: ['low', [[0.5, 3]]] }],
   [2287.7, 1214.2, 106, 56, 20, '#efe4c4', 'wwwcwww', { look: 'flats', flat: 1, bays: '#cfd4d6', lower: [1, WHITE], bands: 0, decks: Array.from({ length: 19 }, (_, i) => (i + 1) * 2.8).flatMap(y => [[0.02, 0.2, y, 1, '#e4dcc4'], [0.8, 0.98, y, 1, '#e4dcc4']]) }],
   // Montague Street: the cream block and its low front on the north side
@@ -128,14 +126,30 @@ export const FRESH = [
 export const MARK = 14;
 // the long side on Montague Place of the pub at the corner of St George's Road (its front is in kemptown.js): an old dairy, with its name in raised letters
 const DAIRY = [2304.3, 1274.9], SIDE = { lower: [1, BLACK], bands: 2, gables: [[0.5, 4, 2.2, '#e4dcc8', 0.15, '#a08a78'], [0.14, 3, 1.7, '#e4dcc8', 0.15, BRICK]], slabs: [[0.3, 0.7, 6.15, 6.75, 0.1, '#e4dcc8']], text: [['SUSSEX DAIRY CO', 0.5, 6.45, 0.4, '#7a4a38', 0.4, 0.13]] };
+// Three blocks at the corners of Eastern Road have their main front there, in kemptown.js, and one has its end there. Here are their other fronts, by the way they look
+const ROUND = [
+  [2196.6, 1044.8, 107, '#e9e0c8', '', { slabs: [[0, 1, 6, 21, 0.03, '#e9e0c8']], glass: Array.from({ length: 7 }, (_, i) => [0.18, 0.5, 0.82].map(f => [f - 0.08, f + 0.08, i * 2.95 + 1, i * 2.95 + 2.4, 2, 1])).flat() }, 'rail'],
+  [2292.3, 1081.0, 293, '#d9d6cc', '', { slabs: [[0, 1, 3.7, 7.3, 0.02, '#d9d6cc'], [0, 1, 6.2, 6.6, 0.2, '#8f959a'], ...Array.from({ length: 12 }, (_, i) => [i * 0.0895, i * 0.0895 + 0.012, 0, 6.2, 0.3, '#cfc8b8'])], glass: Array.from({ length: 11 }, (_, i) => [i * 0.0895 + 0.02, i * 0.0895 + 0.08, 4.2, 5.9, 3, 1]) }],
+  [2367.8, 1177.6, 24, '#8f4f3e', '', REDEND],
+  [2326.0, 1169.4, 110, '#a58a6a', 'wwwwww', { bands: 0, door: '#33505a' }, ['low', [[0.5, 2]]]],
+];
 export function freshfield(C) {
   const left = placeRound(C, FRESH, [2120, 3160, -150, 1330], MARK), u = 1 / C.unit;
   // each keeps its wall, for freshfieldstreet.js
   for (const [b, o] of C.own) {
-    if (o.swept !== MARK && !(o.shops?.length && Math.hypot(C.buildPts[C.buildAt[b] * 2] * u - DAIRY[0], C.buildPts[C.buildAt[b] * 2 + 1] * u - DAIRY[1]) < 12)) continue;
+    if (o.swept !== MARK && !ROUND.some(f => Math.hypot(C.buildPts[C.buildAt[b] * 2] * u - f[0], C.buildPts[C.buildAt[b] * 2 + 1] * u - f[1]) < 60) && !(o.shops?.length && Math.hypot(C.buildPts[C.buildAt[b] * 2] * u - DAIRY[0], C.buildPts[C.buildAt[b] * 2 + 1] * u - DAIRY[1]) < 12)) continue;
     const s = C.buildAt[b], n = C.buildAt[b + 1] - s;
     let x = 0, z = 0;
     for (let k = 0; k < n; k++) (x += (C.buildPts[(s + k) * 2] * u) / n), (z += (C.buildPts[(s + k) * 2 + 1] * u) / n);
+    const r = ROUND.find(f => Math.hypot(f[0] - x, f[1] - z) < 0.4);
+    if (r) {
+      const at = j => { const k = s + o.keep[j % o.keep.length]; return [C.buildPts[k * 2] * u, C.buildPts[k * 2 + 1] * u]; }, long = j => Math.hypot(at(j + 1)[0] - at(j)[0], at(j + 1)[1] - at(j)[1]);
+      const turn = j => Math.cos(Math.atan2(at(j + 1)[1] - at(j)[1], at(j + 1)[0] - at(j)[0]) - (r[2] * Math.PI) / 180), i = o.keep.reduce((m, _, j) => (j !== o.main && turn(j) > 0.95 && long(j) > (m < 0 ? 0 : long(m)) ? j : m), -1);
+      const { cols, wins, bays, doors, bands, slabs, glass } = front([0, 0, o.high, o.floors, r[3], r[4], r[5]], long(i));
+      (o.walls = { ...o.walls, [i]: { cols, wins, bays, doors, bands, slabs, glass } }), (o.sides[i] = 1);
+      if (o.swept !== MARK) (o.wall = r[6]), (o.beside = i);
+      if (o.swept !== MARK) continue;
+    }
     if (o.swept !== MARK) {
       if (Math.hypot(DAIRY[0] - x, DAIRY[1] - z) > 0.4) continue;
       const at = j => { const k = s + (o.keep ?? [0, 1, 2, 3])[j % n]; return [C.buildPts[k * 2] * u, C.buildPts[k * 2 + 1] * u]; }, i = [0, 1, 2, 3].reduce((m, j) => (at(j + 1)[1] - at(j)[1] < at(m + 1)[1] - at(m)[1] ? j : m), 0), [a, q] = [at(i), at(i + 1)];
