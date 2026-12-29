@@ -10,9 +10,12 @@ export function hide(shore, groups, eye) {
   const near = shore.list ??= edges(shore), { x, y, z } = eye;
   // only close to a wall that is higher than the eye is there anything to gain
   const low = z > 700 && near.some(([ax, az, bx, bz, top]) => { const wx = bx - ax, wz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * wx + (z - az) * wz) / (wx * wx + wz * wz))); return top > y + 0.5 && Math.hypot(x - ax - wx * t, z - az - wz * t) < 120; });
+  let measured = 0;
   for (const g of groups) {
     const u = g.userData;
     if (!low && !u.some) continue;
+    // measuring a square takes a moment, so it is one in each frame; until then it is drawn
+    if (low && !u.edge && measured++) continue;
     let most = -Infinity;
     if (low) {
       if (!u.edge) {
