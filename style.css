@@ -71,6 +71,7 @@ body:not([data-state=load]) #load, [data-state=load] #ready { display: none; }
 .row button[aria-pressed=true] { background: var(--rail); box-shadow: none; font-weight: 700; }
 #paints button { background: var(--c); }
 #paints button[aria-pressed=true] { background: var(--c); box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--chalk); }
+#last { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: #fff2; font-size: 14px; }
 #how { margin: 8px 0; font-size: 15px; }
 summary, label { display: block; padding: 7px 0; cursor: pointer; }
 #version { display: block; font-size: 13px; }

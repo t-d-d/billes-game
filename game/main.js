@@ -25,6 +25,7 @@ import { sky, sea, SUN, HAZE } from './sky.js';
 import { hide } from './behind.js';
 import { clamp } from './tilt.js';
 import { set, save, askTilt, tiltWorks, tilt, rest, read, landscape } from './input.js';
+import { last as lastRide, note } from './last.js';
 import { scr, fit, place } from './screen.js';
 import { startSound, engine, rumble, thump, splash, beep, mute, quiet } from './sound.js';
 
@@ -132,10 +133,12 @@ trains.time = Math.random() * 900;
 trains.update(0);
 people = new People(city, CROWD());
 crowd = new PeopleView(scene);
-const garage = {}, MODELS = { car: carModel, scooter: scooterModel, dirt: dirtModel };
+const before = lastRide(store), garage = {}, MODELS = { car: carModel, scooter: scooterModel, dirt: dirtModel };
 { // it begins on the seafront, with the i360 and then the pier ahead
   const [ix, iz] = city.places.i360, d = city.route.map(([x, z]) => Math.abs(Math.hypot(x - ix, z - iz) - 520) + (x > ix ? 9999 : 0)), i = d.indexOf(Math.min(...d)), [a, b] = [city.route[i], city.route[i + 1]];
   car.rescue((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], a[1] - b[1]));
+  // or goes on where the last ride was cut off
+  if (before.from) car.rescue(clamp(before.from.x, city.x0 + 40, city.x1 - 40), clamp(before.from.z, city.z0 + 40, city.z1 - 40), before.from.h);
 }
 traffic.fill(car.x, car.z, 25, car.h);
 people.fill(car.x, car.z, 8, car.h);
@@ -388,7 +391,18 @@ $('drive').onclick = async () => {
   if (touchy) landscape(), refit();
   play();
 };
+// how the ride stands, kept on the phone every two seconds
+let secs = 0, noteAt = 0, begun = !!before.from, left = Date.now(), gone = false;
+const keep = how => { if (begun && !gone) note(store, { x: car.x, z: car.z, h: car.h, v: window.VERSION, secs, how, at: Date.now(), said: $('last').textContent }); };
+if (before.from) $('drive').textContent = 'Drive on';
+if (before.cut) ($('last').textContent = before.cut), ($('last').hidden = false), before.from && keep('away'); // said again if a new version opens the page once more
+addEventListener('pagehide', () => keep('away'));
+// the phone can take the graphics away from a page. What was drawn is gone then, so the page is opened again, and the ride goes on from there
+$('view').addEventListener('webglcontextlost', e => { e.preventDefault(); if (at() === 'drive') keep('lost'); gone = true; if (!document.hidden) setTimeout(() => location.reload(), 300); });
 function play() {
+  begun = true;
+  $('last').hidden = true;
+  $('last').textContent = '';
   const me = ++turn;
   stayAwake();
   // held well over from the start, as when lying on a sofa
@@ -397,9 +411,10 @@ function play() {
     setTimeout(() => me === turn && say(''), 3500);
   }
   state('drive');
+  keep('ride');
 }
-function pause() { turn++; say(''); awake?.release?.(); awake = null; state('menu'); $('drive').textContent = 'Drive on'; }
-function openMap() { turn++; say(''); state('map'); Object.assign(big, { x: car.x, z: car.z, k: Math.max(0.2, big.k) }); big.at.clear(); drawBig(); }
+function pause() { keep('away'); turn++; say(''); awake?.release?.(); awake = null; state('menu'); $('drive').textContent = 'Drive on'; }
+function openMap() { keep('away'); turn++; say(''); state('map'); Object.assign(big, { x: car.x, z: car.z, k: Math.max(0.2, big.k) }); big.at.clear(); drawBig(); }
 $('b-pause').onclick = pause;
 $('b-cam').onclick = () => (eye.mode = (eye.mode + 1) % 3);
 $('b-mid').onclick = () => { if (!tiltWorks()) return; const me = turn; rest(); beep(880, 0.2); say('Straight on is now here'); setTimeout(() => me === turn && say(''), 900); };
@@ -412,7 +427,7 @@ addEventListener('keydown', e => {
   if (at() === 'drive') { if (k === 'c') $('b-cam').click(); if (k === 'r') $('b-back').click(); if (k === 'm') openMap(); if (k === 'f') toggleFull(); if (k === 'escape' || k === 'p') pause(); }
   else if (at() === 'map' && (k === 'escape' || k === 'm')) play();
 });
-document.addEventListener('visibilitychange', () => { quiet(document.hidden); if (document.hidden && at() === 'drive') pause(); });
+document.addEventListener('visibilitychange', () => { quiet(document.hidden); if (document.hidden) { left = Date.now(); if (at() === 'drive') pause(); } else if (gone) location.reload(); });
 
 // ---- every picture
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), roundTo = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -500,7 +515,7 @@ function look(dt) {
 const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), upward = new THREE.Vector3().crossVectors(SUN, right), spotAt = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const real = (now - last) / 1000, dt = Math.min(0.1, real);
   if (at() !== 'load') pace(now - last);
   last = now;
   refit();
@@ -510,6 +525,8 @@ function frame(now) {
   trains.update(dt, on ? car : null);
   railView.update(cam.position.x, cam.position.z, t);
   if (on) {
+    secs += Math.min(2, real);
+    if (now > noteAt) (noteAt = now + 2000), keep('ride');
     const i = game.hands ? game.hands() : read(dt);
     car.braking = i.brake;
     car.update(dt, i);
@@ -583,10 +600,11 @@ function frame(now) {
   if (city.shore) hide(city.shore, world.live.values(), cam.position); // what the sea wall hides is not drawn
   R.render(scene, cam);
 }
-export const game = (window.game = { car, city, world, traffic, people, crowd, trains, railView, eye, go, cam, R, hands: null, get level() { return level; }, get parkDone() { return green === true; }, get shed() { return shed; }, get lawns() { return lawns; }, get field() { return field; } });
+export const game = (window.game = { car, city, world, traffic, people, crowd, trains, railView, eye, go, cam, R, hands: null, get begun() { return begun; }, get left() { return left; }, get level() { return level; }, get parkDone() { return green === true; }, get shed() { return shed; }, get lawns() { return lawns; }, get field() { return field; } });
 // the streets round the start are made before the menu shows
 for (let i = 0; i < 400 && world.update(car.x, car.z, 30); i++) if (i % 4 === 0) await wait(0);
 nearLevel(4000);
+if (before.from) go(car.x, car.z, car.h); // also makes the station or the park that it is in
 $('load').firstElementChild.style.width = '100%';
 state('menu');
 requestAnimationFrame(n => ((last = n), frame(n)));
