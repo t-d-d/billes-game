@@ -7,6 +7,7 @@ import { HUTS, OVAL, PLAY, PARK } from './leveldata.js';
 import { toST, toXZ, within } from './skate.js';
 import { BOARDED, BRIDGES, MIDDLE } from './city.js';
 import { jets as places, plaza } from './plaza.js';
+import { edges } from './edges.js';
 import { playground } from './playground.js';
 import { entrance } from './entrance.js';
 import { unionRoad } from './unionroad.js';
@@ -260,6 +261,7 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group,
   yield* unionRoad({ C, S, piece, tuft, leafy, group, brick, round, beam });
   yield* entrance({ C, S, piece, leafy, group, brick, round, beam });
   yield* circle({ C, S, piece, fill, tuft, leafy, group, brick, round, beam });
+  yield* edges({ C, S, piece, leafy, brick, beam, round });
   yield* pitWall({ C, S, piece, tuft, group });
   return fountain(C, group);
 }

@@ -1,4 +1,5 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
+import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
 import { pub, byPub, onForecourt } from './pubdata.js';
@@ -209,6 +210,7 @@ export class City {
       this.post(x, z, i >= this.bigTrees ? 0.5 : 0.35);
     }
     this.treeChunks.done();
+    for (const q of edgePosts(this)) this.post(...q);
     this.lampChunks = bins(CHUNK);
     for (let i = 0; i < this.lamps.length; i += 2) this.lampChunks.add(i, this.lamps[i] * u, this.lamps[i + 1] * u, this.lamps[i] * u, this.lamps[i + 1] * u);
     this.lampChunks.done();

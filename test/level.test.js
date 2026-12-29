@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ARM, BED, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, RAILS, WALLED, doorway, hedgerow, seats, roadside, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
 import { DEEP, POOL, RIM, height, pipeAt, toST, toXZ, within } from '../game/skate.js';
+import { edgePosts, lines } from '../game/edgedata.js';
 import { PARK, PIT, PLAY, RAMPS } from '../game/leveldata.js';
 
 const bytes = await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))])), city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))]))), S = city.skate, u = 1 / city.unit;
@@ -215,4 +216,14 @@ test('nothing solid stands on the paths of the playground', () => {
     if (within(PLAY, a, b) < 1 || within(PLAY, c, d) < 1) continue;
     for (const [x, z, w] of city.posts) { const dx = c - a, dz = d - b, k = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); assert.ok(Math.hypot(x - a - dx * k, z - b - dz * k) > w + 1, `${x} ${z}`); }
   }
+});
+
+test('what stands along the edges of the park is solid, and leaves every road and path clear', () => {
+  const o = edgePosts(city), L = lines(city);
+  assert.ok(o.length > 40 && L.length > 100, `${o.length} ${L.length}`);
+  for (const [x, z, r] of o) {
+    assert.ok(city.posts.some(p => p[0] === x && p[1] === z), 'a car stops at it');
+    assert.ok((city.road(x, z, 8)?.d ?? 9) > r, `${x} ${z} stands in the way`);
+  }
+  for (const [p, q] of L) assert.ok(city.road(...p, 8).d > 1 && city.road(...q, 8).d > 1, `a railing across a path at ${p}`);
 });

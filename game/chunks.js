@@ -1,4 +1,5 @@
 // Turns the map into things to look at, one square of 256 m at a time, near the car. The rest of the city is a rough shape far away.
+import { PARK } from './leveldata.js';
 import * as THREE from 'three';
 import { CHUNK, KERB, PAVED } from './city.js';
 import { col, cols, mix, paint } from './paint.js';
@@ -8,6 +9,7 @@ import { Letters } from './signs.js';
 import { street } from './street.js';
 import { Marks } from './marks.js';
 import { SUN } from './sky.js';
+import { within } from './skate.js';
 import { inCorner, offTar } from './cornerdata.js';
 import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING, SHARED } from './ground.js';
 // how a path for bicycles is drawn, by City.path
@@ -15,7 +17,7 @@ const LOOKS = [0, CYCLE, SHARED, RING];
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 // the grass of The Level is a fresher green, and its old trees are darker than those in the streets
-const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), turf = (C, kind, x, z) => (C.inLevel(x, z) ? LAWN : GROUND[kind]);
+const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), onVerge = (x, z) => x > 1572 && x < 1846 && z > -95 && z < 215 && within(PARK, x, z) > -24, turf = (C, kind, x, z) => (onVerge(x, z) ? LAWN : GROUND[kind]);
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030');
 // what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
 const leaves = () => paint(1024, 1024, (g, w, h) => {
@@ -478,7 +480,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     c = 0;
     const at = C.trees, bark = BARK, green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
     for (const i of C.treeChunks.in(k)) {
-      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = i >= C.bigTrees ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(x + x0, z + z0) ? 0.45 : 1), g = (C.inLevel(x + x0, z + z0) || (i >= C.bigTrees && z + z0 > -88) ? SHADY : green)[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
+      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = i >= C.bigTrees ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(x + x0, z + z0) ? 0.45 : 1), g = (onVerge(x + x0, z + z0) ? SHADY : green)[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
       // a trunk that leans a little and forks into limbs
       const rnd = n => mix(i * 31 + n, 1000) / 1000, limb = (a, b, r0, r1, n = 4) => {
         for (let q = 0; q < n; q++) {
