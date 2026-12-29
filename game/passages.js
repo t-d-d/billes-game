@@ -7,8 +7,11 @@ export const PASSAGES = [
   { name: "Cavendish Court, St George's Road", from: [2697.2, 1459.9], to: [2701.6, 1447.6], half: 2.2, high: 3, wall: '#c4a574', paved: [2688, 1436, 2710, 1462] },
   { name: 'College Place', from: [2445.6, 1296.1], to: [2438.7, 1292.95], half: 1.35, high: 3.3, round: 0.9, wall: '#d99a9e' },
   { name: 'Garnet House', from: [2367.4, 1293.8], to: [2358.4, 1289.75], half: 1.6, high: 3.2, wall: '#7d5647' },
-  { name: 'Arundel Street', from: [3492.6, 1676.6], to: [3504.4, 1680.65], half: 1.4, high: 2.7, wall: '#96523f' },
-  { name: 'Manor Paddock', from: [3473.4, 1223.6], to: [3467.6, 1221.7], half: 1.15, high: 2.7, round: 0.5, wall: '#96523f' },
+  { name: 'Arundel Road', from: [3492.6, 1676.6], to: [3504.4, 1680.65], half: 1.4, high: 2.7, wall: '#96523f' },
+  { name: 'Playden Close', from: [3473.4, 1223.6], to: [3467.6, 1221.7], half: 1.15, high: 2.7, round: 0.5, wall: '#96523f' },
+  { name: 'Guildford Street to Upper Gloucester Road', from: [1016.95, 378], to: [1013.3, 390.4], half: 1.35, high: 2.7, wall: '#e4e2da' },
+  { name: 'Fleet Street arch', from: [1224.4, 107], to: [1225.2, 87.5], half: 3, high: 3.6, wall: '#c9c9c4' },
+  { name: 'Gloucester Passage', from: [1427.05, 437.6], to: [1425, 449.4], half: 1.15, high: 2.3, wall: '#d8d2c2' }, // a doorway of a metre or so in real life
 ];
 // tunnels of a railway that closed long ago, deep under the houses: the map has them as roads
 const BURIED = 'Kemp Town Branch Line';

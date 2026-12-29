@@ -67,7 +67,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/londonstreet.js`, `game/londondraw.js` | What stands on London Road and is painted on it: where the lamps, shelters, cycle stands and crossings are, and how they are drawn |
 | `game/prestonroad.js` | The fronts of Preston Road from Preston Circus to the park, one by one: 100 buildings, their shops, garden walls and steps, and the tall flats behind the circus |
 | `game/prestonstreet.js`, `game/prestondraw.js` | What stands on Preston Road and is painted on it: red and yellow lines, parking bays with cars, lamps, bollards, planters and hire bicycles, and how they are drawn |
-| `game/passages.js`, `game/waycut.js`, `game/passagedraw.js` | The six ways under a house in Kemptown that are open in real life: where they are, how they are cut out of the house, and what one sees inside |
+| `game/passages.js`, `game/waycut.js`, `game/passagedraw.js` | The nine ways under a house, six in Kemptown and three near the North Laine, that are open in real life: where they are, how they are cut out of the house, and what one sees inside |
 | `game/fronts.js` | The fronts that were read quickly, a whole street at a time: turns a few numbers a house into the same kind of list as `facing.js`, which wins where both have one |
 | `game/crescent.js`, `game/crescentdata.js` | Hanover Crescent: its wall, gates, lodges, parking bays and front gardens; where they stand and what stops a vehicle |
 | `game/station.js`, `game/stationdata.js` | Brighton station, inside and out: its floor, walls, roof, platforms and ways in; where they stand and what stops a vehicle |
@@ -104,7 +104,7 @@ A computer has no tilt sensor, so use the keys there.
 | `tools/shops.py`, `tools/kinds.py` | Find the shops and what each one sells. Run `kinds.py` after every `build.py`: it adds that to `data/city.bin` |
 | `tools/trees.py` | Downloads the council's list of its trees. `python tools/trees.py plant` puts them into `data/city.bin`: run it after every `build.py` |
 | `tools/railway.py`, `tools/timetable.mjs` | Lay the tracks, platforms, cuttings and banks from the map into `data/railway.bin`, then find a timetable in which no two trains meet and write it into `game/rail.js`. Run both, in that order, after every `build.py` |
-| `tools/fronts.py`, `tools/fronts.csv` | The fronts of 5,215 houses in Hanover, Kemptown and round Queen's Park: wall colour, windows, door, balcony, storeys and height. Run `fronts.py` after `kinds.py`: it adds them to `data/city.bin`. A house is found by the middle of its outline, so a new map keeps them |
+| `tools/fronts.py`, `tools/fronts.csv` | The fronts of 5,871 houses in Hanover, Kemptown, round Queen's Park and by the North Laine: wall colour, windows, door, balcony, storeys and height. Run `fronts.py` after `kinds.py`: it adds them to `data/city.bin`. A house is found by the middle of its outline, so a new map keeps them |
 
 ## What is real and what is not
 
@@ -127,6 +127,8 @@ The railway lines are real: 53 km of track, each one where the map has it, with 
 St Peter's Church has its real size and shape, measured from photographs of 2020 to 2026: a tower of 41 m, five bays of nave, and the sandstone end of 1906. It is drawn without the scaffolding, and with the four spikes on the lower half of the tower that are waiting to be put back. The doors at the foot of the tower were behind boards in every photograph, so they are a guess, and the banners on its walls are our own.
 
 The side streets of Kemptown and of the Queen's Park neighbourhood were read the same quick way: 4,120 houses, with their iron balconies and gables. On a sample of 60 that was read twice, about 55 had nothing wrong. Some 350 that were blurred, behind scaffolding or behind trees, and about as many that no road passes, keep the usual look.
+
+The housing streets between North Road and London Road, and in front of the station, were read the same way: 656 houses, from Kemp Street, Over Street and Tidy Street to Clifton Street and New England Street. On a sample of 40 looked at again, one was wrong and was put right. The doorway of Gloucester Passage is made wider than the real one, so that the car fits too.
 
 From Old Steine up to St Peter's Church the 192 fronts along both sides are close to real: colour, storeys, bays, shop fronts and balconies, from photographs of 2020 to 2026. Heights are good to about a metre. Which side the door is on was often hidden and is a guess, and houses that stood behind scaffolding are drawn without it. The two fountains, the war memorial and the obelisk have about their real size. The pool of the Mazda Fountain lies in the ground in real life; here it has a low edge above it. The words on the memorial are only lines, and flower beds, lamps and benches stand about where they do.
 
