@@ -1,0 +1,10 @@
+// What stands on North Road and is painted on it: street lamps, the 20 in a ring, cycle stands. Only where things are, as in kempstreet.js, which puts
+// them on the kerbs. The lamps are about as many as in real life, their exact places are guessed.
+
+// the middle of North Road, from Queen's Road down to the Steine
+export const NORTHWAY = [[1033.6, 540.6], [1040, 541.8], [1053.6, 546.2], [1086, 551.8], [1122.6, 561.2], [1166.8, 571.4], [1185.4, 575.8], [1196.8, 578.6], [1212.6, 583.2], [1233.6, 588.2], [1251.6, 592], [1284.6, 599.6], [1297, 602.2], [1310.6, 605.8], [1324.4, 608.8], [1356, 616.2], [1373, 619], [1393, 623.2], [1396.8, 624.2], [1432.8, 635.6], [1442.4, 641.4], [1447.2, 642.8], [1456.2, 646.8]];
+const none = { stops: [], hoops: [], rings: [], posts: [], shut: [], lanes: [], walls: [] };
+// how far along, and which side: 1 for north
+export const NORTHSTREETS = [
+  { ...none, way: NORTHWAY, names: /^North Road$/, lamps: Array.from({ length: 14 }, (_, i) => [18 + i * 30, i % 2 ? 1 : -1]), hoops: [[132, 4, 1], [262, 4, -1], [392, 5, -1]], rings: [[30, 1], [236, -1], [340, -1]] },
+];

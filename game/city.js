@@ -11,6 +11,7 @@ import { parkRoads } from './parkroads.js';
 import { kemptown } from './kemptown.js';
 import { northLaine } from './northlaine.js';
 import { kempStreet } from './kempstreet.js';
+import { northRoad, walled } from './northroad.js';
 import { parkEdge } from './parkedge.js';
 import { queensRoads } from './queensroads.js';
 import { queensEdge } from './queensedge.js';
@@ -182,6 +183,7 @@ export class City {
     this.mapTrees ??= this.treeKind.length;
     this.level();
     buried(this);
+    walled(this);
     prestonWide(this);
     crescent(this);
     estate(this);
@@ -276,6 +278,7 @@ export class City {
     this.queensLeft = queensRoads(this);
     this.kempLeft = kemptown(this);
     this.laineLeft = northLaine(this);
+    this.northLeft = northRoad(this);
     this.freshLeft = freshfield(this);
     this.kingsLeft = kingsRoad(this);
     hove(this);

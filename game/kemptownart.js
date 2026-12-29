@@ -10,7 +10,7 @@ function block(p, t0, t1, o0, o1, y0, y1, c, k = 1) {
 }
 const RED = col('#80544a'), SAND = col('#d6c39a'), PANE = col('#4f6272'), PALE = col('#d9d9d3'), TILE = col('#8a5236'), GILT = col('#e0b040'), BLUE = col('#7f9aa8'), DARK = col('#2b2d30'), GREY = col('#8f9496');
 // something round that stands on the roof: its middle, how many sides, and [how wide, how high] from the foot up
-function turned(p, t, o, n, rings, c) {
+export function turned(p, t, o, n, rings, c) {
   const Q = (k, r, y) => p.P(t + Math.cos((k * 6.2832) / n) * r, o + Math.sin((k * 6.2832) / n) * r, y);
   for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < n; k++) p.S.quad(Q(k, rings[i][0], rings[i][1]), Q(k + 1, rings[i][0], rings[i][1]), Q(k + 1, rings[i + 1][0], rings[i + 1][1]), Q(k, rings[i + 1][0], rings[i + 1][1]), c, k % 2 ? 0.92 : 1.04);
 }

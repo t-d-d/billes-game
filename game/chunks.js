@@ -570,7 +570,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       // a front that is drawn straight, though the map's outline goes round its bays (marineparade.js)
       const own = C.own.get(b), keep = own?.keep, side = own?.sides ?? C.wallSide.subarray(s, e), q = keep ? keep.map(i => p[i]) : p, signs = C.signsOn.get(b);
       const ways = C.waysOn.get(b), was = ways && [W.n, S.n, F.n];
-      house(pens, { b, p: q, ground: keep ? keep.map(i => ground[i]) : ground, side, lo, hi, look: C.looks[C.buildLook[b] & 15], shop: !!(C.buildLook[b] & 32), tall: C.buildTall[b] / 2, signs: keep ? signs?.map(v => [v[0], Math.max(0, keep.indexOf(v[1])), ...v.slice(2)]) : signs, own, x: p[0][0] + x0, z: p[0][1] + z0 });
+      house(pens, { b, p: q, ground: keep ? keep.map(i => ground[i]) : ground, side, lo, hi, look: C.looks[C.buildLook[b] & 15], shop: !!(C.buildLook[b] & 32), tall: C.buildTall[b] / 2, signs: keep ? signs?.map(v => [v[0], Math.max(0, keep.indexOf(v[1])), ...v.slice(2)]) : signs, own, x: q[0][0] + x0, z: q[0][1] + z0 });
       if (ways) {
         [W, S, F].forEach((pen, j) => cutWays(pen, was[j], ways, x0, z0));
         for (const w of ways) if (w.on.values().next().value === b) drawWay(pens, w, x0, z0, Math.min(C.surface(w.x, w.z), C.surface(...w.to)), col(own?.color ?? '#efe6d2'), mix(b, 251));

@@ -12,6 +12,7 @@ export const PASSAGES = [
   { name: 'Guildford Street to Upper Gloucester Road', from: [1016.95, 378], to: [1013.3, 390.4], half: 1.35, high: 2.7, wall: '#e4e2da' },
   { name: 'Fleet Street arch', from: [1224.4, 107], to: [1225.2, 87.5], half: 3, high: 3.6, wall: '#c9c9c4' },
   { name: 'Gloucester Passage', from: [1427.05, 437.6], to: [1425, 449.4], half: 1.15, high: 2.3, wall: '#d8d2c2' }, // a doorway of a metre or so in real life
+  { name: 'Barrack Yard, North Road', from: [1395.4, 629], to: [1392.9, 641.4], half: 2.3, high: 4, wall: '#d8d2c6' },
 ];
 // tunnels of a railway that closed long ago, deep under the houses: the map has them as roads
 const BURIED = 'Kemp Town Branch Line';
