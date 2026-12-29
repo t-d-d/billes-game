@@ -109,6 +109,7 @@ export function hedgerow() {
 }
 // the old wall along Union Road: b along it from its gateway (east first), a out of it towards the road. It starts at Park Crescent,
 // is of brick from the second number on, and ends by the houses in the east; the gateway is this far to each side (see unionroad.js)
+export const CLEARED = [[1664.6, 56.4], [1667.4, 57.6], [1667.8, 53], [1671.2, 57.4], [1678.6, 57.8]];
 export const roadside = (b, a) => [1757.2855 + 0.9886 * b - 0.1507 * a, -93.48025 + 0.1507 * b + 0.9886 * a], WALLED = [-91.1, -77.75, 92.75], GATEWAY = 2.75;
 export const LOOKOUT = toXZ(39.6, -91.9); // the wooden tower in the playground
 export class City {
@@ -203,6 +204,8 @@ export class City {
     pub(this);
     for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);
     for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
+    // Bille: these young trees on the lawn beside the flag are not there in real life. Moved off the map, so that every other tree stays the same
+    for (let i = 0; i < this.bigTrees; i += 2) if (CLEARED.some(([x, z]) => Math.hypot(this.trees[i] * u - x, this.trees[i + 1] * u - z) < 1)) this.trees[i] = this.trees[i + 1] = -32000;
     this.treeChunks = bins(CHUNK);
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;

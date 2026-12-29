@@ -227,3 +227,8 @@ test('what stands along the edges of the park is solid, and leaves every road an
   }
   for (const [p, q] of L) assert.ok(city.road(...p, 8).d > 1 && city.road(...q, 8).d > 1, `a railing across a path at ${p}`);
 });
+
+test('the lawn beside the flag has no young trees, and the bin there stays', () => {
+  for (let i = 0; i < city.trees.length; i += 2) { const [s, t] = toST(city.trees[i] * u, city.trees[i + 1] * u); assert.ok(!(s > 12 && s < 30 && t > -45 && t < -17.5), `${s} ${t}`); }
+  assert.ok(city.posts.some(p => p[0] === 1672 && p[1] === 56.5));
+});

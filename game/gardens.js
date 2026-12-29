@@ -196,9 +196,10 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group,
     for (const t of [-24, -20.5, -17.8]) brick(37.5, t, 0, 0.09, 2.62, 0.09, PAINT[0], 0.9, 0, y);
   }
   yield;
-  // tall grasses with red and purple flowers round the lawn in front of it
+  // tall grasses with red and purple flowers round the lawn in front of it, but none across the path, where Bille wants plain lawn
   for (let i = 0; i < 210; i++) {
-    const side = i % 3, s = side === 0 ? 38.6 + mix(i * 7, 30) / 10 : side === 1 ? 41 + mix(i * 11, 180) / 10 : 26.6 + mix(i * 13, 25) / 10, t = side === 1 ? -41 + mix(i * 5, 28) / 10 : -39 + mix(i * 5, 150) / 10, [x, z] = toXZ(s, side === 0 ? Math.min(-34.5, t) : t);
+    if (i % 3 === 2) continue;
+    const side = i % 3, s = side === 0 ? 38.6 + mix(i * 7, 30) / 10 : 41 + mix(i * 11, 180) / 10, t = side === 1 ? -41 + mix(i * 5, 28) / 10 : -39 + mix(i * 5, 150) / 10, [x, z] = toXZ(s, side === 0 ? Math.min(-34.5, t) : t);
     i % 4 === 0 ? leafy(x, C.floor(x, z) - 0.2, z, 0.55, 12, LEAFY[mix(i, 4)]) : tuft(x, z, 0.9 + mix(i, 10) / 11, i % 5 ? HAY[i % 3] : GREEN[i % 4]);
   }
   yield;
