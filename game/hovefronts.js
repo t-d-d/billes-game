@@ -19,6 +19,7 @@ const panes = (m, from, to, h, wide = 0.6, nx = 2, frame = '#e9e7e0') => row(m, 
 
 // Brunswick Terrace, of 1825: a rusticated ground floor, a long iron balcony, tall windows between flat columns with leaves at the top, a deep
 // cornice and low windows over it. grand: round columns, and a higher top storey. door: which of the three
+const YARD = 1.9; // how far out the railings stand
 const terrace = ({ door = 0, grand = 0, name, top = grand ? 19.6 : 18.2, long = 0 } = {}) => {
   const f = 3, cut = [0, 1, 2, 3].map(k => 0.025 + (k / 3) * 0.95), dark = '#d3c594';
   return [top, 4, BUTTER, '', {
@@ -27,12 +28,12 @@ const terrace = ({ door = 0, grand = 0, name, top = grand ? 19.6 : 18.2, long = 
     columns: grand ? cut.map(t => [Math.min(0.94, Math.max(0.06, t)), 4.4, 14, 0.42]) : [],
     glass: row(f, (t, i) => [...(i === door ? [] : [[t - 0.075, t + 0.075, 1.2, 3.4, 2, 2]]), [t - 0.08, t + 0.08, 4.5, 8.5, 2, 4], [t - 0.075, t + 0.075, 10, 12.5, 2, 2], [t - 0.07, t + 0.07, 15.6, 17.1, 2, 2]]),
     arches: [[(door + 0.5) / 3, 2.6, 0.55]], doors: [[(door + 0.5) / 3, BLACK]],
-    decks: [[0.005, 0.995, 4.35, 0.95, 'iron']], flat: 1, text: name ? [[name, 0.5, 14.42, 0.36, '#4a4638', 0.95, 0.3]] : [],
+    decks: [[0.005, 0.995, 4.35, 0.95, 'iron']], yard: [YARD, [(door + 0.5) / 3]], flat: 1, text: name ? [[name, 0.5, 14.42, 0.36, '#4a4638', 0.95, 0.3]] : [],
   }];
 };
 // its far west end, with a whole storey over the cornice and a balustrade in front of the roof
 const west = door => { const [, , c, u, m] = terrace({ door, top: 18.6 }); return [18.6, 4, c, u, { ...m, slabs: m.slabs.filter(s => s[3] !== 18.6), balus: [[0, 1, 17.75, 0.95, 0.3]] }]; };
-const bow = (h, n, c = BUTTER) => [h, n, c, 'r', { decks: verandah(h / n + 0.4, h / n, BLACK), flat: 1, slabs: [[0, 1, h - 0.5, h, 0.35]] }];
+const bow = (h, n, c = BUTTER) => [h, n, c, 'r', { yard: [YARD, []], decks: verandah(h / n + 0.4, h / n, BLACK), flat: 1, slabs: [[0, 1, h - 0.5, h, 0.35]] }];
 // Adelaide Crescent and its neighbours
 const crescent = (h, u, { color = IVORY, ...more } = {}) => { const m = u.length, y = h / 5; return [h, 5, color, '', {
   glass: row(m, (t, i) => [...(u[m - 1 - i] === 'd' ? [] : [[t - 0.22 / m, t + 0.22 / m, 1, 2.6, 2, 2]]), [t - 0.22 / m, t + 0.22 / m, y + 0.5, y * 2 - 0.5, 2, 4], ...[2, 3, 4].map(s => [t - 0.2 / m, t + 0.2 / m, y * s + 0.8, y * (s + 1) - 0.7, 2, 2])]),
@@ -121,6 +122,10 @@ export function hoveFronts(C) {
       if (more.porch && !r[5]) o.porch = more.porch;
       for (const k of [main, ...Object.keys(more.walls || {}).map(Number)]) C.wallSide[s + k] = 1;
       set(b, o);
+      if (more.yard) { // nobody rides through its railings, but there is a way to the door
+        const [p, q] = [at(main), at(main + 1)], d = [(q[0] - p[0]) / long, (q[1] - p[1]) / long], g = d[0] > 0 ? 1 : -1, e = t => [p[0] + d[0] * t - d[1] * g * YARD, p[1] + d[1] * t + d[0] * g * YARD], cut = [0, ...more.yard[1].flatMap(f => [f * long - 0.72, f * long + 0.72]), long];
+        for (let k = 0; k < cut.length; k += 2) if (cut[k + 1] - cut[k] > 0.3) C.barriers.push([...e(cut[k]), ...e(cut[k + 1]), 0.06]);
+      }
       C.signsOn.set(b, (C.signsOn.get(b) || []).filter(q => q[1] !== main && !more.walls?.[q[1]] && q[3] === 0 && o.shop));
       for (const t of [...(more.shops || []).map(q => q.name), ...(more.text || []).map(q => q[0])]) if (t) C.signs.push([b, main, 50, 1, t]);
     } else if (plain.some(is)) {

@@ -9,7 +9,7 @@ import { shoreMaterial } from './seawall.js';
 import { wallFronts } from './hovewall.js';
 import { BANDSTAND, STATUE, UPSIDE, POOL, CASTLE, SHELTERS, STUMPS, RUSTIC, TILT } from './hovedata.js';
 
-const WHITE = col('#f2f1ec'), CREAM = col('#efe6cf'), DARK = col('#3a4650'), RUST = cols('#5b3a2a', '#6d4530', '#4b332a', '#7a5138'), STEEL = col('#b9c0c4'), SILVER = cols('#aeb6bb', '#c3cace', '#b6bec3'), LEAD = col('#8b9698'), STONE = col('#d9d0bb'), BRONZE = col('#4d5a4c'), GREEN = col('#2c4a3a'), LEAF = cols('#5d7a3a', '#6d8a44', '#4f6b36'), WOOD = col('#7f6446'), TURQ = col('#43b3a8'), BLUE = col('#4fb3d6'), RED = col('#c8452f'), ORANGE = col('#e08a35'), ROCK = cols('#6f6250', '#685b4a', '#766856', '#6c5f4e'), PANE = col('#5d7f8e'), IRON = col('#25292c'), GLASS = col('#86b4c4');
+const WHITE = col('#f2f1ec'), CREAM = col('#efe6cf'), DARK = col('#3a4650'), RUST = cols('#5b3a2a', '#6d4530', '#4b332a', '#7a5138'), STEEL = col('#b9c0c4'), SILVER = cols('#aeb6bb', '#c3cace', '#b6bec3'), LEAD = col('#8b9698'), STONE = col('#d9d0bb'), BRONZE = col('#4d5a4c'), GREEN = col('#2c4a3a'), LEAF = cols('#5d7a3a', '#6d8a44', '#4f6b36'), WOOD = col('#7f6446'), TURQ = col('#43b3a8'), BLUE = col('#4fb3d6'), RED = col('#c8452f'), ORANGE = col('#e08a35'), ROCK = cols('#6f6250', '#685b4a', '#766856', '#6c5f4e'), PANE = col('#5d7f8e'), IRON = col('#25292c'), GLASS = col('#86b4c4'), TURF = col('#5e6c3a'), GRIT = col('#948b7c');
 
 export function hoveSights(C, scene) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), fl = (x, z) => C.floor(x, z), spots = [];
@@ -153,6 +153,24 @@ export function hoveSights(C, scene) {
     const mid = mine.reduce((s, q) => [s[0] + q[0] / mine.length, s[1] + q[1] / mine.length], [0, 0]);
     put(0, 0, 0, 0, 420, ({ beam }) => { for (const [x, z] of mine) { const y = fl(x, z), c = Math.cos(-0.2), s = Math.sin(0.2), p = (u, h, v) => [x + u * c - v * s, y + h, z + u * s + v * c]; for (let k = 0; k < 4; k++) beam(p(-0.95, 0.44, -0.12 + k * 0.14), p(0.95, 0.44, -0.12 + k * 0.14), 0.11, WOOD, 0.04); for (let k = 0; k < 3; k++) beam(p(-0.95, 0.6 + k * 0.14, -0.25 - k * 0.03), p(0.95, 0.6 + k * 0.14, -0.25 - k * 0.03), 0.04, GREEN, 0.1); for (const u of [-0.85, 0.85]) beam(p(u, 0, 0.28), p(u, 0.44, 0.28), 0.06, IRON), beam(p(u, 0, -0.2), p(u, 0.95, -0.34), 0.06, IRON), beam(p(u, 0.64, -0.26), p(u, 0.64, 0.3), 0.05, IRON); } });
     spots.at(-1)[1] = mid[0], (spots.at(-1)[2] = mid[1]);
+  }
+
+  // ---- the two broad flights of steps from the lawns down to the promenade have low walls of stone beside them, and no railings
+  for (const w of C.hove.steps || []) {
+    w.rails = [];
+    const [a, b, c] = w.p, g = w.seg[1], o = w.half + 0.12, k = 3 / w.seg[0].l, near = [b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * k, b[2]];
+    put(0, 0, 0, 0, 450, ({ S }) => { for (const e of [-1, 1]) for (const [p, q] of [[near, b], [b, c]]) {
+      const at = (v, u, h) => [v[0] - g.dz * (o * e + u), v[2] + h, v[1] + g.dx * (o * e + u)], r = 0.17, t = 0.5;
+      S.quad(at(p, r, -0.9), at(p, r, t), at(q, r, t), at(q, r, -0.9), STONE, 0.9), S.quad(at(q, -r, -0.9), at(q, -r, t), at(p, -r, t), at(p, -r, -0.9), STONE, 0.9), S.quad(at(p, -r, t), at(q, -r, t), at(q, r, t), at(p, r, t), STONE);
+      if (q === c) S.quad(at(q, r, -0.9), at(q, r, t), at(q, -r, t), at(q, -r, -0.9), STONE, 0.95);
+    }
+      // the lawn goes on level to the first step, with a path in the middle
+      const at = (f, o, h) => [a[0] + g.dx * f - g.dz * o, h, a[1] + g.dz * f + g.dx * o], W = w.half, L = w.seg[0].l, y = b[2] + 0.02, n = Math.round((b[2] - c[2]) / 0.15), lid = (f0, f1, o0, o1, h, k, m = 1) => S.quad(at(f1, o0, h), at(f0, o0, h), at(f0, o1, h), at(f1, o1, h), k, m);
+      lid(0, L - 0.5, -W, W, y, TURF), lid(0, L - 0.5, -1.3, 1.3, y + 0.015, GRIT), lid(L - 0.5, L, -W, W, y, STONE);
+      for (const e of [-1, 1]) { const q = [at(0, W * e, y - 1.2), at(L, W * e, y - 1.2), at(L, W * e, y), at(0, W * e, y)]; S.quad(...(e > 0 ? q.reverse() : q), TURF, 0.8); }
+      for (let k = 0; k < n; k++) { const f0 = L + (g.l * k) / n, f1 = L + (g.l * (k + 1)) / n, h = b[2] - ((b[2] - c[2]) * (k + 1)) / n, up = h + (b[2] - c[2]) / n; S.quad(at(f0, W, h), at(f0, -W, h), at(f0, -W, up + 0.02), at(f0, W, up + 0.02), STONE, 0.62), lid(f0, f1, -W, W, h + 0.02, STONE, 0.97); }
+    });
+    spots.at(-1)[1] = c[0], (spots.at(-1)[2] = c[1]);
   }
 
   // ---- the rough brown wall below Adelaide Crescent's garden

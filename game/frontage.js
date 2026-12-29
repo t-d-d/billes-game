@@ -54,6 +54,27 @@ export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top
       for (let i = 0; i <= n; i++) { const v = P(t0 + 0.05 + ((t1 - t0 - 0.1) * i) / n, o - 0.05, y); S.box(...v, 0.06, up - 0.33, 0.06, C(O.iron ?? '#22262a')); }
     }
   }
+  // black iron railings on the pavement round a sunk yard, with a way through to each door on two low steps of black and white tiles: [how far out, [doors]]
+  if (O.yard) {
+    const [o, doors] = O.yard, iron = C('#22262a'), gap = 0.72, D = doors.map(f => f * l).sort((u, v) => u - v), cut = [0, ...D.flatMap(t => [t - gap, t + gap]), l];
+    const bars = (p, q) => {
+      const m = Math.hypot(q[0] - p[0], q[2] - p[2]), k = Math.max(1, Math.round(m / 0.17)), at = (v, y) => [p[0] + (q[0] - p[0]) * v, p[1] + y, p[2] + (q[2] - p[2]) * v], both = (a, b, c, e) => (S.quad(a, b, c, e, iron), S.quad(b, a, e, c, iron, 0.8));
+      for (const [y0, y1] of [[0.14, 0.18], [0.95, 1]]) both(at(0, y0), at(1, y0), at(1, y1), at(0, y1));
+      for (let i = 0; i <= k; i++) { const w = (i % 12 ? 0.012 : 0.03) / m, v = Math.min(1 - w, Math.max(w, i / k)), h = i % 12 ? 1.12 : 1.22; both(at(v - w, 0), at(v + w, 0), at(v + w, h), at(v - w, h)); }
+    };
+    for (let i = 0; i < cut.length; i += 2) {
+      const [t0, t1] = [cut[i], cut[i + 1]];
+      if (t1 - t0 < 0.3) continue;
+      bars(P(t0, o, base), P(t1, o, base)), S.quad(P(t1, o - 0.12, base + 0.05), P(t0, o - 0.12, base + 0.05), P(t0, 0, base + 0.05), P(t1, 0, base + 0.05), C('#3c3d3c'));
+      block(t0, t1, base, base + 0.12, o + 0.08, color);
+      if (i) bars(P(t0, 0.05, base), P(t0, o, base));
+      if (i + 2 < cut.length) bars(P(t1, 0.05, base), P(t1, o, base));
+    }
+    for (const t of D) for (const [y, e] of [[0.13, o + 0.35], [0.25, o]]) {
+      block(t - gap, t + gap, base, base + y, e, C('#e4e0d4'));
+      for (let i = 0; i < 4; i++) for (let j = i % 2; j < 6; j += 2) { const u0 = t - gap + (i * gap) / 2, u1 = u0 + gap / 2, v0 = (o * j) / 6, v1 = v0 + o / 6; if (y > 0.2) S.quad(P(u1, v1, base + y + 0.012), P(u0, v1, base + y + 0.012), P(u0, v0, base + y + 0.012), P(u1, v0, base + y + 0.012), iron); }
+    }
+  }
   // half-round: glass under a stone ring, or with 0 at the end only the ring on the wall
   for (const [f, y0, r, frame = '#e9e7e0', open = 1] of O.arches || []) {
     const t = f * l, y = base + y0, at = (k, r) => [t + Math.cos((k * Math.PI) / 8) * r, y + Math.sin((k * Math.PI) / 8) * r], c = C(frame);

@@ -46,7 +46,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/madeiradata.js`, `game/madeira.js` | Madeira Drive below Marine Parade: the iron arches of the terrace with a deck and stairs that can be ridden, the colonnade with its shops, the aquarium's front, the old hall and the lift tower |
 | `game/marineparade.js` | The 257 fronts along Marine Parade, from the Palace Pier to the Marina with its squares and crescents, one by one |
 | `game/hovefronts.js` | The 104 fronts from the i360 to the end of Hove Lawns: King's Road, Brunswick Terrace, Adelaide Crescent and Kingsway, one by one |
-| `game/hovedata.js`, `game/hovedraw.js` | The i360, the West Pier's ruin, the Bandstand, the Peace Statue, the Upside Down House, and the lawns with their railings, benches, shelters and huts: where they stand, and how they are drawn |
+| `game/hovedata.js`, `game/hovedraw.js` | The i360, the West Pier's ruin, the Bandstand, the Peace Statue, the Upside Down House, and the lawns with their railings, benches, shelters, huts and the two flights of steps down to the promenade: where they stand, and how they are drawn |
 | `game/hovewall.js` | The face of the sea wall from the Bandstand to the i360: the brick arches with their doors and shops, the low white windows, and the glass front below the tower |
 | `game/londonroad.js` | The fronts of London Road and round Preston Circus, one by one: 113 buildings, their shops, heights and colours |
 | `game/kingsroad.js` | The fronts along King's Road and Grand Junction Road, from the i360 to the pier, one by one: 34 buildings |

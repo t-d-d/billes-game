@@ -8,7 +8,11 @@ export const SHELTERS = [[-882, 780.2, 6, 4, 0], [-866, 783.2, 6, 4, 0], [-347, 
 export const STUMPS = [0, 1, 2, 3, 4, 5].flatMap(i => [[486 + i * 6.4, 1121 + i * 1.7], [484.6 + i * 6.4, 1126.4 + i * 1.7]]);
 // the brown stone wall at the foot of Adelaide Crescent's garden
 export const RUSTIC = [[-545, 768.6], [-530, 771.4], [-512, 775], [-495, 778.4], [-476, 782.2], [-466, 784]];
+// the two broad flights of stone steps from the lawns down to the promenade: the middle of the lowest step, how wide, how far back the level
+// ground above them begins, how long the steps are
+export const LAWN_STEPS = [[-871, 797.4, 17, 11.6, 2.2], [-759.6, 811.6, 8.6, 11, 2.8]];
 export const TILT = -0.2736; // the way the shore runs
+const TILT_LAWN = 0.176; // and beside Hove's lawns, where it bends
 
 // along King's Road's wall, by the x where each part begins and ends
 export const PARTS = { low: [166, 288], arches: [291, 395.5], boards: [[177, 188], [232, 262]] };
@@ -58,4 +62,6 @@ export function hove(C) {
   C.post(...STATUE, 1.7), C.post(...POOL, 0.1), C.post(...CASTLE, 3);
   for (let i = 0; i + 1 < RUSTIC.length; i++) C.barriers.push([...RUSTIC[i], ...RUSTIC[i + 1], 0.3]);
   hoveWall(C);
+  const c = Math.cos(TILT_LAWN), s = Math.sin(TILT_LAWN), back = (x, z, v) => [x + s * v, z - c * v];
+  if (C.shore) H.steps = LAWN_STEPS.map(([x, z, wide, from, long]) => { const a = back(x, z, from), y = C.floor(...a) + 0.04, up = q => '+' + (y - C.floor(...q)), b = back(x, z, long); return Object.assign(C.shore.way({ kind: 'stairs', wide, path: [[...a, up(a)], [...b, up(b)], [x, z, '+0.02']] }), { kind: 'deck' }); }); // hovedraw.js draws them, and not seawall.js
 }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { City, unpack } from '../game/city.js';
+import { Car } from '../game/car.js';
 import { HOVE, PLAIN } from '../game/hovefronts.js';
 import { BANDSTAND, STATUE, SHELTERS, STUMPS, RUSTIC, UPSIDE } from '../game/hovedata.js';
 
@@ -36,4 +37,25 @@ test('the face of the wall has its arches and its glass, and the wall is high en
   const w = C.shore.wall.kings, { arches: [a, b], glass: [c, d] } = C.hove.wall;
   assert.ok(b - a > 95 && b - a < 120 && d - c > 100 && c > b);
   for (const [p, q] of [[a, b], [c, d]]) for (let s = p + 1; s < q; s += 2) assert.ok(!w.bare(s)), assert.ok(w.top(s) - w.foot(s) > 2.2, `only ${w.top(s) - w.foot(s)} m at ${w.at(s)}`);
+});
+
+test('the bikes ride down both flights of steps from the lawns, and up again', () => {
+  assert.equal(C.hove.steps.length, 2);
+  for (const { p, seg } of C.hove.steps) {
+    assert.ok(p[1][2] - p[2][2] > 0.4 && p[1][2] - p[2][2] < 1.2, `${p[1][2] - p[2][2]} m high`);
+    const g = seg[1], out = [p[2][0] + g.dx * 3, p[2][1] + g.dz * 3], top = [p[0][0] - g.dx * 0.5, p[0][1] - g.dz * 0.5];
+    for (const kind of ['scooter', 'dirt']) for (const [a, b] of [[top, out], [out, top]]) {
+      const car = new Car(C);
+      car.become(kind), car.put(...a, Math.atan2(b[0] - a[0], a[1] - b[1]));
+      let t = 0;
+      for (; Math.hypot(b[0] - car.x, b[1] - car.z) > 1.2 && t < 15; t += 1 / 60) car.update(1 / 60, { steer: 0, gas: car.along < 4 ? 0.7 : 0, brake: 0 });
+      assert.ok(t < 15, `${kind} stuck at ${car.x}, ${car.z}`);
+    }
+  }
+});
+
+test('the railings of Brunswick Terrace leave a way to every door, and keep off the road', () => {
+  const yards = mine.filter(q => q[1].yard);
+  assert.ok(yards.length > 30);
+  for (const [, o] of yards) assert.ok(o.yard[0] < 2.5 && o.yard[1].every(f => f > 0 && f < 1));
 });
