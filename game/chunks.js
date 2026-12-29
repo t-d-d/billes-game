@@ -289,7 +289,9 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     // ground
     const G = new Pen(true), ix = [], holes = [], steps = [], dug = [], cliffs = [];
     const gi = ci * n, gj = cj * n, hi = (i, j) => C.high[Math.min(C.nz - 1, Math.max(0, j)) * C.nx + Math.min(C.nx - 1, Math.max(0, i))];
-    for (let j = 0; j <= n; j++)
+    let turn = 0; // it stops now and then, so that no picture has to wait long for the ground
+    for (let j = 0; j <= n; j++) {
+      if (j % 4 === 3) yield;
       for (let i = 0; i <= n; i++) {
         const a = gi + i, b = gj + j, nx = hi(a - 1, b) - hi(a + 1, b), nz = hi(a, b - 1) - hi(a, b + 1), l = Math.hypot(nx, 2 * cell, nz);
         const h = hi(a, b), kind = C.cover[Math.min(C.nz - 1, b) * C.nx + Math.min(C.nx - 1, a)];
@@ -304,8 +306,10 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
           ix.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2);
         }
       }
+    }
     // the ground stops at the edge of the skatepark: small squares there, cut along it
     for (const [gone, i, j, kind, ...m] of holes) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {
+      if (++turn % 64 === 0) yield;
       const z = cell / 8, q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const X = i * cell + p * z, Z = j * cell + q * z; return [X, Z, -gone.edge(X + x0, Z + z0)]; }), o = [];
       q.forEach((v, k) => { const w = q[(k + 1) % 4]; if (v[2] > 0) o.push(v); if (v[2] > 0 !== w[2] > 0) { const t = v[2] / (v[2] - w[2]); o.push(v.map((c, h) => c + (w[h] - c) * t)); } });
       const at = G.n;
@@ -314,6 +318,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     }
     // the hollow in The Level: small squares again, and along its edge each side of the line has its own height
     for (const [i, j, kind, ...m] of steps) for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {
+      if (++turn % 64 === 0) yield;
       const z = cell / 8, q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const X = i * cell + p * z, Z = j * cell + q * z; return [X, Z, C.pit.edge(X + x0, Z + z0)]; });
       for (const s of [1, -1]) {
         const o = [];
@@ -325,6 +330,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     }
     // cuttings and banks for the railway: squares of 2 m, but one of 8 m where it is as flat as that
     for (const [i, j, no] of dug) {
+      if (++turn % 4 === 0) yield;
       const at = G.n, X = i * cell, Z = j * cell, high = [], sorts = C.rail.sort.subarray((no - 1) * 25, no * 25), y = (x, z) => C.base(x + x0, z + z0);
       for (let b = 0; b < 5; b++) for (let a = 0; a < 5; a++) high.push(y(X + a * 2, Z + b * 2));
       const even = !C.rail.rough(no), by = even ? 4 : 1;
@@ -337,6 +343,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     }
     // by the sea wall: squares of 2 m. One that the wall goes through is cut along it, and each part has the height of its own side
     for (const [i, j] of cliffs) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+      if (++turn % 16 === 0) yield;
       const q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const x = i * cell + p * 2, z = j * cell + q * 2, e = C.shore.near(x + x0, z + z0); return [x, z, e ? e.d * e.side : 99]; }), cut = q.some(v => v[2] > 0) && q.some(v => v[2] <= 0) && Math.max(...q.map(v => Math.abs(v[2]))) < 3;
       for (const s of cut ? [1, -1] : [0]) {
         const o = [];
@@ -350,7 +357,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     // which of it is pebbles, for each point
     if (group.children[0]) {
       const p = G.p, stony = new Uint8Array(G.n);
-      for (let i = 0; i < G.n; i++) stony[i] = C.kindAt(p[i * 3] + x0, p[i * 3 + 2] + z0) === 4 ? 255 : 0;
+      for (let i = 0; i < G.n; i++) (i % 500 === 499 && (yield)), stony[i] = C.kindAt(p[i * 3] + x0, p[i * 3 + 2] + z0) === 4 ? 255 : 0;
       group.children[0].geometry.setAttribute('stony', new THREE.BufferAttribute(stony, 1, true));
       lean(group.children[0].geometry);
     }
@@ -572,14 +579,14 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       }
       if (C.roadBike[r] > 31) {
         if (C.path(r)) for (const [x, z] of last ? [[ax, az], [bx, bz]] : [[ax, az]]) if (here(x, z) && !under(x, z)) C.ring.has(r) ? disc(x, z, w / 2, 0.1, WHITE, RING, 250) : disc(x, z, C.path(r) > 1 ? w / 2 : 1.3, 0.1, WHITE, C.path(r) > 1 ? SHARED : BIKE, 250);
-        if (++c % 12 === 0) yield;
+        if (++c % 4 === 0) yield;
         continue;
       }
       if (!first && (walk || C.roadBike[r] & 3) && here(ax, az)) bend(i, ax, az, w, r, walk);
       const shown = (x, z) => here(x, z) && !C.station.inside(x, z) && !(kind === 7 && C.crossed(x, z));
       if (shown(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && (first || turnAt(i - 1, i) < 0.99) && corner(ax, az, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
       if (last && shown(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && corner(bx, bz, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
-      if (++c % 12 === 0) yield;
+      if (++c % 4 === 0) yield;
     }
     yield;
     // buildings

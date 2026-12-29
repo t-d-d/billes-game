@@ -22,6 +22,7 @@ import { prestonPark } from './prestonpark.js';
 import { queensPark } from './queenspark.js';
 import { drawStation } from './station.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
+import { Pace } from './pace.js';
 import { held } from './lean.js';
 import { hide } from './behind.js';
 import { clamp } from './tilt.js';
@@ -55,6 +56,10 @@ scene.add(sun, sun.target, new THREE.HemisphereLight('#c4d8f0', '#8d8472', 0.95)
 // ---- the size of the picture. A phone that cannot keep up gets fewer dots, then simpler shadows, then a shorter view
 // it starts one step better than where it ended last time
 let level = +(new URLSearchParams(location.search).get('level') ?? Math.max(0, (+store('bg-level') || 0) - 1)), fixed = new URLSearchParams(location.search).has('level');
+// what a phone settled on before Version 114 was often far too plain, so that is measured again
+if (!fixed && !store('bg-paced')) store('bg-paced', '1'), (level = Math.min(level, 3));
+// after a ride that the phone cut off, not at once with the most again
+if (!fixed && lastRide(store).cut) level = Math.max(level, 3);
 const DOTS = [2, 1.6, 1.3, 1.1, 1, 0.8];
 function resize() {
   R.setPixelRatio(Math.min(devicePixelRatio, DOTS[Math.min(level, DOTS.length - 1)]));
@@ -65,18 +70,16 @@ function resize() {
 const refit = () => { if (fit()) { resize(); if (at() === 'map') drawBig(); } };
 addEventListener('resize', refit);
 refit();
-let slow = 0, frames = 0, easy = 0, floor = 0;
+let slow = 0, frames = 0;
+const pacer = new Pace(level);
 function pace(ms) {
   if (fixed || document.hidden || ms > 400) return;
   slow += Math.min(ms, 100); // one long stop, while a street is being made, is not a slow phone
   if (++frames < 90) return;
   const mean = slow / frames;
   slow = frames = 0;
-  // with time to spare for a good while it goes back up, but not to where it was too much before
-  easy = mean < 18.5 ? easy + 1 : 0;
-  if (easy > 4 && level > floor) (level -= 1), (easy = 0);
-  else if (mean < 25 || level > 7) return;
-  else (level += mean > 45 ? 2 : 1), (floor = level);
+  if (!pacer.next(mean)) return;
+  level = pacer.level;
   store('bg-level', level);
   simpler();
   resize();
