@@ -45,6 +45,7 @@ export function steine(C) {
   for (let l = 0, i = 0; l < C.lineLen.length; i += C.lineLen[l++]) {
     const x = C.linePts[i * 2] * u, z = C.linePts[i * 2 + 1] * u;
     if (Math.hypot(x - MAZDA.at[0], z - MAZDA.at[1]) < 9.6) C.goneLines.add(l);
+    if (Math.hypot(x - 1509.2, z - 280.6) < 1) C.goneLines.add(l); // three sides of a bus shelter
     if (x > 1500 && x < 1512 && z > 360 && z < 450) C.metal.set(l, 8);
   }
   ring(FOUNTAIN.at, FOUNTAIN.pool, 16, 0.3), ring(MAZDA.at, MAZDA.rim, 8, 0.25);

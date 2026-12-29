@@ -8,7 +8,8 @@ const HOOPS = [[172, 6, 1], [228, 7, -1], [340, 3, -1], [447, 8, -1]]; // the fi
 const WORDS = [[214, 1], [300, -1], [402, -1], [418, 1], [436, -1]]; // bus stops: where the words start, which side
 const ROUND = [[196, -1], [346, 1]]; // 20 in a ring
 // bus shelters that the map draws as small buildings, and the stops that have a post only
-const SHELTERS = [[1343.4, -185.2], [1470.7, 83], [1478.6, 114.7]], BARE = [[1428.4, -86.8], [1353.6, -173.2], [1474.8, 85.6], [1481.4, 116.6]];
+export const YORK = [1508.5, 283.3]; // this one is further on, in York Place, where London Road ends
+const SHELTERS = [[1343.4, -185.2], [1470.7, 83], [1478.6, 114.7], YORK], BARE = [[1428.4, -86.8], [1353.6, -173.2], [1474.8, 85.6], [1481.4, 116.6]];
 
 export function along(s, o = 0) {
   for (let i = 0; i + 1 < WAY.length; i++) {

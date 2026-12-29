@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { City, unpack } from '../game/city.js';
 import { LONDON } from '../game/londonroad.js';
-import { near } from '../game/londonstreet.js';
+import { near, YORK } from '../game/londonstreet.js';
 
 const C = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))]))), mine = [...C.own].filter(q => q[1].swept === 2);
 
@@ -30,8 +30,8 @@ test('the fronts have a sane size, and what is on them fits', () => {
 test('the street has its red lines, lamps and shelters, on the pavement and not on the road', () => {
   const at = C.london.at, n = s => at.filter(q => q.sort === s).length;
   assert.ok(C.london.red.size > 5 && n('lamp') > 15 && n('dots') > 8 && n('hoop') > 12);
-  assert.equal(at.filter(q => q.sort === 'stop' && !q.bare).length, 5);
+  assert.equal(at.filter(q => q.sort === 'stop' && !q.bare).length, 6);
   for (const r of C.london.red) assert.equal(C.names[C.roadName[r]], 'London Road');
-  for (const q of at) assert.ok(near(q.x, q.z, 20), q.sort);
+  for (const q of at) assert.ok(near(q.x, q.z, 20) || Math.hypot(q.x - YORK[0], q.z - YORK[1]) < 1, q.sort);
   for (const q of at) if (q.sort === 'lamp' || q.sort === 'hoop') assert.ok(C.raise(q.x, q.z) > 0.08 && C.road(q.x, q.z, 9).d > 0, `${q.sort} at ${q.x}, ${q.z}`);
 });

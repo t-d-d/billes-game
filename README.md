@@ -66,7 +66,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/pavgarden.js`, `game/pavgardendata.js` | The Pavilion's garden: paths, railings, beds, trees, lamps, seats, the pond, the café and the statues |
 | `game/church.js`, `game/churchdata.js` | St Peter's Church: the tower, nave, sandstone end and low hall; where it stands, and which building on the map it takes the place of |
 | `game/steine.js`, `game/steinedata.js` | The gardens from Old Steine to St Peter's Church: the Victoria Fountain, war memorial, Mazda Fountain, obelisk, café, kiosks, planting, lamps and benches; where they stand and what stops a vehicle |
-| `game/steinefronts.js` | The 182 fronts along both sides of those gardens, one by one |
+| `game/steinefronts.js` | The 192 fronts along both sides of those gardens, one by one |
 | `game/pierdata.js` | The Palace Pier as numbers: where every hall, hut and ride stands, and what stops a vehicle |
 | `game/palacepier.js`, `game/pier.js`, `game/pierrides.js`, `game/pierart.js` | Draw the Palace Pier: put it together, the deck with its halls, the rides at the end, and the painted pictures (iron lace, letters, boards) |
 | `game/carmodel.js` | The shape of every car |
@@ -95,7 +95,7 @@ The railway lines are real: 53 km of track, each one where the map has it, with 
 
 St Peter's Church has its real size and shape, measured from photographs of 2020 to 2026: a tower of 41 m, five bays of nave, and the sandstone end of 1906. It is drawn without the scaffolding, and with the four spikes on the lower half of the tower that are waiting to be put back. The doors at the foot of the tower were behind boards in every photograph, so they are a guess, and the banners on its walls are our own.
 
-From Old Steine up to St Peter's Church the 182 fronts along both sides are close to real: colour, storeys, bays, shop fronts and balconies, from photographs of 2020 to 2026. Heights are good to about a metre. Which side the door is on was often hidden and is a guess, and houses that stood behind scaffolding are drawn without it. The two fountains, the war memorial and the obelisk have about their real size. The pool of the Mazda Fountain lies in the ground in real life; here it has a low edge above it. The words on the memorial are only lines, and flower beds, lamps and benches stand about where they do.
+From Old Steine up to St Peter's Church the 192 fronts along both sides are close to real: colour, storeys, bays, shop fronts and balconies, from photographs of 2020 to 2026. Heights are good to about a metre. Which side the door is on was often hidden and is a guess, and houses that stood behind scaffolding are drawn without it. The two fountains, the war memorial and the obelisk have about their real size. The pool of the Mazda Fountain lies in the ground in real life; here it has a low edge above it. The words on the memorial are only lines, and flower beds, lamps and benches stand about where they do.
 
 The trees that the council looks after are real: about 22,000 of them along the streets, in parks, by council homes and in cemeteries, each in its place, of its own kind and about its own height. Brighton is known for its elms, and nearly 6,000 of them are here. A few trees stand up to 4.5 m from their real place, because our road or house was in the way. Trees in private gardens are missing unless OpenStreetMap has them, and those have no kind. Inside woods, trees are scattered. The shapes are ours: every tree of one kind has about the same form.
 

@@ -32,7 +32,9 @@ const EAST = [
 ];
 const WEST = [
   [1500.4, 338.6, 10, 3, CREAM, 'c', shop(GREY)], [1501.5, 335.5, 10, 3, WHITE, 'c-', shop(BLUE)], [1497, 329.3, 10, 3, WHITE, 'c', shop('#e8e6de', BLUE)], [1498, 325.4, 12, 4, TILES, 'r-', { ...shop(RED), bays: WHITE, quoins: 1 }], [1495.5, 318.6, 12, 4, TILES, 'r-r', { ...shop('#6d6a3c'), bays: WHITE, quoins: 1 }],
-  [1495, 311.5, 12, 4, WHITE, 'c-', shop('#d4702c', BLACK)], [1497.9, 305, 12, 4, TILES, 'r-', { ...shop(GREEN), quoins: 1 }], [1493.2, 294.6, 12, 4, TILES, 'c-c', { ...shop('#5a3f86'), bays: WHITE, quoins: 1 }], [1490.6, 286.5, 11, 3, '#7fa7b8', 'ww', shop(GREY)],
+  [1495, 311.5, 12, 4, WHITE, 'c-', shop('#d4702c', BLACK)], [1497.9, 305, 12, 4, TILES, 'r-', { ...shop(GREEN), quoins: 1 }], [1493.2, 294.6, 12, 4, TILES, 'c-c', { ...shop('#5a3f86'), bays: WHITE, quoins: 1 }], [1490.6, 286.5, 11, 3, TILES, 'c', { ...shop('#c98fb0', BLACK), bays: WHITE, quoins: 1 }],
+  [1494.3, 281.9, 10.5, 3, '#8fc0c4', 'w', shop(TEAL)], [1494.2, 277.3, 10.5, 3, TILES, 'c', { ...shop(GREY), bays: WHITE, quoins: 1 }], [1494, 272.7, 10.5, 3, TILES, 'r', { ...shop(BLACK), quoins: 1 }], [1493.6, 262.4, 10.5, 3, TILES, 'r-', { ...shop('#e8e6de', BLACK), bays: WHITE, quoins: 1 }],
+  [1486.3, 257.6, 9.5, 3, WHITE, 'c-', shop(GREY)], [1486.1, 251.9, 9.5, 3, WHITE, '-c', shop(GREY, '#d9b860')], [1485.9, 246.5, 9, 3, CREAM, 'c-', shop(GREY, '#d9b860')], [1485.4, 238.3, 9.5, 3, WHITE, 'ccc', shop('#7cc4cc', NAVY)], [1489.3, 227.6, 9.5, 3, CREAM, 'cc', shop('#d0407f')], [1491.3, 216.4, 9.5, 3, CREAM, 'cwc', shop(GREY)],
   [1498.7, 353.1, 11.5, 4, CREAM, 'ww', { ...shop('#2f4560'), flat: 1 }], [1497.7, 360.3, 10, 4, WHITE, 'r-', shop(GREY, TRIM, { awning: '#7d8084' })], [1497.8, 365.2, 13, 4, WHITE, 'r-', shop('#e8e6de', BLACK)], [1497.8, 371.1, 11, 4, CREAM, 'r-', shop('#dcd3bd', NAVY)], [1497.8, 376.8, 13.5, 5, CREAM, 'rd'], [1497.8, 382.2, 13, 5, WHITE, 'rd'],
   [1494, 387.9, 13, 5, BUFF, 'r-', shop(BLACK, '#d9b860')], [1496.2, 393.8, 13, 5, BUFF, 'rd'], [1496.3, 399.3, 13, 5, WHITE, 'rd'], [1494, 404.8, 13, 5, BUFF, 'rd', { lower: [1, WHITE] }], [1494.6, 410.7, 13, 5, WHITE, 'rd'], [1495, 416.4, 13, 5, CREAM, 'rd'], [1498.1, 422, 13, 5, WHITE, 'rd'],
   [1497.7, 427.6, 15, 5, BUFF, 'rd'], [1496.9, 433.5, 13, 5, WHITE, 'rd'], [1497.6, 439, 13, 5, BUFF, 'rd'], [1498.8, 445, 13, 5, CREAM, 'rd'], [1490.5, 465.8, 13, 4, CREAM, 'wwwwww', { ...shop('#243f38', '#e3d6a8'), bands: 1 }], [1490.4, 478.7, 13.5, 4, WHITE, 'cd', { door: BLUE, balcony: { rail: 1, hood: '#8d9a94' } }],
@@ -83,7 +85,7 @@ export function steineFronts(C) {
   const u = 1 / C.unit, left = [...STEINE];
   for (let b = 0; b < C.buildLen.length; b++) {
     const s = C.buildAt[b], n = C.buildAt[b + 1] - s, at = k => [C.buildPts[(s + (k % n)) * 2] * u, C.buildPts[(s + (k % n)) * 2 + 1] * u], [x0, z0] = at(0);
-    if (x0 < 1200 || x0 > 1700 || z0 < 230 || z0 > 1330 || C.byHand.has(b) || C.own.has(b)) continue;
+    if (x0 < 1200 || x0 > 1700 || z0 < 205 || z0 > 1330 || C.byHand.has(b) || C.own.has(b)) continue;
     let x = 0, z = 0;
     for (let k = 0; k < n; k++) (x += at(k)[0] / n), (z += at(k)[1] / n);
     const i = left.findIndex(r => Math.hypot(x - r[0], z - r[1]) < 0.4);
