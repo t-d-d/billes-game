@@ -7,6 +7,7 @@ import { wallMaterial, DETAIL } from './walls.js';
 import { house } from './house.js';
 import { Letters } from './signs.js';
 import { street } from './street.js';
+import { seawall, shoreMaterial } from './seawall.js';
 import { drawLondon, RED as REDLINE } from './londondraw.js';
 import { span } from './bridge.js';
 import { railway, GRAVEL, BANK, CUT } from './railview.js';
@@ -149,6 +150,7 @@ export class World {
       wall: wallMaterial(),
       leaf: L({ map: leaves(), alphaTest: 0.45, side: THREE.DoubleSide }),
       solid: solidMaterial(DETAIL.value),
+      shore: shoreMaterial(),
     };
     // a leaf is lit the same from both sides
     this.mats.leaf.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <opaque_fragment>', 'if (vMapUv.y > .5) outgoingLight += diffuseColor.rgb * vec3(.34, .38, .19); // the sun shining through them\n#include <opaque_fragment>'));
@@ -221,7 +223,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       };
     group.position.set(x0, 0, z0);
     // ground
-    const G = new Pen(true), ix = [], holes = [], steps = [], dug = [];
+    const G = new Pen(true), ix = [], holes = [], steps = [], dug = [], cliffs = [];
     const gi = ci * n, gj = cj * n, hi = (i, j) => C.high[Math.min(C.nz - 1, Math.max(0, j)) * C.nx + Math.min(C.nx - 1, Math.max(0, i))];
     for (let j = 0; j <= n; j++)
       for (let i = 0; i <= n; i++) {
@@ -231,6 +233,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         if (i < n && j < n && C.skate.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([C.skate, i, j, kind, nx / l, (2 * cell) / l, nz / l]);
         else if (i < n && j < n && C.station.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([C.station, i, j, kind, nx / l, (2 * cell) / l, nz / l]);
         else if (i < n && j < n && C.pit.cuts(x0 + i * cell, z0 + j * cell, cell)) steps.push([i, j, kind, nx / l, (2 * cell) / l, nz / l]);
+        else if (i < n && j < n && C.shore.cuts(x0 + i * cell, z0 + j * cell)) cliffs.push([i, j]);
         else if (i < n && j < n && C.rail?.at(x0 + i * cell, z0 + j * cell)) dug.push([i, j, C.rail.at(x0 + i * cell, z0 + j * cell)]);
         else if (i < n && j < n) {
           const q = j * (n + 1) + i;
@@ -267,6 +270,17 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       }
       const w = 4 / by;
       for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) { const q = at + b * (w + 1) + a; if (!even) { const h = b * 5 + a, v = [high[h], high[h + 1], high[h + 5], high[h + 6]]; if (Math.max(...v) - Math.min(...v) > 1 && C.rail.hole(X + a * 2 + 1 + x0, Z + b * 2 + 1 + z0)) continue; } ix.push(q, q + w + 1, q + 1, q + 1, q + w + 1, q + w + 2); }
+    }
+    // by the sea wall: squares of 2 m. One that the wall goes through is cut along it, and each part has the height of its own side
+    for (const [i, j] of cliffs) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+      const q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const x = i * cell + p * 2, z = j * cell + q * 2, e = C.shore.near(x + x0, z + z0); return [x, z, e ? e.d * e.side : 99]; }), cut = q.some(v => v[2] > 0) && q.some(v => v[2] <= 0) && Math.max(...q.map(v => Math.abs(v[2]))) < 3;
+      for (const s of cut ? [1, -1] : [0]) {
+        const o = [];
+        q.forEach((v, k) => { if (!s) return void o.push(v); const w = q[(k + 1) % 4], p = v[2] * s, r = w[2] * s; if (p > 0) o.push(v); if (p > 0 !== r > 0) o.push(v.map((c, h) => c + ((w[h] - c) * p) / (p - r))); });
+        const at = G.n, Y = (x, z) => C.shore.ground(x + x0, z + z0, C.ground0(x + x0, z + z0), s), e = 0.5;
+        for (const v of o) { const gx = Y(v[0] - e, v[1]) - Y(v[0] + e, v[1]), gz = Y(v[0], v[1] - e) - Y(v[0], v[1] + e), far = Math.max(Math.abs(gx), Math.abs(gz)) > 1.2, l = far ? 1 : Math.hypot(gx, 1, gz), kind = C.kindAt(v[0] + x0, v[1] + z0); G.v(v[0], Y(v[0], v[1]), v[1], far ? 0 : gx / l, 1 / l, far ? 0 : gz / l, turf(C, kind, v[0] + x0, v[1] + z0), 0.97, v[0] / 8, v[1] / 8); }
+        for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
+      }
     }
     add(G, this.mats.ground, ix);
     // which of it is pebbles, for each point
@@ -418,7 +432,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
-        if (!here((X0 + X1) / 2, (Z0 + Z1) / 2) || C.station.inside((X0 + X1) / 2, (Z0 + Z1) / 2)) continue; // the station has its own floor
+        if (!here((X0 + X1) / 2, (Z0 + Z1) / 2) || C.station.inside((X0 + X1) / 2, (Z0 + Z1) / 2) || (z0 > 400 && C.shore.over(X0, Z0, X1, Z1))) continue; // the station has its own floor
         const clear = (!first || q > 0) && (!last || q < m - 1);
         const bike = C.roadBike[r];
         if (bike === 64) { // a crossing for bicycles: two rows of white squares over the road
@@ -527,6 +541,10 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     drawLondon(C, k, x0, z0, S, R);
     R.tag = [PAINT, 128, 0, 0];
     yield* street(C, k, x0, z0, pens, R, this.light);
+    const D = new Pen(true);
+    seawall(C, x0, z0, D);
+    add(D, this.mats.shore, null, true);
+    yield;
     if (C.rail) yield* railway(C, k, x0, z0, pens, R, this.light, span);
     add(W, this.mats.wall, null, true);
     add(R, this.mats.road);
