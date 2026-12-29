@@ -3,10 +3,10 @@ import { col } from './paint.js';
 import { DRAW } from './prestondraw.js';
 import { FRESH } from './freshdraw.js';
 
-const GREY = col('#7f868a'), DARK = col('#1d1f22'), GLASS = col('#9fb2b8'), BULB = col('#f1f1ea'), TEAL = col('#2f8f98'), SEAT = col('#a02c2c'), WHITE = col('#dcdad2'), CREAM = col('#d3bd80'), TACTILE = col('#a5524a'), POSTER = col('#4a6fa5'), FLINT = col('#77766f'), STONE = col('#cfc6b0');
+const GREY = col('#7f868a'), DARK = col('#1d1f22'), GLASS = col('#9fb2b8'), BULB = col('#f1f1ea'), TEAL = col('#2f8f98'), SEAT = col('#a02c2c'), WHITE = col('#dcdad2'), CREAM = col('#d3bd80'), TACTILE = col('#a5524a'), POSTER = col('#4a6fa5'), FLINT = col('#77766f'), STONE = col('#cfc6b0'), BRICK = col('#80544a'), LEAF = col('#3f5f2e'), LEAF2 = col('#476a33');
 export const RED = col('#c8323c');
 // the letters as strokes, in a box 1 wide and 1 high
-const TYPE = { L: [[0, 1, 0, 0, 0.9, 0]], W: [[0, 1, 0.25, 0, 0.5, 0.75, 0.75, 0, 1, 1]], N: [[0, 0, 0, 1, 0.95, 0, 0.95, 1]], E: [[0.95, 1, 0, 1, 0, 0, 0.95, 0], [0, 0.52, 0.75, 0.52]], R: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.62, 0.75, 0.48, 0, 0.48], [0.45, 0.48, 0.95, 0]], Y: [[0, 1, 0.48, 0.5, 0.95, 1], [0.48, 0.5, 0.48, 0]], B: [[0, 0, 0, 1, 0.7, 1, 0.85, 0.85, 0.85, 0.65, 0.7, 0.52, 0, 0.52], [0.7, 0.52, 0.95, 0.36, 0.95, 0.15, 0.75, 0, 0, 0]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.75, 0, 0.95, 0.2, 0.95, 1]], S: [[0.95, 0.85, 0.75, 1, 0.2, 1, 0, 0.82, 0, 0.65, 0.2, 0.53, 0.75, 0.47, 0.95, 0.35, 0.95, 0.18, 0.75, 0, 0.2, 0, 0, 0.15]], T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], O: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]], P: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.6, 0.75, 0.45, 0, 0.45]], 2: [[0, 0.82, 0.2, 1, 0.75, 1, 0.95, 0.82, 0.95, 0.62, 0, 0, 1, 0]], 0: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]] };
+const TYPE = { A: [[0, 0, 0.48, 1, 0.95, 0], [0.2, 0.36, 0.76, 0.36]], L: [[0, 1, 0, 0, 0.9, 0]], W: [[0, 1, 0.25, 0, 0.5, 0.75, 0.75, 0, 1, 1]], N: [[0, 0, 0, 1, 0.95, 0, 0.95, 1]], E: [[0.95, 1, 0, 1, 0, 0, 0.95, 0], [0, 0.52, 0.75, 0.52]], R: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.62, 0.75, 0.48, 0, 0.48], [0.45, 0.48, 0.95, 0]], Y: [[0, 1, 0.48, 0.5, 0.95, 1], [0.48, 0.5, 0.48, 0]], B: [[0, 0, 0, 1, 0.7, 1, 0.85, 0.85, 0.85, 0.65, 0.7, 0.52, 0, 0.52], [0.7, 0.52, 0.95, 0.36, 0.95, 0.15, 0.75, 0, 0, 0]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.75, 0, 0.95, 0.2, 0.95, 1]], S: [[0.95, 0.85, 0.75, 1, 0.2, 1, 0, 0.82, 0, 0.65, 0.2, 0.53, 0.75, 0.47, 0.95, 0.35, 0.95, 0.18, 0.75, 0, 0.2, 0, 0, 0.15]], T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], O: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]], P: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.6, 0.75, 0.45, 0, 0.45]], 2: [[0, 0.82, 0.2, 1, 0.75, 1, 0.95, 0.82, 0.95, 0.62, 0, 0, 1, 0]], 0: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]] };
 
 export function drawLondon(C, k, x0, z0, S, R) {
   for (const q of [...(C.london?.at || []), ...(C.preston?.at || []), ...(C.edge?.at || []), ...(C.queensEdge?.at || []), ...(C.kemp?.at || []), ...(C.fresh?.at || [])]) {
@@ -49,12 +49,19 @@ export function drawLondon(C, k, x0, z0, S, R) {
     } else if (q.sort === 'shut') {
       word('NO', 2.9, 0, 0.5, 1.7, 1, WHITE), word('ENTRY', 0.6, 0, 0.5, 1.7, 1, WHITE);
     } else if (q.sort === 'flint') {
-      // a wall of flints with a sloping stone top and black railings on it
-      const a = q.long / 2, w = 0.2, Q = (e, b, up) => P(e, b, up);
-      for (const s of [1, -1]) { S.quad(...(s > 0 ? [Q(-a, w, -0.3), Q(a, w, -0.3), Q(a, w, 1.15), Q(-a, w, 1.15)] : [Q(a, -w, -0.3), Q(-a, -w, -0.3), Q(-a, -w, 1.15), Q(a, -w, 1.15)]), FLINT); S.quad(...(s > 0 ? [Q(-a, w + 0.05, 1.15), Q(a, w + 0.05, 1.15), Q(a, 0, 1.32), Q(-a, 0, 1.32)] : [Q(a, -w - 0.05, 1.15), Q(-a, -w - 0.05, 1.15), Q(-a, 0, 1.32), Q(a, 0, 1.32)]), CREAM); }
-      for (const e of [-a, a]) bar(Q(e, 0, -0.3), Q(e, 0, 1.75), 0.3, STONE), bar(Q(e, 0, 1.75), Q(e, 0, 1.87), 0.37, STONE);
-      for (const up of [1.45, 2.2]) bar(Q(-a, 0, up), Q(a, 0, up), 0.022, DARK);
-      for (let e = -a + 0.4; e < a - 0.3; e += 0.36) bar(Q(e, 0, 1.3), Q(e, 0, 2.36), 0.014, DARK);
+      // a wall of flints with a sloping stone top, and black railings or a hedge on it. tall: how high, plain: no railings, c: rendered, not flint
+      const a = q.long / 2, w = 0.2, Q = (e, b, up) => P(e, b, up), T = q.tall ?? 1.15, wall = q.c ? col(q.c) : FLINT, cap = q.c ? wall : q.plain ? STONE : CREAM;
+      for (const s of [1, -1]) { S.quad(...(s > 0 ? [Q(-a, w, -0.3), Q(a, w, -0.3), Q(a, w, T), Q(-a, w, T)] : [Q(a, -w, -0.3), Q(-a, -w, -0.3), Q(-a, -w, T), Q(a, -w, T)]), wall); S.quad(...(s > 0 ? [Q(-a, w + 0.05, T), Q(a, w + 0.05, T), Q(a, 0, T + 0.17), Q(-a, 0, T + 0.17)] : [Q(a, -w - 0.05, T), Q(-a, -w - 0.05, T), Q(-a, 0, T + 0.17), Q(a, 0, T + 0.17)]), cap); }
+      const top = T + (q.plain && !q.hedge ? 0.25 : 0.6), pier = q.brick ? BRICK : q.c ? wall : STONE;
+      for (const e of [-a, a]) bar(Q(e, 0, -0.3), Q(e, 0, top), 0.3, pier), bar(Q(e, 0, top), Q(e, 0, top + 0.12), 0.37, STONE);
+      if (q.hedge) for (let e = -a + 0.3, i = 0; e < a - 0.4; e += 1.4, i++) {
+        const f = Math.min(a - 0.3, e + 1.45), g = T + q.hedge + (i % 3) * 0.05, n = -0.35 * (q.side || 1), m = -1.35 * (q.side || 1), c = i % 2 ? LEAF : LEAF2;
+        const box = [[e, n], [f, n], [f, m], [e, m]]; for (let j = 0; j < 4; j++) { const u = box[j], v = box[(j + 1) % 4]; S.quad(P(...u, -0.2), P(...v, -0.2), P(...v, g), P(...u, g), c), S.quad(P(...v, -0.2), P(...u, -0.2), P(...u, g), P(...v, g), c); }
+        S.quad(...box.map(v => P(...v, g)), c), S.quad(...box.map(v => P(...v, g)).reverse(), c);
+      }
+      if (!q.plain) { for (const up of [T + 0.3, T + 1.05]) bar(Q(-a, 0, up), Q(a, 0, up), 0.022, DARK); for (let e = -a + 0.4; e < a - 0.3; e += 0.36) bar(Q(e, 0, T + 0.15), Q(e, 0, T + 1.21), 0.014, DARK); }
+    } else if (q.sort === 'lane') {
+      word('BUS', q.side * 4.4, 0, 0.5, 2.2, q.side, WHITE), word('LANE', q.side * 0.6, 0, 0.42, 2.2, q.side, WHITE);
     } else if (q.sort === 'round') {
       word('20', q.side * -0.75, 0, 0.42, 1.5, q.side, WHITE);
       for (let i = 0; i < 20; i++) { const [a, b] = [i, i + 1].map(v => (v / 20) * 6.2832); line(Math.cos(a) * 1.7, Math.sin(a) * 0.95, Math.cos(b) * 1.7, Math.sin(b) * 0.95, 0.13, WHITE); }

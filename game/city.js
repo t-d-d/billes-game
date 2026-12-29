@@ -324,6 +324,7 @@ export class City {
     queensEdge(this);
     squareEdge(this);
     freshStreet(this);
+    for (const i of this.kemp.gone) this.gonePieces.add(i);
     this.thingChunks = bins(CHUNK);
     for (let i = 0; i < this.thingKind.length; i++) this.thingChunks.add(i, this.things[i * 2] * u, this.things[i * 2 + 1] * u, this.things[i * 2] * u, this.things[i * 2 + 1] * u);
     this.thingChunks.done();
