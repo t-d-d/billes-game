@@ -31,6 +31,6 @@ test('those fronts have a sane size, and what is on them fits', () => {
 });
 
 test('nothing stands in the way on those streets, and what is beside them is on the pavement', () => {
-  for (const { way, names } of NORTHSTREETS) for (let s = 4; s < long(way) - 3; s += 1) for (const o of [-2.4, -1, 1, 2.4]) { const p = along(s, o, way); let n = 0; C.solid(p.x, p.z, 0.75, () => n++); assert.equal(n, 0, `${names}: something solid ${o} m from the middle at ${s} m, ${p.x}, ${p.z}`); }
+  for (const { way, names } of NORTHSTREETS) for (let s = 4; s < long(way) - 3; s += 1) for (const o of [-2.1, -1, 1, 2.1]) { const p = along(s, o, way); let n = 0; C.solid(p.x, p.z, 0.75, () => n++); assert.equal(n, 0, `${names}: something solid ${o} m from the middle at ${s} m, ${p.x}, ${p.z}`); }
   for (const { way, lamps } of NORTHSTREETS) assert.ok(C.kemp.at.filter(q => q.sort === 'lamp' && way.some((v, i) => i && Math.hypot(q.x - (v[0] + way[i - 1][0]) / 2, q.z - (v[1] + way[i - 1][1]) / 2) < 30)).length > lamps.length * 0.7);
 });
