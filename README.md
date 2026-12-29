@@ -42,6 +42,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/plaza.js` | The floor of the fountain, the caps over its jets and the long benches |
 | `game/edgedata.js` | Where those things stand, for the car and the tests |
 | `game/facing.js` | The fronts of the houses and shops round The Level, one by one, and the flint wall |
+| `game/fronts.js` | The fronts that were read quickly, a whole street at a time: turns a few numbers a house into the same kind of list as `facing.js`, which wins where both have one |
 | `game/crescent.js`, `game/crescentdata.js` | Hanover Crescent: its wall, gates, lodges, parking bays and front gardens; where they stand and what stops a vehicle |
 | `game/edges.js` | Along the park's edges: iron railings, benches, bins, bicycle stands and lockers, a flag and a hedge |
 | `game/playground.js` | The playground: floors, tower, slides, playhouse, logs, benches, shrubs and grasses |
@@ -61,10 +62,13 @@ A computer has no tilt sensor, so use the keys there.
 | `tools/buses.py`, `tools/routes.py` | Download the bus routes and lay them along the map's roads, into `data/buses.json`. Run `buses.py` between the other two |
 | `tools/rails.py` | Tells which fences are metal railings or crash barriers. `build.py` does it too; run alone, it marks them in the `data/city.bin` that is there |
 | `tools/shops.py`, `tools/kinds.py` | Find the shops and what each one sells. Run `kinds.py` after every `build.py`: it adds that to `data/city.bin` |
+| `tools/fronts.py`, `tools/fronts.csv` | The fronts of 1,095 houses in Hanover: wall colour, windows, door, storeys and height. Run `fronts.py` after `kinds.py`: it adds them to `data/city.bin`. A house is found by the middle of its outline, so a new map keeps them |
 
 ## What is real and what is not
 
 Streets, street names, building outlines, most trees, garden walls, bus stops and the hills are real. So is which buildings are brick or plaster, for about a fifth of them, and the names of shops, pubs, hotels and other buildings. The map does not say what a building looks like, so each gets the style that is usual for its street: Regency along the seafront and round the squares, painted terraces in the old town, brick and render further out. About 60% of the buildings have no height in the map, so theirs is a guess from the kind of building. What most shops sell is real too (a café, a hairdresser, an estate agent), and it decides what is behind the glass. House colours, windows, dormers and skylights, the things in the shops, the look of the signs and traffic are made up. Big chains have about their own colour on the board. Bridges and flyovers are drawn at ground level.
+
+In the terraced streets of Hanover the fronts of 1,095 houses are close to real: the colour of the wall and the door, bay or flat windows and on which side, and how many storeys. They were read quickly from photographs, mostly of August 2024. On a sample of 60 that was read twice, 53 had nothing wrong. Heights are good to about half a metre, and roofs, window frames and front steps are still made up. The few that could not be seen keep the usual look.
 
 The bus routes, their numbers, where they go and most of their stops are real, from OpenStreetMap as it was on 21 December 2026. Numbers that the main operator no longer listed on 27 December 2026 are left out, and so are night buses. Routes 20, 37, 47, 52 and 79 and most school buses are missing, because OpenStreetMap does not have them. How often each bus comes, how long it waits and the colours are made up. Nothing is live.
 

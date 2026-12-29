@@ -1,5 +1,6 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
 import { SCREEN, behind, facing, flint } from './facing.js';
+import { fronts } from './fronts.js';
 import { byHand, crescent, fences } from './crescentdata.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
@@ -207,6 +208,7 @@ export class City {
     pub(this);
     facing(this);
     fences(this);
+    fronts(this);
     for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);
     for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
     // Bille: these young trees on the lawn beside the flag are not there in real life. Moved off the map, so that every other tree stays the same

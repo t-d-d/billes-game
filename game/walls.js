@@ -8,7 +8,7 @@ const N = 256;
 // columns of the first five rows: a street's kind of house. Rows: 0 door, 1 ground floor window, 2 first floor, 3 floors above, 4 top floor
 export const STYLE = { regency: 0, terrace: 1, brick: 2, suburb: 3, flats: 4, back: 5, works: 6, pavilion: 7 };
 // what a wall is, besides houses: a number for the shader
-export const PLAIN = 0, SHOP = 1, SINGLE = 2; // SINGLE: one picture all over, column in the first number, row in the second
+export const PLAIN = 0, SHOP = 1, SINGLE = 2, PAINTED = 3; // PAINTED: the same as SINGLE, and never taken for brick. SINGLE: one picture all over, column in the first number, row in the second
 export const CELL = { shop: [0, 5], bow: [0, 6], bay: [2, 6], suburbBay: [4, 6], tallBay: [6, 6], blank: [0, 7], hut: [1, 7], church: [2, 7], garage: [3, 7], brickwork: [4, 7], tiles: [5, 7], glass: [6, 7], arches: [7, 7] };
 
 function sheets() {
@@ -277,7 +277,7 @@ vec3 paintOf = isShop ? vColor : .06 + .5 * pow(vec3(luck(q.z, 1.), luck(q.z, 2.
 diffuseColor.rgb = tx.rgb * mix(vec3(1.), paintOf, isDoor);
 if (isShop && tx.a > .3 && tx.a < .5) diffuseColor.rgb *= mix(vec3(1.), vec3(.07, .075, .085), step(.45, luck(q.z, 12.))); // window frames, white or dark
 float tint = smoothstep(.72, .92, tx.a), glassy = tx.a > .12 && tx.a < .3 ? 1. : 0., bricks = (row < 5. && (col == 2. || (col == 3. && row < 2.))) || (row == 6. && col == 3.) || (row == 7. && (col == 2. || col == 4. || col == 7.)) ? smoothstep(.09, .03, abs(tx.a - .667)) : 0.;
-if (tint > .5 && vColor.r > vColor.b * 2.1 && vColor.r < .45 && !isRoof) bricks = tint; // a wall in the colour of brick is brick
+if (q.w < 2.5 && tint > .5 && vColor.r > vColor.b * 2.1 && vColor.r < .45 && !isRoof) bricks = tint; // a wall in the colour of brick is brick
 if (bricks > 0. && tint > 0.) tint *= 1. - bricks;
 shine = mix(.92, .05, glassy); seen = vec3(0.); bump = 0.;
 vec3 out_ = normalize(vOut), side_ = normalize(vec3(out_.z, 0., -out_.x) + 1e-5), look = vOn - cameraPosition; float far = length(look), close = 1. - smoothstep(30., 90., far);
