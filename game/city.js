@@ -109,7 +109,7 @@ export function hedgerow() {
 // the old wall along Union Road: b along it from its gateway (east first), a out of it towards the road. It starts at Park Crescent,
 // is of brick from the second number on, and ends by the houses in the east; the gateway is this far to each side (see unionroad.js)
 export const roadside = (b, a) => [1757.2855 + 0.9886 * b - 0.1507 * a, -93.48025 + 0.1507 * b + 0.9886 * a], WALLED = [-91.1, -77.75, 92.75], GATEWAY = 2.75;
-const LOOKOUT = toXZ(39.6, -91.9); // the wooden tower in the playground
+export const LOOKOUT = toXZ(39.6, -91.9); // the wooden tower in the playground
 export class City {
   constructor(buf) {
     const n = new DataView(buf).getUint32(0, true),
@@ -303,8 +303,10 @@ export class City {
       if (this.ring.has(r) || k < 7 || !near(P[i * 2] * u, P[i * 2 + 1] * u)) continue;
       const m = (i + e) >> 1, ok = q => within(PARK, P[q * 2] * u, P[q * 2 + 1] * u) > -20;
       if (!ok(i) || !ok(e) || !ok(m)) continue;
+      const ok2 = q => within(PLAY, P[q * 2] * u, P[q * 2 + 1] * u) > -2;
       this.sandy.add(r);
       if (this.names[this.roadName[r]] === 'Rose Walk') this.roadWide[r] = 55;
+      else if (ok2(i) && ok2(m) && this.roadWide[r] === 20) this.roadWide[r] = 30;
       else if (this.roadWide[r] === 60) this.roadWide[r] = 42;
     }
     // the park has its own lamps, and the skatepark no seats

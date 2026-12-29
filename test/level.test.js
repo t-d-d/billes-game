@@ -207,3 +207,12 @@ test('the long benches and the boards round the café stop the car, and the way 
   assert.ok(go([28.4, -72], [28.4, -90])[1] > -80, 'a bench is solid');
   assert.ok(go([31, -24], [45, -24])[0] < 37, 'the boards are solid');
 });
+
+test('nothing solid stands on the paths of the playground', () => {
+  const P = city.roadPts;
+  for (const r of city.sandy) if (city.roadWide[r] === 30) for (let i = city.roadAt[r]; i + 1 < city.roadAt[r + 1]; i++) {
+    const [a, b, c, d] = [0, 1, 2, 3].map(k => P[i * 2 + k] * u);
+    if (within(PLAY, a, b) < 1 || within(PLAY, c, d) < 1) continue;
+    for (const [x, z, w] of city.posts) { const dx = c - a, dz = d - b, k = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); assert.ok(Math.hypot(x - a - dx * k, z - b - dz * k) > w + 1, `${x} ${z}`); }
+  }
+});

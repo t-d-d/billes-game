@@ -259,21 +259,6 @@ export function* level(city, scene, mats) {
     if (kind === 1 || kind === 4) leafy(x, C.floor(x, z) - 0.15, z, 0.62 + mix(i, 9) / 22, 15, WILD[i % 4]);
     else tuft(x, z, 0.6 + mix(i + 9, 10) / 22, i % 37 === 0 ? LILAC[i % 2] : kind < 4 ? FOX[i % 4] : WILD[i % 4]), i % 2 && leafy(x + 0.2, C.floor(x, z) - 0.22, z + 0.2, 0.42, 7, WILD[mix(i, 4)]);
   }
-  // ---- the playground: soft green floors, sand, a slide, swings and a climbing net, and beds of flowers
-  const play = (x, z) => within(PLAY, x, z);
-  for (const [x, z, r, c] of [[1612, 110, 8, RUBBER], [1622, 121, 7, RUBBER], [1650, 124, 8.5, RUBBER], [1641, 132, 6, SAND], [1613, 134, 7, SAND], [1631, 129, 5, RUBBER]]) fill([x - r, z - r, x + r, z + r], (a, b) => Math.min(play(a, b), r * (1 + 0.12 * Math.sin(Math.atan2(b - z, a - x) * 3 + r)) - Math.hypot(a - x, b - z)), c === SAND ? 0.085 : 0.07, c, PLAIN, 0.8);
-  yield;
-  const RED = col('#c8402f'), BLUE = col('#2f6fb0'), YELL = col('#e2b43a');
-  { const [x, z] = [1612, 109], y = C.floor(x, z); for (const [a, b] of [[-2, -1], [-2, 1], [2, -1], [2, 1]]) S.box(x + a, y, z + b, 0.12, 2.6, 0.12, BLUE); S.box(x, y + 2.6, z, 4.4, 0.12, 0.12, BLUE); for (const a of [-1, 1]) for (const b of [-0.25, 0.25]) S.box(x + a + b, y + 0.55, z, 0.03, 2.1, 0.03, STEEL); for (const a of [-1, 1]) S.box(x + a, y + 0.5, z, 0.55, 0.06, 0.25, RED); }
-  { const [x, z] = [1650, 123], y = C.floor(x, z); for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) S.box(x + a, y, z + b, 0.14, 3, 0.14, TIMBER[0]); S.box(x, y + 1.5, z, 2.2, 0.14, 2.2, TIMBER[2]); for (const s of [1, -1]) piece(S, [[x + 1.1, y + 1.6, z - 0.4], [x + 4.4, y + 0.25, z - 0.4], [x + 4.4, y + 0.25, z + 0.4], [x + 1.1, y + 1.6, z + 0.4]], [0, s, 0], YELL, s > 0 ? 1 : 0.6); for (const s of [0, 1]) for (const f of [1, -1]) piece(S, s ? [[x - 1.4, y + 3, z - 1.4], [x + 1.4, y + 3, z - 1.4], [x, y + 4.2, z]] : [[x - 1.4, y + 3, z + 1.4], [x + 1.4, y + 3, z + 1.4], [x, y + 4.2, z]], [0, f, 0], RED, f > 0 ? 1 : 0.6); for (const s of [0, 1]) for (const f of [1, -1]) piece(S, s ? [[x - 1.4, y + 3, z - 1.4], [x - 1.4, y + 3, z + 1.4], [x, y + 4.2, z]] : [[x + 1.4, y + 3, z - 1.4], [x + 1.4, y + 3, z + 1.4], [x, y + 4.2, z]], [0, f, 0], RED, f > 0 ? 0.9 : 0.6); }
-  { const [x, z] = [1622, 121], y = C.floor(x, z); S.box(x, y, z, 0.16, 4.6, 0.16, RED); for (let i = 0; i < 8; i++) { const a = i * 0.785, X = x + Math.cos(a) * 3, Z = z + Math.sin(a) * 3, b = a + 0.785; for (const f of [0, 0.3, 0.6]) { const P = (q, g) => [x + Math.cos(q) * 3 * (1 - g), y + 4.5 * g + 0.05, z + Math.sin(q) * 3 * (1 - g)], A = P(a, f), B = P(b, f); for (const s of [1, -1]) piece(S, [A, B, [B[0], B[1] + 0.05, B[2]], [A[0], A[1] + 0.05, A[2]]], [Math.cos(a) * s, 0, Math.sin(a) * s], BLUE); } for (const s of [1, -1]) piece(S, [[X, y, Z], [X - Math.sin(a) * 0.05, y, Z + Math.cos(a) * 0.05], [x, y + 4.5, z]], [Math.cos(a) * s, 0.1, Math.sin(a) * s], BLUE); } }
-  for (let i = 0; i < 260; i++) {
-    const x = 1600 + mix(i * 7 + 3, 700) / 10, z = 98 + mix(i * 11 + 5, 550) / 10, on = C.road(x, z);
-    // beds down the middle of the gardens
-    const near = Math.hypot((x - 1627.5) * 0.9 + (z - 130) * 0.43, ((z - 130) * 0.9 - (x - 1627.5) * 0.43) / 2.6) < 3.6;
-    if (play(x, z) > 0.5 && near && (!on || on.d > 1)) mix(i, 3) ? leafy(x, C.floor(x, z), z, 0.45, 8, BUSH[i % 3]) : tuft(x, z, 0.5, LILAC[i % 2]);
-  }
-
   yield* corner({ C, mats, scene, piece, leafy, tuft });
   yield* pub({ C, mats, scene, piece, leafy });
   const wet = yield* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group, around, rim, mural });

@@ -7,14 +7,15 @@ import { HUTS, OVAL, PLAY, PARK } from './leveldata.js';
 import { toST, toXZ, within } from './skate.js';
 import { BOARDED, BRIDGES, MIDDLE } from './city.js';
 import { jets as places, plaza } from './plaza.js';
+import { playground } from './playground.js';
 import { entrance } from './entrance.js';
 import { unionRoad } from './unionroad.js';
 import { circle } from './circle.js';
 import { pitWall } from './pitwall.js';
 
 const GRANITE = cols('#dccbc0', '#d0bfb5', '#e6d6cb'), BEAM = cols('#7a6654', '#85705d', '#6e5c4d'), CREAM = col('#f3ecd9'), CREAM2 = col('#ddd4bf'), VINE = cols('#a9c04a', '#8fb040', '#c0cf5e'), SOIL = col('#57432f'),
-  MINT = cols('#958cd2', '#a79fe0', '#857bc6', '#b4a9e4'), UNDER = cols('#8a86b8', '#7d8a86', '#918cc4', '#7a8578'), GREEN = cols('#5d8a35', '#4f7a30', '#72983f', '#86a34a'), HAY = cols('#c9a66e', '#b98f62', '#c7a48a', '#8fa256'), RED = cols('#d2402a', '#e0562f'), BLACK = col('#1b1d1f'), MAST = col('#8a939a'), HEAD = col('#3a3e42'),
-  PAINT = cols('#587c5a', '#517453', '#608462'), MOSSY = cols('#6d9138', '#7a9c40', '#62862f', '#86a549'), HOARD = cols('#378a68', '#328061', '#3c926f'), DIM = col('#235643'), BRICKS = cols('#8b8f8c', '#7f8481', '#979a96'), WOOD = cols('#a87f50', '#9b7347', '#b58b5a'), SHINGLES = cols('#a98256', '#9a744b', '#b48e60', '#8d6a45'), PANEL = col('#1c2c52'), FRAME = col('#b9c2cc'), GLASS = col('#566c78'), PALE = col('#dbd4c6'), STEPS = col('#b9ae98'), WALL = col('#ece9df'), DOOR = cols('#cfd1cb', '#c6c9c4'), TILES = cols('#7a6148', '#86704a', '#8f7d48', '#6f5a47', '#94864c'), LINE = col('#8f948f'), STONE = cols('#b5a68a', '#a3957b', '#c0b295', '#978b74'), SIGN = col('#2aa84a'), YELLOW = col('#eab52a'), RAIL = col('#7c8388'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee');
+  GREEN = cols('#5d8a35', '#4f7a30', '#72983f', '#86a34a'), HAY = cols('#c9a66e', '#b98f62', '#c7a48a', '#8fa256'), BLACK = col('#1b1d1f'), MAST = col('#8a939a'), HEAD = col('#3a3e42'),
+  PAINT = cols('#587c5a', '#517453', '#608462'), MOSSY = cols('#6d9138', '#7a9c40', '#62862f', '#86a549'), BOULDER = cols('#8d8274', '#81776a', '#978c7d'), LEAFY = cols('#54733a', '#63843f', '#486632', '#7f9440'), SPIKES = cols('#8f84c4', '#9d92cc', '#8278b6'), HOARD = cols('#378a68', '#328061', '#3c926f'), DIM = col('#235643'), BRICKS = cols('#8b8f8c', '#7f8481', '#979a96'), SHINGLES = cols('#a98256', '#9a744b', '#b48e60', '#8d6a45'), PANEL = col('#1c2c52'), FRAME = col('#b9c2cc'), GLASS = col('#566c78'), PALE = col('#dbd4c6'), STEPS = col('#b9ae98'), WALL = col('#ece9df'), DOOR = cols('#cfd1cb', '#c6c9c4'), TILES = cols('#7a6148', '#86704a', '#8f7d48', '#6f5a47', '#94864c'), LINE = col('#8f948f'), STONE = cols('#b5a68a', '#a3957b', '#c0b295', '#978b74'), SIGN = col('#2aa84a'), YELLOW = col('#eab52a'), RAIL = col('#7c8388'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee');
 
 export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group, around, rim, mural }) {
   const G = (s, t, h = 0) => { const [x, z] = toXZ(s, t); return [x, C.floor(x, z) + h, z]; };
@@ -26,15 +27,6 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group,
   };
   const round = (x, y, z, h, r0, r1, color, n = 8, k = 1) => { for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map(j => (j / n) * 6.2832), A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)]; piece(S, [[x + A[0] * r0, y, z + A[1] * r0], [x + B[0] * r0, y, z + B[1] * r0], [x + B[0] * r1, y + h, z + B[1] * r1], [x + A[0] * r1, y + h, z + A[1] * r1]], [[A[0], 0.05, A[1]], [B[0], 0.05, B[1]], [B[0], 0.05, B[1]], [A[0], 0.05, A[1]]], color, k); } };
   const beam = (p, q, w, h, color) => { const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, nx = ((q[2] - p[2]) / l) * w / 2, nz = (-(q[0] - p[0]) / l) * w / 2; for (const s of [1, -1]) piece(S, [[p[0] + nx * s, p[1], p[2] + nz * s], [q[0] + nx * s, q[1], q[2] + nz * s], [q[0] + nx * s, q[1] + h, q[2] + nz * s], [p[0] + nx * s, p[1] + h, p[2] + nz * s]], [nx * s, 0, nz * s], color, 0.9); for (const [o, s] of [[h, 1], [0, -1]]) piece(S, [[p[0] + nx, p[1] + o, p[2] + nz], [q[0] + nx, q[1] + o, q[2] + nz], [q[0] - nx, q[1] + o, q[2] - nz], [p[0] - nx, p[1] + o, p[2] - nz]], [0, s, 0], color, s > 0 ? 1 : 0.55); };
-  // a soft cushion of leaves with spikes of flowers on it
-  const cushion = (x, z, r, tall, leaf, bloom, seed = 0) => {
-    const y = C.floor(x, z), n = 7, P = (i, j) => { const a = (i / n) * 6.2832 + seed, w = r * [1, 0.88, 0.5][j] * (0.86 + mix(seed * 7 + i * 3 + j, 10) / 34); return [x + Math.cos(a) * w, y + tall * [0, 0.5, 0.86][j], z + Math.sin(a) * w]; };
-    const N = (i, j) => { const a = (i / n) * 6.2832 + seed, u = [0.25, 0.75, 1.6][j], l = Math.hypot(1, u); return [Math.cos(a) / l, u / l, Math.sin(a) / l]; }, base = bloom === MINT ? UNDER : leaf;
-    for (let i = 0; i < n; i++) { for (const j of [0, 1]) piece(S, [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], [N(i, j), N(i + 1, j), N(i + 1, j + 1), N(i, j + 1)], base[mix(seed + i + j, base.length)], j ? 1 : 0.72); piece(S, [P(i, 2), P(i + 1, 2), [x, y + tall, z]], [N(i, 2), N(i + 1, 2), [0, 1, 0]], base[mix(seed + i, base.length)], 1.02); }
-    // spikes all over it: flowers, or the tips of its leaves
-    const many = bloom === MINT ? 84 : 34;
-    for (let i = 0; i < many; i++) { const a = i * 2.4 + seed, u = Math.sqrt((i + 0.5) / many), o = u * r, X = x + Math.cos(a) * o, Z = z + Math.sin(a) * o, Y = y + tall * (1 - 0.72 * u * u) - 0.08, w = (bloom === MINT ? 0.022 : 0.05) + r * 0.016, e = (bloom === MINT ? 0.15 : 0.12) + mix(i + seed, 8) / 70, ca = Math.cos(a + 1.57 + (i % 5) * 0.4) * w, sa = Math.sin(a + 1.57 + (i % 5) * 0.4) * w, tip = [X + Math.cos(a) * e * u * 0.8, Y + e, Z + Math.sin(a) * e * u * 0.8], c = bloom && (bloom === MINT ? i % 6 : i % 3 === 0) ? bloom[mix(i + seed, bloom.length)] : leaf[mix(i, leaf.length)], m = [Math.cos(a) * u * 0.7, 0.75, Math.sin(a) * u * 0.7]; for (const q of [[[X - ca, Y, Z - sa], [X + ca, Y, Z + sa], tip], [[X + ca, Y, Z + sa], [X - ca, Y, Z - sa], tip]]) q.forEach((v, h) => S.v(...v, ...m, c, h === 2 ? 1.12 : 0.78)); }
-  };
   const lampPost = (s, t) => { // tall and grey, with one flat arm
     const [x, y, z] = G(s, t);
     round(x, y - 0.2, z, 6.4, 0.075, 0.05, MAST, 6), brick(s + 0.3, t, 6.2, 0.4, 0.07, 0.1, MAST), brick(s + 0.55, t, 6.22, 0.62, 0.08, 0.46, HEAD), C.post(x, z, 0.14);
@@ -148,9 +140,9 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group,
     for (const e of [1, -1]) {
       const id = i * 2 + (e > 0 ? 1 : 0), put = (d, w) => toXZ(s + (mix(id * 5 + w, 10) - 5) / 14, -10 + e * d), patch = mix((i >> 2) * 7 + (e > 0 ? 3 : 0), 10);
       // purple cushions lean out over the path in long drifts
-      if (patch < 6) { const p = put(3.0 + mix(id, 5) / 12, 1); cushion(...p, 0.62 + mix(id, 6) / 22, 0.5 + mix(id + 2, 5) / 30, UNDER, MINT, id % 40); }
-      else cushion(...put(3.1, 1), 0.5, 0.38, GREEN, null, id % 40);
-      cushion(...put(3.95, 2), 0.6 + mix(id + 4, 6) / 20, 0.62 + mix(id + 1, 6) / 18, [GREEN[mix(id >> 1, 4)], GREEN[mix(id, 4)]], mix(id, 7) === 0 ? RED : null, id % 37);
+      if (patch < 6) { const p = put(3.0 + mix(id, 5) / 12, 1); leafy(p[0], C.floor(...p) - 0.2, p[1], 0.38 + mix(id, 6) / 34, 9, LEAFY[mix(id, 3)]), tuft(...p, 0.88 + mix(id + 2, 5) / 30, SPIKES[id % 3]); }
+      else { const p = put(3.1, 1); leafy(p[0], C.floor(...p) - 0.2, p[1], 0.48, 11, LEAFY[mix(id, 4)]); }
+      { const p = put(3.95, 2); leafy(p[0], C.floor(...p) - 0.2, p[1], 0.62 + mix(id + 4, 6) / 18, 14, LEAFY[mix(id >> 1, 4)]); }
       const g = put(4.7, 3);
       if (patch % 3 !== 1) tuft(...g, 1 + mix(id + 3, 10) / 18, HAY[mix(i >> 2, 4)]);
     }
@@ -206,7 +198,7 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group,
   // tall grasses with red and purple flowers round the lawn in front of it
   for (let i = 0; i < 210; i++) {
     const side = i % 3, s = side === 0 ? 38.6 + mix(i * 7, 30) / 10 : side === 1 ? 41 + mix(i * 11, 180) / 10 : 26.6 + mix(i * 13, 25) / 10, t = side === 1 ? -41 + mix(i * 5, 28) / 10 : -39 + mix(i * 5, 150) / 10, [x, z] = toXZ(s, side === 0 ? Math.min(-34.5, t) : t);
-    i % 4 === 0 ? cushion(x, z, 0.5, 0.55, GREEN, i % 8 ? RED : MINT, i) : tuft(x, z, 0.9 + mix(i, 10) / 11, i % 5 ? HAY[i % 3] : GREEN[i % 4]);
+    i % 4 === 0 ? leafy(x, C.floor(x, z) - 0.2, z, 0.55, 12, LEAFY[mix(i, 4)]) : tuft(x, z, 0.9 + mix(i, 10) / 11, i % 5 ? HAY[i % 3] : GREEN[i % 4]);
   }
   yield;
 
@@ -260,19 +252,10 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group,
     for (const [p, e] of [[a, 1], [b, -1]]) { const f = u => [p[0] + e * 0.25 * u, p[1] - u]; for (const h of [0.12, 1.15]) beam(G(...f(0.05), h), G(...f(1.35), h), 0.05, 0.07, YELLOW); for (let u = 0.2; u < 1.3; u += 0.16) brick(...f(u), 0.15, 0.03, 1, 0.03, YELLOW); }
     for (const [p, e, w] of [[a, -1, 1.1], [b, 1, 0.8]]) brick(p[0] + e * (0.2 + w / 2), p[1] + 0.1, 0.55, w, 0.75, 0.04, BOARD), brick(p[0] + e * (0.2 + w / 2), p[1] + 0.125, 1.1, w * 0.7, 0.07, 0.02, WHITE), brick(p[0] + e * (0.2 + w / 2), p[1] + 0.125, 0.9, w * 0.5, 0.05, 0.02, WHITE);
   }
-  const rock = (s, t, r, i) => { const [x, y, z] = G(s, t, -0.1), n = 7, P = (k, j) => { const a = (k / n) * 6.2832 + i, w = r * [1, 1.05, 0.55][j] * (0.8 + mix(i * 9 + (k % n) * 5 + j, 10) / 26); return [x + Math.cos(a) * w, y + r * [0, 0.55, 1.05][j], z + Math.sin(a) * w * 0.8]; }; for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * 6.2832 + i; for (const j of [0, 1]) piece(S, [P(k, j), P(k + 1, j), P(k + 1, j + 1), P(k, j + 1)], [Math.cos(a) * 0.8, 0.2 + j * 0.6, Math.sin(a) * 0.8], STONE[mix(k + i + j, 4)], 0.95); piece(S, [P(k, 2), P(k + 1, 2), [x, y + r * 1.12, z]], [0, 1, 0], STONE[mix(i, 4)]); } C.post(x, z, r * 0.8); };
+  const rock = (s, t, r, i) => { const [x, y, z] = G(s, t, -0.1), n = 7, P = (k, j) => { const a = (k / n) * 6.2832 + i, w = r * [1, 1.05, 0.55][j] * (0.8 + mix(i * 9 + (k % n) * 5 + j, 10) / 26); return [x + Math.cos(a) * w, y + r * [0, 0.55, 1.05][j], z + Math.sin(a) * w * 0.8]; }; for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * 6.2832 + i; for (const j of [0, 1]) piece(S, [P(k, j), P(k + 1, j), P(k + 1, j + 1), P(k, j + 1)], [Math.cos(a) * 0.8, 0.2 + j * 0.6, Math.sin(a) * 0.8], BOULDER[mix(k + i + j, 3)], 0.95); piece(S, [P(k, 2), P(k + 1, 2), [x, y + r * 1.12, z]], [0, 1, 0], BOULDER[mix(i, 3)]); } C.post(x, z, r * 0.8); };
   [[26, -90], [23.6, -92.4], [43.4, -91.8], [40.8, -94], [44.8, -89.6], [21, -98], [42, -99.5], [23, -104], [38.6, -106], [46.5, -96]].forEach(([s, t], i) => rock(s, t, 0.5 + mix(i, 5) / 9, i));
   for (let i = 0; i < 90; i++) { const c = [[24, -88], [28, -89], [36.6, -89], [41, -88.5], [47, -87], [20, -95], [43, -96.5], [30.5, -96]][i % 8], [x, z] = toXZ(c[0] + (mix(i * 3, 20) - 10) / 9, c[1] + (mix(i * 5, 20) - 10) / 11); tuft(x, z, 0.75 + mix(i, 8) / 14, i % 3 ? HAY[i % 4] : GREEN[i % 4]); }
-  // the lookout: a small wooden tower with a pointed roof
-  {
-    const [s, t] = [39.6, -91.7], y = G(s, t)[1];
-    for (const a of [-1, 1]) for (const b of [-1, 1]) brick(s + a, t + b, -0.1, 0.16, 3.5, 0.16, BEAM[0], 1.2, 0, y), C.post(...toXZ(s + a, t + b), 0.15);
-    brick(s, t, 1.35, 2.3, 0.14, 2.3, WOOD[1], 0.9, 0, y);
-    for (const [a, b, w, d] of [[0, 1, 2, 0.05], [1, 0, 0.05, 2], [-1, 0, 0.05, 2]]) for (const h of [1.7, 2, 2.3]) brick(s + a, t + b, h, w, 0.16, d, WOOD[mix(h * 10, 3)], 0.85, 0, y);
-    const V = (a, b, h) => { const [x, z] = toXZ(s + a, t + b); return [x, y + h, z]; }, q = [[-1.55, -1.55], [1.55, -1.55], [1.55, 1.55], [-1.55, 1.55]];
-    q.forEach((p, i) => { const r = q[(i + 1) % 4], n = turn((p[0] + r[0]) / 3, (p[1] + r[1]) / 3); piece(S, [V(...p, 3.3), V(...r, 3.3), V(0, 0, 4.7)], [n[0], 0.8, n[1]], BEAM[i % 3], 1.25), piece(S, [V(...p, 3.3), V(...r, 3.3), V(0, 0, 4.7)], [-n[0], -0.8, -n[1]], BEAM[1], 0.6); });
-    for (let i = 0; i < 6; i++) brick(s, t - 1.2 - i * 0.28, 1.2 - i * 0.22, 1, 0.07, 0.24, WOOD[2], 0.9, 0, y);
-  }
+  yield* playground({ C, S, piece, fill, tuft, leafy, beam, rock: (x, z, r) => rock(...toST(x, z), r, Math.round(x * 3)) });
   yield;
   yield* unionRoad({ C, S, piece, tuft, leafy, group, brick, round, beam });
   yield* entrance({ C, S, piece, leafy, group, brick, round, beam });
