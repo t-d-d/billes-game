@@ -258,6 +258,27 @@ function go(x, z, h) {
 }
 
 // ---- gaps: how close, and how many one after another without a crash
+// The words go in the top row, between the road's name and the buttons, so that they never cover the road. The letters are
+// as big as the room there allows. A very long name gets smaller letters, so that some room is always left. Held upright
+// there is none, and they go under the name. Offsets are used, as they do not change when the picture is turned
+let lined = '';
+function topRow() {
+  const name = $('street'), box = $('gap'), nav = document.querySelector('nav'), mini = $('mini'), tall = body.classList.contains('tall');
+  const round = mini.offsetLeft + mini.offsetWidth + 12, end = tall ? nav.offsetParent?.clientWidth - 14 : nav.offsetLeft - 10;
+  if (!(end > 0)) return; // the menu is showing
+  name.style.fontSize = name.style.maxWidth = '';
+  if (!tall) {
+    const mid = getComputedStyle(name).transform !== 'none', room = end - 104, most = mid ? 2 * (room - name.offsetLeft) : room - round;
+    for (let f = 15; f > 10 && name.offsetWidth > most; f--) name.style.fontSize = f + 'px';
+    if (name.offsetWidth > most) name.style.maxWidth = most + 'px';
+  }
+  const left = name.offsetWidth && !tall ? name.offsetLeft - (getComputedStyle(name).transform === 'none' ? 0 : name.offsetWidth / 2) + name.offsetWidth + 12 : round;
+  Object.assign(box.style, { left: left + 'px', width: end - left + 'px', top: (tall ? nav.offsetTop + 90 : nav.offsetTop - 2) + 'px' });
+  for (let k = 26; k > 11; k--) {
+    box.style.fontSize = k + 'px';
+    if (box.offsetHeight <= 54 && box.scrollWidth <= box.clientWidth) break;
+  }
+}
 let chain = 0, chainAt = 0, best = +store('bg-best') || 0, gapOff = 0;
 function gap(g, now) {
   chain = now - chainAt < 7000 ? chain + 1 : 1;
@@ -267,6 +288,7 @@ function gap(g, now) {
   let more = `${cm} cm` + (chain > 1 ? `, ${chain} in a row` : '');
   if (chain > best) { best = chain; store('bg-best', best); if (chain > 3) more += ', your best yet'; }
   $('gap').lastElementChild.textContent = more;
+  topRow();
   $('gap').classList.add('on');
   gapOff = now + 1300;
   beep(500 + Math.min(chain, 12) * 70, 0.12);
@@ -549,6 +571,7 @@ function frame(now) {
     document.body.toggleAttribute('data-skate', city.skate.edge(car.x, car.z) > -5);
     $('mph').textContent = Math.round(Math.abs(car.along) * 2.237);
     if ($('street').textContent !== car.street) $('street').textContent = car.street;
+    if (on && lined !== (lined = [car.street, scr.w, scr.h].join())) topRow();
     if (on) drawMini();
     if (on && set.way === 'tilt' && tiltWorks()) {
       const r = tilt.now.roll - tilt.rest.roll;
