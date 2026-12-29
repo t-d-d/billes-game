@@ -19,6 +19,7 @@ import { gardens } from './steine.js';
 import { level as park } from './level.js';
 import { pavGarden } from './pavgarden.js';
 import { prestonPark } from './prestonpark.js';
+import { queensPark } from './queenspark.js';
 import { drawStation } from './station.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
 import { hide } from './behind.js';
@@ -116,6 +117,9 @@ const nearGarden = ms => { if (lawns) return void lawns.userData.tick(car.x, car
 // and Preston Park
 let field = null, fieldBy = null;
 const nearPreston = ms => { if (field) return void field.userData.tick(car.x, car.z); if (!city.parkland.has || Math.hypot(car.x - 700, car.z + 1020) > 950) return; fieldBy ??= prestonPark(city, scene, world.mats, world.letters); const end = performance.now() + ms; do { const g = fieldBy.next(); if (g.done) return void ((field = g.value), field.userData.tick(car.x, car.z)); } while (performance.now() < end); };
+// and Queen's Park
+let grove = null, groveBy = null;
+const nearQueens = ms => { if (grove) return void grove.userData.tick(car.x, car.z); if (!city.queens.has || Math.hypot(car.x - 2215, car.z - 700) > 800) return; groveBy ??= queensPark(city, scene, world.mats, world.letters); const end = performance.now() + ms; do { const g = groveBy.next(); if (g.done) return void ((grove = g.value), grove.userData.tick(car.x, car.z)); } while (performance.now() < end); };
 simpler();
 car = new Car(city);
 // without the bus routes there is still a game
@@ -250,6 +254,7 @@ function go(x, z, h) {
   if (Math.hypot(x - 1120, z - 160) < 320) nearStation(6000); // there is no ground there until it is made
   if (Math.hypot(x - 1330, z - 920) < 260) nearGarden(4000);
   if (Math.hypot(x - 700, z + 1020) < 560) nearPreston(6000);
+  if (Math.hypot(x - 2215, z - 700) < 450) nearQueens(6000);
 }
 
 // ---- gaps: how close, and how many one after another without a crash
@@ -529,6 +534,7 @@ function frame(now) {
   nearStation(4);
   nearGarden(3);
   nearPreston(3);
+  nearQueens(3);
   world.update(car.x, car.z, 4, Math.sin(car.h) * Math.min(1, car.along / 20), -Math.cos(car.h) * Math.min(1, car.along / 20));
   // the shadows' light follows the car in whole steps of its own dots, so that edges do not crawl
   const step = 150 / sun.shadow.mapSize.x, ahead = on ? 38 : 0;

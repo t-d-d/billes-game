@@ -11,9 +11,9 @@ const kept = new Map(), K = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h
 const HEDGE = K('#5f7a40'), IRON = K('#2a2e31'), STONE = K('#d6cdb8'), POLE = K('#6f5a45'), STEEL = K('#8a9294'), WHITE = K('#dcdad2'), RED = K('#b32a30'), BUS = K('#86554d'), TACTILE = K('#a5524a'), BULB = K('#f0a63c'), DARK = K('#22262a'), CREAM = K('#ecebe4');
 const FLINT = ['#8b8d8f', '#9d9d9b', '#b3b0a8', '#c4c0b4', '#74777b'].map(K), PIER = K('#8c5443');
 
-export function drawParkEdge(C, k, x0, z0, pens, R, light) {
-  const E = C.edge, { W, S, F } = pens, mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256;
-  if (!E || x0 > 1220 || z0 > -560 || x0 + 256 < 340 || z0 + 256 < -1520) return;
+export function drawParkEdge(C, k, x0, z0, pens, R, light, E = C.edge) {
+  const { W, S, F } = pens, mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256;
+  if (!E || x0 > E.box[1] || z0 > E.box[3] || x0 + 256 < E.box[0] || z0 + 256 < E.box[2]) return;
   const ground = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2;
   for (const w of E.walls) {
     const mx = (w.a[0] + w.b[0]) / 2, mz = (w.a[1] + w.b[1]) / 2;

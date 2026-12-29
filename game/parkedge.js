@@ -6,7 +6,8 @@ import { ROUND, TOWERS } from './parkroads.js';
 const AVENUE = 'Preston Park Avenue', DROVE = 'Preston Drove', ROAD = 'Preston Road', STANFORD = 'Stanford Avenue';
 // what a wall is like: b bricks of this colour, c plain, h how high, cope the stone on top, piers how far apart its posts are, hedge how high a hedge
 // behind it, bars iron rails on it, boards a fence on it. A look with only a hedge has no wall
-const RED = '#a0604c', LOOK = {
+const RED = '#a0604c';
+export const LOOK = {
   low: { b: RED, h: 0.75, cope: '#8f5a48', piers: 0 }, white: { b: RED, h: 0.95, cope: '#ecebe4', piers: 4 }, piers: { b: RED, h: 1.05, cope: '#8f5a48', piers: 3.2 }, hedged: { b: RED, h: 0.9, cope: '#8f5a48', piers: 4.5, hedge: 1.75 },
   green: { b: RED, h: 0.6, piers: 0, hedge: 2.3 }, chalk: { c: '#ece9e0', h: 1, cope: '#ecebe4', piers: 4 }, chalky: { c: '#ece9e0', h: 0.95, cope: '#ecebe4', piers: 4.5, hedge: 2 }, iron: { c: '#e9e6dc', h: 0.55, cope: '#ecebe4', piers: 3, bars: 0.85 },
   bars: { b: RED, h: 0.7, cope: '#ecebe4', piers: 3.4, bars: 0.8 }, cream: { c: '#e8dcc0', h: 1.05, cope: '#ecebe4', piers: 3.6 }, creamy: { c: '#e8dcc0', h: 0.9, cope: '#ecebe4', piers: 4, hedge: 1.7 }, panel: { b: RED, h: 1.25, cope: '#8f5a48', piers: 2.6, flint: 1 },
@@ -40,15 +41,15 @@ export const YARD = [837.4, -1472.6];
 const SIGNALS = [[562.2, -938.6], [402.6, -1255.6], [414.6, -1242.4], [712.8, -811], [418, -1359.6], [404.2, -1377.8]], ZEBRA = [852.4, -1457.2];
 const LIGHTS = [[ROAD, 1, -1392, -668, 31]], POLES = [[AVENUE, 1, -1, -1420, -680, 46]];
 
-export function parkEdge(C) {
-  const u = 1 / C.unit, P = C.roadPts, pieces = {}, E = (C.edge = { walls: [], lines: [], poles: [], towers: TOWERS, zebra: [], drops: [], canopy: null });
-  C.gonePieces = new Set();
+// What puts walls along roads, for one part of the town: names, its roads; box, west, east, north, south; E, where the walls go; more, spots
+// where walls stay open besides those with a path
+export function edging(C, E, names, box, more = () => false) {
+  const u = 1 / C.unit, P = C.roadPts, pieces = {}, within = q => q[0] > box[0] && q[0] < box[1] && q[1] > box[2] && q[1] < box[3];
   for (let r = 0; r < C.roadLen.length; r++) {
     const name = C.names?.[C.roadName[r]];
-    if (![AVENUE, DROVE, ROAD, STANFORD].includes(name) || (C.roadKind[r] & 31) > 7) continue;
-    for (let i = C.roadAt[r]; i + 1 < C.roadAt[r + 1]; i++) { const q = [0, 1, 2, 3].map(k => P[i * 2 + k] * u); if (q[0] > 340 && q[0] < 1210 && q[1] > -1520 && q[1] < -590) (pieces[name] ??= []).push([...q, r]); }
+    if (!names.includes(name) || (C.roadKind[r] & 31) > 7) continue;
+    for (let i = C.roadAt[r]; i + 1 < C.roadAt[r + 1]; i++) { const q = [0, 1, 2, 3].map(k => P[i * 2 + k] * u); if (within(q)) (pieces[name] ??= []).push([...q, r]); }
   }
-  if (!pieces[AVENUE]) return;
   const wide = (r, dx, dz, n) => C.roadWide[r] / 20 + (C.lane(r, Math.sign(-dz * n[0] + dx * n[1]) || 1) || 0);
   // a spot beside a road: v is its x (axis 0) or z (axis 1), side 1 is the side with the greater of the other one, d metres behind the kerb
   const beside = (name, axis, side, v, d) => {
@@ -67,10 +68,10 @@ export function parkEdge(C) {
   const wall = (a, b, look, seed, first = true, last = true) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 0.35) E.walls.push({ a, b, look: LOOK[look], name: look, seed, first, last }), LOOK[look].solid && C.barriers.push([...a, ...b, 0.2]); };
   // ways for people on foot, so that a wall stays open for each
   const ways = [];
-  for (let r = 0; r < C.roadLen.length; r++) if (!C.car(r)) for (let i = C.roadAt[r]; i + 1 < C.roadAt[r + 1]; i++) { const q = [0, 1, 2, 3].map(k => P[i * 2 + k] * u); if (q[0] > 340 && q[0] < 1210 && q[1] > -1520 && q[1] < -590) ways.push(q); }
+  for (let r = 0; r < C.roadLen.length; r++) if (!C.car(r)) for (let i = C.roadAt[r]; i + 1 < C.roadAt[r + 1]; i++) { const q = [0, 1, 2, 3].map(k => P[i * 2 + k] * u); if (within(q)) ways.push(q); }
   const bin = new Map(), key = (x, z) => Math.floor(x / 16) * 4096 + Math.floor(z / 16);
   for (const q of ways) for (let i = Math.floor((Math.min(q[0], q[2]) - 2) / 16); i <= (Math.max(q[0], q[2]) + 2) / 16; i++) for (let j = Math.floor((Math.min(q[1], q[3]) - 2) / 16); j <= (Math.max(q[1], q[3]) + 2) / 16; j++) { const k = i * 4096 + j; bin.get(k)?.push(q) ?? bin.set(k, [q]); }
-  const open = ([x, z], [X, Z]) => (C.road(x, z)?.d ?? 9) < 1.2 || Math.hypot(x - 548, z + 940) < 2 || (bin.get(key(x, z)) || []).some(([ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t) < 1.4 && Math.abs(dx * X + dz * Z) < 0.85 * Math.hypot(dx, dz); });
+  const open = ([x, z], [X, Z]) => (C.road(x, z)?.d ?? 9) < 1.2 || more(x, z) || (bin.get(key(x, z)) || []).some(([ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t) < 1.4 && Math.abs(dx * X + dz * Z) < 0.85 * Math.hypot(dx, dz); });
   // a line with gaps in it, each [middle, width] in metres along it, and open where a road or a path goes through
   const cut = (at, l, gaps, step, look, seed) => {
     const shut = t => !gaps.some(([m, w]) => Math.abs(t - m) < w / 2) && (v => { const w = at(t + 0.3), m = Math.hypot(w[0] - v[0], w[1] - v[1]) || 1; return !open(v, [(w[0] - v[0]) / m, (w[1] - v[1]) / m]); })(at(t)), n = Math.ceil(l / 0.4);
@@ -84,16 +85,17 @@ export function parkEdge(C) {
     }
   };
 
-  // before the houses. Their own walls from the map, along these four roads, are left out
+  // before the houses: list is as FRONT above (with the road's name last where it is not the nearest), mark as in placeRound. Their own walls from the map, along these roads, are left out
+  const before = (list, mark) => {
   const homes = [];
   for (const [b, o] of C.own) {
-    if (o.swept !== 9) continue;
+    if (o.swept !== mark) continue;
     const s = C.buildAt[b], at = k => [C.buildPts[(s + k) * 2] * u, C.buildPts[(s + k) * 2 + 1] * u], n = C.buildLen[b], c = [0, 0];
     for (let k = 0; k < n; k++) (c[0] += at(k)[0] / n), (c[1] += at(k)[1] / n);
-    const f = FRONT.find(f => Math.hypot(f[0] - c[0], f[1] - c[1]) < 0.4);
+    const f = list.find(f => Math.hypot(f[0] - c[0], f[1] - c[1]) < 0.4);
     if (!f) continue;
     const A = at(o.keep[o.main]), B = at(o.keep[(o.main + 1) % o.keep.length]), l = Math.hypot(B[0] - A[0], B[1] - A[1]), d = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], w = [d[1], -d[0]];
-    const name = Object.keys(pieces).reduce((m, k) => (off(k, (A[0] + B[0]) / 2 + w[0] * 12, (A[1] + B[1]) / 2 + w[1] * 12) < off(m, (A[0] + B[0]) / 2 + w[0] * 12, (A[1] + B[1]) / 2 + w[1] * 12) ? k : m));
+    const name = f[4] ?? Object.keys(pieces).reduce((m, k) => (off(k, (A[0] + B[0]) / 2 + w[0] * 12, (A[1] + B[1]) / 2 + w[1] * 12) < off(m, (A[0] + B[0]) / 2 + w[0] * 12, (A[1] + B[1]) / 2 + w[1] * 12) ? k : m));
     let back = 0, front = 0;
     for (let k = 0; k < n; k++) { const t = (at(k)[0] - A[0]) * d[0] + (at(k)[1] - A[1]) * d[1]; (back = Math.min(back, t)), (front = Math.max(front, t)); }
     homes.push({ b, f, A, d, w, l, name, from: back, to: front });
@@ -108,18 +110,21 @@ export function parkEdge(C) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), at = t => [a[0] + ((b[0] - a[0]) * t) / l, a[1] + ((b[1] - a[1]) * t) / l];
     cut(at, l, (h.f[3] || []).map(([f, w]) => [((f * h.l - ends[0]) / (ends[1] - ends[0])) * l, w]), 8, h.f[2], h.b);
   }
-  // the map's own lines there: along a road, close behind its pavement, and one of ours stands in their place
-  const L = C.linePts, near = (x, z) => E.walls.some(({ a, b }) => { if (Math.abs(a[0] - x) > 14 || Math.abs(a[1] - z) > 14) return false; const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < 4.5; });
-  EDGE.forEach(([name, axis, side, from, to, d, look, gaps], j) => {
+  };
+  // along a park: list is as EDGE above
+  const along = (list, seed) => list.forEach(([name, axis, side, from, to, d, look, gaps], j) => {
     const step = 6, at = v => { const q = beside(name, axis, side, v, d); return q && [q.x, q.z]; };
     const k = (q => Math.abs(axis ? q.dz : q.dx))(beside(name, axis, side, (from + to) / 2, d));
-    cut(t => at(from + t * k), (to - from) / k, gaps.map(([m, w]) => [(m - from) / k, w]), step, look, 9000 + j);
+    cut(t => at(from + t * k), (to - from) / k, gaps.map(([m, w]) => [(m - from) / k, w]), step, look, seed + j);
   });
+  // the map's own lines there: along a road, close behind its pavement, and one of ours stands in their place
+  const tidy = (x0, x1, z0, z1) => {
+    const L = C.linePts, near = (x, z) => E.walls.some(({ a, b }) => { if (Math.abs(a[0] - x) > 14 || Math.abs(a[1] - z) > 14) return false; const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < 4.5; });
   for (let l = 0; l < C.lineLen.length; l++) {
     if (C.lineKind[l] > 3) continue;
     for (let i = C.lineAt[l]; i + 1 < C.lineAt[l + 1]; i++) {
       const [ax, az, bx, bz] = [0, 1, 2, 3].map(k => L[i * 2 + k] * u), n = Math.hypot(bx - ax, bz - az);
-      if (ax < 370 || ax > 1170 || az < -1500 || az > -600 || n < 0.3) continue;
+      if (ax < x0 || ax > x1 || az < z0 || az > z1 || n < 0.3) continue;
       const hit = [0.1, 0.3, 0.5, 0.7, 0.9].filter(t => near(ax + (bx - ax) * t, az + (bz - az) * t)).length;
       if (hit < 3 && n > 9) { const x = (ax + bx) / 2, z = (az + bz) / 2, q = C.road(x, z, 20); if (hit < 1 || !q || Math.abs(((bx - ax) * q.dx + (bz - az) * q.dz) / n) < 0.9) continue; }
       if (hit < 1) continue;
@@ -127,6 +132,16 @@ export function parkEdge(C) {
       if (q && q.d < 9.5 && Math.abs(((bx - ax) * q.dx + (bz - az) * q.dz) / n) > 0.86) C.gonePieces.add(i);
     }
   }
+  };
+  return { pieces, beside, off, wall, cut, before, along, tidy };
+}
+
+export function parkEdge(C) {
+  const u = 1 / C.unit, E = (C.edge = { box: [340, 1220, -1520, -560], walls: [], lines: [], poles: [], towers: TOWERS, zebra: [], drops: [], canopy: null });
+  C.gonePieces = new Set();
+  const { pieces, beside, wall, cut, before, along, tidy } = edging(C, E, [AVENUE, DROVE, ROAD, STANFORD], [340, 1210, -1520, -590], (x, z) => Math.hypot(x - 548, z + 940) < 2);
+  if (!pieces[AVENUE]) return;
+  before(FRONT, 9), along(EDGE, 9000), tidy(370, 1170, -1500, -600);
   CURVES.forEach(([a, b, bow], j) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], at = t => { const o = bow * 4 * t * (1 - t); return [a[0] + (b[0] - a[0]) * t + n[0] * o, a[1] + (b[1] - a[1]) * t + n[1] * o]; }; for (let k = 0; k < 5; k++) wall(at(k / 5), at((k + 1) / 5), 'stone', 9100 + j * 5 + k); });
   for (let b = 0; b < C.buildLen.length; b++) {
     const s = C.buildAt[b], n = C.buildLen[b];

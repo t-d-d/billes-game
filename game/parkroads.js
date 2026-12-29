@@ -102,11 +102,12 @@ export function roundFront(f, long) {
 }
 // finds them on the map and gives each its height and kind. What is not found comes back. A front that the map draws round its bays is made
 // straight; one with a yard in it keeps its corners, and the longest wall that looks at the road is the front
-export function parkRoads(C) {
-  const u = 1 / C.unit, left = [...ROUND];
+// box: west, east, north, south, where such a building begins. mark: a number that tells one list from another's
+export function placeRound(C, list, box, mark = 9) {
+  const u = 1 / C.unit, left = [...list];
   for (let b = 0; b < C.buildLen.length; b++) {
     const s = C.buildAt[b], n = C.buildAt[b + 1] - s, x0 = C.buildPts[s * 2] * u, z0 = C.buildPts[s * 2 + 1] * u;
-    if (x0 < 340 || x0 > 1160 || z0 < -1510 || z0 > -570 || C.byHand.has(b) || C.own.has(b)) continue;
+    if (x0 < box[0] || x0 > box[1] || z0 < box[2] || z0 > box[3] || C.byHand.has(b) || C.own.has(b)) continue;
     if (Math.hypot(x0 - GONE[0], z0 - GONE[1]) < 15 && n === 4) { C.byHand.add(b), C.buildPts.fill(-32000, s * 2, (s + n) * 2); continue; }
     const p = Array.from({ length: n }, (_, k) => [C.buildPts[(s + k) * 2] * u, C.buildPts[(s + k) * 2 + 1] * u]), x = p.reduce((m, v) => m + v[0] / n, 0), z = p.reduce((m, v) => m + v[1] / n, 0), i = left.findIndex(f => Math.hypot(x - f.x, z - f.z) < 0.4);
     if (i < 0) continue;
@@ -116,9 +117,10 @@ export function parkRoads(C) {
     if (yard) (keep = p.map((_, k) => k)), (main = keep.reduce((m, k) => (looks(k) > 0.8 && wall(k) > (m < 0 ? 0 : wall(m)) ? k : m), -1));
     const long = Math.hypot(p[keep[(main + 1) % keep.length]][0] - p[keep[main]][0], p[keep[(main + 1) % keep.length]][1] - p[keep[main]][1]), sides = keep.map((k, j) => (j === main ? 1 : yard && looks(k) > 0.8 ? 1 : C.wallSide[s + k])), party = [];
     sides.forEach((v, j) => { if (v === 2) party.push(j), (sides[j] = 0); });
-    const o = { ...roundFront(f, long), main, keep, sides, party };
+    const o = { ...roundFront(f, long), swept: mark, main, keep, sides, party };
     C.own.set(b, o), (C.buildTall[b] = Math.round(o.high * 2));
     C.buildLook[b] = (C.buildLook[b] & ~47) | C.looks.indexOf(o.look) | (o.shop ? 32 : 0);
   }
   return left;
 }
+export function parkRoads(C) { return placeRound(C, ROUND, [340, 1160, -1510, -570]); }

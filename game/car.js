@@ -159,7 +159,7 @@ export class Car {
     const road = c.road(this.x, this.z),
       onRoad = c.tarred?.(this.x, this.z) || road && road.d < 0.6 + Math.max(c.lane?.(road.road, 1) || 0, c.lane?.(road.road, -1) || 0),
       deck = this.y > c.pierHigh - 1 && c.onPier(this.x, this.z);
-    this.on = onRoad ? 'road' : deck || this.over[0] + this.over[1] > 0.05 || c.parkland?.paved(this.x, this.z) ? 'paving' : NAMES[c.kindAt(this.x, this.z)];
+    this.on = onRoad ? 'road' : deck || this.over[0] + this.over[1] > 0.05 || c.parkland?.paved(this.x, this.z) || c.queens?.paved(this.x, this.z) ? 'paving' : NAMES[c.kindAt(this.x, this.z)];
     if (road && road.d < 8 && c.roadName[road.road]) this.street = c.names[c.roadName[road.road]];
     else if (this.z > 900) this.street = c.shore?.street(this.x, this.z) || this.street;
     if (deck) this.street = 'Brighton Palace Pier';

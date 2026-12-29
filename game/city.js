@@ -9,6 +9,8 @@ import { londonRoad } from './londonroad.js';
 import { marineParade } from './marineparade.js';
 import { parkRoads } from './parkroads.js';
 import { parkEdge } from './parkedge.js';
+import { queensRoads } from './queensroads.js';
+import { queensEdge } from './queensedge.js';
 import { kingsRoad } from './kingsroad.js';
 import { prestonRoad, prestonWide } from './prestonroad.js';
 import { prestonStreet } from './prestonstreet.js';
@@ -20,6 +22,7 @@ import { hotels } from './hoteldata.js';
 import { arches } from './archesdata.js';
 import { pavGarden, pavGardenWalls } from './pavgardendata.js';
 import { preston, prestonWalls } from './prestondata.js';
+import { queens, queensWalls } from './queensdata.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
@@ -176,6 +179,7 @@ export class City {
     hotels(this);
     pavGarden(this);
     preston(this);
+    queens(this);
     station(this);
     pierMap(this);
     this.shore = LEVELS.hove ? new Shore(this) : null; // the sea wall, with a level above and a level below. Only the tool that measures it does without
@@ -259,6 +263,7 @@ export class City {
     prestonRoad(this);
     marineParade(this);
     this.parkLeft = parkRoads(this);
+    this.queensLeft = queensRoads(this);
     this.kingsLeft = kingsRoad(this);
     hove(this);
     hoveFronts(this);
@@ -266,6 +271,7 @@ export class City {
     estateWalls(this);
     pavGardenWalls(this);
     prestonWalls(this);
+    queensWalls(this);
     fronts(this);
     pierWalls(this);
     if (this.shore) shoreLines(this), arches(this);
@@ -302,6 +308,7 @@ export class City {
     this.lineChunks.done();
     this.flint = flint(this);
     parkEdge(this);
+    queensEdge(this);
     this.thingChunks = bins(CHUNK);
     for (let i = 0; i < this.thingKind.length; i++) this.thingChunks.add(i, this.things[i * 2] * u, this.things[i * 2 + 1] * u, this.things[i * 2] * u, this.things[i * 2 + 1] * u);
     this.thingChunks.done();
@@ -520,7 +527,7 @@ export class City {
       if (y !== null) return y;
     }
     let f = this.floor(x, z) + this.bridge(x, z);
-    f += this.parkland.rise(x, z, f);
+    f += this.parkland.rise(x, z, f) + this.queens.rise(x, z, f);
     if (this.rail && !this.station.inside(x, z)) f = this.rail.stand(x, z, f, from);
     if (z > 600 && this.shore && from < 1e9) f = this.shore.stand(x, z, f, from);
     return from > this.pierHigh - 1.5 && this.onPier(x, z) ? Math.max(f, this.pierHigh) : f;
@@ -567,6 +574,7 @@ export class City {
     }
     if (z > 600) this.shore?.solid(x, z, r, hit, y);
     this.parkland.solid(x, z, r, hit, y);
+    this.queens.solid(x, z, r, hit);
     if (this.station.near(x, z, 3)) for (const [ax, az, bx, bz, w] of this.station.walls) {
       const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), nx = x - ax - dx * t, nz = z - az - dz * t, d = Math.hypot(nx, nz);
       if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);

@@ -24,7 +24,7 @@ const LOOKS = [0, CYCLE, SHARED, RING];
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 // the grass of The Level is a fresher green, and its old trees are darker than those in the streets
-const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), onVerge = (x, z) => x > 1572 && x < 1846 && z > -95 && z < 215 && within(PARK, x, z) > -24, turf = (C, kind, x, z) => (onVerge(x, z) ? LAWN : C.crescent.lawn(x, z) || C.pavGarden.lawn(x, z) || C.parkland.lawn(x, z) ? LAWN : GROUND[kind]);
+const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), onVerge = (x, z) => x > 1572 && x < 1846 && z > -95 && z < 215 && within(PARK, x, z) > -24, turf = (C, kind, x, z) => (onVerge(x, z) ? LAWN : C.crescent.lawn(x, z) || C.pavGarden.lawn(x, z) || C.parkland.lawn(x, z) || C.queens.lawn(x, z) ? LAWN : GROUND[kind]);
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030'), GRITTY = col('#c4ab95'), PRESTON = { tar: col('#86868a'), path: col('#a09a92'), buff: col('#c2ab88'), stone: col('#aaa598') };
 // what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
 const leaves = () => paint(1024, 1024, (g, w, h) => {
@@ -154,7 +154,7 @@ class Pen {
   }
 }
 
-const BLOCKS = col('#a3947c'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
+const BLOCKS = col('#a3947c'), RUSTY = col('#8d7168'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
 export const FAR = [260, 420]; // metres from which parts under 10 cm, and those under 20 cm, are left out
 export class World {
   constructor(city, scene) {
@@ -464,7 +464,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.path(r) ? 4 : 8)));
       const car = kind < C.drive, walk = C.walks[r], grit = C.pavGarden.paths.has(r), color = grit ? GRITTY : C.parkland.looks.has(r) ? PRESTON[C.parkland.looks.get(r)] : C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
         lift = car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = car && !grit ? (kind === 7 ? PLAIN : LANES) : TRACK;
-      stone = r === C.crescent.road ? BLOCKS : PAVE;
+      stone = r === C.crescent.road ? BLOCKS : C.queens.red.has(r) ? RUSTY : PAVE;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
@@ -578,7 +578,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.base(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
     });
     drawLondon(C, k, x0, z0, S, R);
-    drawParkEdge(C, k, x0, z0, pens, R, this.light);
+    for (const E of [C.edge, C.queensEdge]) drawParkEdge(C, k, x0, z0, pens, R, this.light, E);
     R.tag = [PAINT, 128, 0, 0];
     yield* street(C, k, x0, z0, pens, R, this.light);
     const D = new Pen(true);
