@@ -197,12 +197,9 @@ export function seawall(C, x0, z0, P, size = 256) {
     if (l > 0.2 && here((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) beam(a, b, C.base(...a), C.base(...b), [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], 0, 0.22, -0.3, 0.5, KERB, 'step');
   }
   // the low stone edge between the lower promenade and the pebbles
-  const w = S.wall.kings;
-  for (let i = 0; i + 1 < w.pts.length; i++) {
-    const e = w.edge[i], f = w.edge[i + 1], a = w.pts[i], b = w.pts[i + 1];
-    if (e < 3 || f < 3 || e > 60 || f > 60) continue;
-    const A = [a[0] - w.c[i][0] * e, a[1] - w.c[i][1] * e], B = [b[0] - w.c[i + 1][0] * f, b[1] - w.c[i + 1][1] * f], l = Math.hypot(B[0] - A[0], B[1] - A[1]);
-    if (!here((A[0] + B[0]) / 2, (A[1] + B[1]) / 2) || l > 14 || l < 0.3) continue;
+  for (let i = 0; i + 1 < S.brink.length; i++) {
+    const A = S.brink[i], B = S.brink[i + 1], l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    if (!here((A[0] + B[0]) / 2, (A[1] + B[1]) / 2) || l < 0.3) continue;
     beam(A, B, C.floor(...A), C.floor(...B), [-(B[1] - A[1]) / l, (B[0] - A[0]) / l], 0, 0.22, -0.4, 0.13, KERB, 'step');
   }
 }

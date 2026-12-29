@@ -70,6 +70,7 @@ export function hoveSights(C, scene) {
     });
   }
   for (const m of [0]) put(0, 0, 0, 0, 900, ({ turned }) => STUMPS.forEach(([x, z], i) => { const y = fl(x, z), h = 3.6 + ((i * 37) % 11) * 0.12; turned(x, y, z, [[0.2, -0.6], [0.17, h - 0.5], [0.3, h - 0.3], [0.32, h], [0, h]], RUST[i % 4], 8), turned(x, y + 0.02, z, [[0.36, 0], [0.34, 0.3], [0.2, 0.42]], RUST[(i + 1) % 4], 8); }));
+  spots.at(-1)[1] = STUMPS[5][0], (spots.at(-1)[2] = STUMPS[5][1]);
 
   // ---- the tall hotel on King's Road: a white tower with a balcony at every window
   put(311.6, fl(328, 980) - 0.3, 974.4, -0.303, 1500, ({ box, quad }) => {

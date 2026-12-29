@@ -123,6 +123,32 @@ export class Shore {
     // the stone steps beside the aquarium come up through a gap in it. On the map its roof covers them
     const u = C.unit, Q = C.buildPts, b = C.buildAt.findIndex(i => Math.hypot(Q[i * 2] / u - 1514, Q[i * 2 + 1] / u - 1257.2) < 0.5);
     for (let i = C.buildAt[b], n = 0; i < C.buildAt[b + 1]; i++) { const x = Q[i * 2] / u, z = Q[i * 2 + 1] / u; if (x > 1683 && z > 1288 && z < 1294.5) (Q[i * 2] = (1681.4 + n * 0.1) * u), (Q[i * 2 + 1] = (1284.3 + n++ * 2.4) * u); }
+    // some houses in the map are bigger than what is drawn there by hand, and stopped you with nothing to be seen: each gets the outline of the drawing.
+    // The map's Bandstand had the footbridge to it as well, so nobody could pass below. An outline keeps its number of corners
+    const TILT = -0.2736, box = (x, z, a, b) => [[-a, -b], [a, -b], [a, b], [-a, b]].map(([p, q]) => [x + p * Math.cos(TILT) + q * Math.sin(TILT), z - p * Math.sin(TILT) + q * Math.cos(TILT)]);
+    for (const [x, z, to] of [
+      [151, 987.8, q => q.map(p => (p[1] < 985 ? [150.2 + (p[0] - 151.2) / 9, 987.6] : p))], // the Bandstand
+      [26.4, 968.8, () => box(23.8, 963.6, 4.1, 2.3)], // the shelter by the Peace Statue
+      [347, 1058.2, () => box(343.2, 1053.4, 3.7, 4.3)], // the Upside Down House
+      [1427.6, 1315, () => [[1431.5, 1302.2], [1429.7, 1308.6], [1429.6, 1314.1], [1431.8, 1319.5], [1435.7, 1319.8], [1434.3, 1314.6], [1434.5, 1309.1], [1435.3, 1302.5]]], // the pier's halls on each side of its way in
+      [1458, 1306.8, () => [[1458.7, 1307.8], [1456.5, 1313.2], [1454.2, 1318], [1452.2, 1321.8], [1456.2, 1322.2], [1458.8, 1318.4], [1461.1, 1313.6], [1462.5, 1308.1]]],
+    ]) {
+      const b = C.buildAt.findIndex(i => Math.hypot(Q[i * 2] / u - x, Q[i * 2 + 1] / u - z) < 0.4), i = C.buildAt[b], n = C.buildAt[b + 1] - i, q = to(Array.from({ length: n || 0 }, (_, k) => [Q[(i + k) * 2] / u, Q[(i + k) * 2 + 1] / u]));
+      for (let k = 0; k < n; k++) { const p = q[Math.min(k, q.length - 1)]; (Q[(i + k) * 2] = Math.round(p[0] * u)), (Q[(i + k) * 2 + 1] = Math.round(p[1] * u)); }
+    }
+    // the line where the lower promenade on King's Road ends and the pebbles begin, from west to east
+    const w = this.wall.kings;
+    this.brink = [this.wall.hove.pts.at(-1).slice(0, 2)];
+    w.pts.forEach((p, i) => { const e = w.edge[i], n = w.c[i], x = p[0] - n[0] * e; if (e > 3 && e < 60 && n[1] < -0.9 && x > (this.brink.at(-1)?.[0] ?? -1e9) + 0.3) this.brink.push([x, p[1] - n[1] * e]); });
+    this.brink.push(this.wall.beach.pts[0].slice(0, 2));
+  }
+  // z of that line, or null where there is none
+  shoreline(x) {
+    const l = this.brink;
+    if (!l.length || x < l[0][0] || x > l.at(-1)[0]) return null;
+    let a = 0, b = l.length - 2;
+    while (a < b) { const m = (a + b + 1) >> 1; l[m][0] <= x ? (a = m) : (b = m - 1); }
+    return l[a][1] + ((l[a + 1][1] - l[a][1]) * (x - l[a][0])) / (l[a + 1][0] - l[a][0]);
   }
   key(x, z) { const C = this.C; return Math.floor((z - C.z0) / SIZE) * 4096 + Math.floor((x - C.x0) / SIZE); }
   spread(map, x0, z0, x1, z1, id) {
@@ -160,10 +186,15 @@ export class Shore {
     if (l) for (const w of l) if (w.open) { const v = w.high(x, z); if (v !== null && v > h && from > v - 1) h = v; }
     return h;
   }
+  // the name for the lower promenade and the beach, which have no road of their own: that of the road above
+  street(x, z) {
+    const w = x < 0 ? null : x < 1262 ? this.wall.kings : x < 1440 ? this.wall.beach : null;
+    return w && z > w.at(w.byX(x))[2] - 2 ? (x < 1190 ? "King's Road" : 'Grand Junction Road') : '';
+  }
   // what is underfoot: 1 paving, 4 pebbles, or what the map says
   kind(x, z, k) {
     const q = this.near(x, z);
-    if (q && k === 2 && q.w.name === 'kings' && q.side < 0 && x > 580 && x < 705) k = 1; // paving, though the map has a park here
+    if (q && q.w.name === 'kings' && q.side < 0) { const e = this.shoreline(x); if (e !== null) return z < e ? 1 : 4; } // the map has bits of park, pebbles and bare earth on the paving, and paving on the beach
     if (!q || k === 2 || k === 3) return k;
     const e = q.w.edge[q.i] + (q.w.edge[q.i + 1] - q.w.edge[q.i]) * q.t;
     if (q.side > 0) return q.d < q.w.du[q.i] + REACH ? 1 : k;
@@ -256,8 +287,32 @@ export class Shore {
     }
   }
 }
+// the map's squares of 8 m along the shore. Many between the road and the beach said bare earth or grass where all is paved, and some out on the
+// beach said paving, so there were odd patches: from the road to the beach it is paving, and from there on pebbles
+function tidy(C) {
+  const S = C.shore, W = S.wall, wallZ = x => { const w = x < 1262 ? W.kings : x < 1440 ? W.beach : W.aqua; return w.at(w.byX(x))[2]; };
+  for (let i = Math.ceil((-7 - C.x0) / C.cell); C.x0 + i * C.cell < 3300; i++) {
+    const x = C.x0 + i * C.cell, cells = [], set = (c, from, to) => { if (from.includes(C.cover[c])) C.cover[c] = to; };
+    for (let j = Math.ceil((900 - C.z0) / C.cell); j < Math.min(C.nz, (2100 - C.z0) / C.cell); j++) cells.push([C.z0 + j * C.cell, j * C.nx + i]);
+    if (x < 1565) {
+      const w = wallZ(x), e = S.shoreline(x) ?? w + 1;
+      for (const [z, c] of cells) {
+        if (z > e) set(c, [0, 1, 2], 4);
+        else if (z > w || (x > 1240 && z > w - 26 && !(C.road(x, z)?.d < 0))) set(c, [0, 2, 3, 4], 1);
+        else if (x > 8 && x < 92 && z > 945 + (x - 30) * 0.25) set(c, [0, 2, 3, 4], 1); // the walled garden by the Peace Statue is gravel
+      }
+    } else {
+      // from Madeira Drive to the sea
+      let z = cells.at(-1)[0];
+      while (z > 1200 && !(C.road(x, z)?.d < 0)) z -= 3;
+      let beach = false;
+      for (const [y, c] of cells) if (y > z) (beach ||= C.cover[c] === 4), beach ? set(c, [0, 1], 4) : set(c, [0], 1);
+    }
+  }
+}
 // the map's own walls and railings where these are drawn instead. Its wooden fences on the upper promenade are railings in truth
 export function shoreLines(C) {
+  tidy(C);
   C.shore.barriers();
   const u = 1 / C.unit, P = C.linePts;
   C.shore.kerbside = [];
@@ -268,7 +323,7 @@ export function shoreLines(C) {
     if (k === 0) { C.goneLines.add(l); continue; }
     if (q.some((a, i) => { const b = q[i + 1]; if (!b) return false; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4), e = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let j = 0; j < n; j++) if (C.shore.over(...e(j / n), ...e((j + 1) / n))) return true; return false; })) { C.goneLines.add(l); continue; } // it would climb the wall
     // low walls on the lower promenade are seats of granite; those close to the wall are the sides of its ramps and stairs
-    if (k === 1 && q[0][0] > 480 && q[0][0] < 1200 && q[0][1] > 1090 && C.shore.wall.kings.find(...q[0]).out > 3) { C.goneLines.add(l); if (C.shore.wall.kings.find(...q[0]).out < 8) continue; C.shore.seats.push(q); for (let i = 0; i + 1 < q.length; i++) C.shore.stop(...q[i], ...q[i + 1], 0.2); continue; }
+    if (k === 1 && q[0][0] > 480 && q[0][0] < 1200 && q[0][1] > 1090 && C.shore.wall.kings.find(...q[0]).out > 3) { C.goneLines.add(l); { const o = C.shore.wall.kings.find(...q[0]).out; if (o < 8 || o > 40) continue; } /* further out it is a groyne, under the pebbles */ C.shore.seats.push(q); for (let i = 0; i + 1 < q.length; i++) C.shore.stop(...q[i], ...q[i + 1], 0.2); continue; }
     const near = q.filter(p => { const n = C.shore.near(...p); return n && n.d < 5.5; }).length;
     if (k === 1 && near > q.length * 0.6 && q[0][0] < 3060) C.goneLines.add(l);
     if (k === 2 && !C.metal.get(l) && q[0][0] > 480 && q[0][0] < 1420 && q[0][1] > 1090 + (q[0][0] - 500) * 0.2 - 60) { C.goneLines.add(l); if (q[0][1] < 1300) C.shore.kerbside.push(q); }

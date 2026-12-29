@@ -31,7 +31,7 @@ function hoveWall(C) {
 const HUTS = ['#d8443a', '#2f6fae', '#e9b93a', '#e58a2e', '#d8689a', '#7a56a4', '#3a9ec0', '#f2efe6', '#79b089', '#24395e'], MINT = '#a9d3bf';
 export function hove(C) {
   const u = 1 / C.unit, B = C.buildPts, H = (C.hove = { hand: new Set(), rails: [], benches: [], huts: 0 });
-  const hand = [[148.7, 989.2], UPSIDE.at, UPSIDE.hut, ...SHELTERS];
+  const hand = [[148.7, 993], UPSIDE.at, UPSIDE.hut, ...SHELTERS];
   for (let b = 0; b < C.buildLen.length; b++) {
     const s = C.buildAt[b], n = C.buildAt[b + 1] - s, x0 = B[s * 2] * u, z0 = B[s * 2 + 1] * u;
     if (x0 < -1260 || x0 > 480 || z0 < 700 || z0 > 1110) continue;

@@ -55,7 +55,9 @@ export function pierWalls(C) {
   for (const q of SHEDS) for (const k of [-1, 1]) for (let i = 0; i + 1 < q.length; i++) wall([q[i][0], q[i][1] + k * q[i][2]], [q[i + 1][0], q[i + 1][1] + k * q[i + 1][2]]);
   for (const q of SHEDS) for (const e of [q[0], q[3]]) wall([e[0], e[1] - e[2]], [e[0], e[1] + e[2]]);
   ring([[CAFE[0], CAFE[2]], [CAFE[1], CAFE[2]], [CAFE[1], CAFE[3]], [CAFE[0], CAFE[3]]]);
-  for (const p of PAGODAS) C.post(...fromPier(...p), 1.9);
-  C.post(...fromPier(2.4, -0.1), 1.1);
-  for (const [s, t] of C.pierLamps) C.post(...fromPier(s, t), 0.2);
+  // round things on the deck. They do not go down to the beach, where nothing is to be seen of them
+  const post = (x, z, r) => W.push([x, z, x + 0.01, z, r, 4, 1e9]);
+  for (const p of PAGODAS) post(...fromPier(...p), 1.9);
+  post(...fromPier(2.4, -0.1), 1.1);
+  for (const [s, t] of C.pierLamps) post(...fromPier(s, t), 0.2);
 }

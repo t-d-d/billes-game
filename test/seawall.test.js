@@ -79,3 +79,38 @@ test('a bridge is ridden over from above and passed underneath from below', () =
   assert.ok(city.surface(...m, a[2] + 1) > low + 3);
   assert.equal(city.surface(...m, low + 1), low);
 });
+
+// from end to end below the wall: a way is looked for on squares of half a metre, as wide as the vehicle, and then ridden
+function through(from, to, r) {
+  const q = 0.5, free = new Map(), ok = (i, j) => {
+    const k = i * 4096 + j;
+    if (!free.has(k)) { const x = i * q, z = j * q; let hit = city.indoors(x, z); if (!hit) city.solid(x, z, r, () => (hit = true), city.floor(x, z)); const n = S.near(x, z); free.set(k, !hit && !(n && n.side > 0) && city.kindAt(x, z) === 1); }
+    return free.get(k);
+  };
+  const a = [Math.round(from[0] / q), Math.round(from[1] / q)], back = new Map([[a[0] * 4096 + a[1], -1]]), todo = [a];
+  let far = from[0];
+  for (let n = 0; n < todo.length; n++) {
+    const [i, j] = todo[n], k = i * 4096 + j;
+    far = Math.max(far, i * q);
+    if (Math.hypot(i * q - to[0], j * q - to[1]) < 2) return '';
+    for (const [u, v] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) { const m = (i + u) * 4096 + j + v; if (!back.has(m) && ok(i + u, j + v)) back.set(m, k), todo.push([i + u, j + v]); }
+  }
+  return `no further than x ${far}`;
+}
+test('the lower promenade is open from the Peace Statue to the pier end of King\'s Road, for bikes and for the car', () => {
+  for (const r of [0.45, 1.2]) assert.equal(through([100, 985], S.wall.kings.at(S.wall.kings.byX(1180), 7).filter((_, i) => i !== 1), r), '', `${r} m to each side`);
+});
+test('bikes and the car pass under the two footbridges', () => {
+  for (const kind of ['scooter', 'car']) for (const [x, z] of [[150.6, 983.4], [317, 1028]]) {
+    const c = Math.cos(0.2736) * 14, s = Math.sin(0.2736) * 14;
+    for (const e of [1, -1]) assert.equal(ride(kind, [[x - c * e, z - s * e], [x, z, 1.5], [x + c * e, z + s * e, 1.5]], 6.9), '', `${kind} at ${x}`);
+  }
+});
+test('nothing but paving between the wall and the pebbles, and nothing but pebbles beyond', () => {
+  const w = S.wall.kings, odd = [];
+  for (let x = 85; x < 1255; x += 2) {
+    const z0 = w.at(w.byX(x))[2] + 1, e = S.shoreline(x);
+    for (let z = z0; z < e + 60; z += 2) { const k = city.kindAt(x, z); if (Math.abs(z - e) > 6 && k !== (z < e ? 1 : 4) && S.near(x, z)?.side !== 1) odd.push(`${x}, ${z.toFixed(0)}: ${k}`); }
+  }
+  assert.deepEqual(odd.slice(0, 5), []);
+});
