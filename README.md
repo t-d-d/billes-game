@@ -54,6 +54,8 @@ A computer has no tilt sensor, so use the keys there.
 | `game/arches.js`, `game/archesdata.js` | The shops, bars and doors in the face of the sea wall between the i360 and the pier, the boats and parasols in front, and Shelter Hall |
 | `game/frontage.js` | What such a front may have besides windows and doors: ledges, wide windows, arches, gables, words and paintings |
 | `game/parkroads.js` | The fronts round Preston Park: Preston Park Avenue, Stanford Avenue, Preston Drove and the west side of Preston Road, one by one |
+| `game/sussexsquare.js` | The 163 fronts of Sussex Square, Eastern Road beside it and the mews and small streets behind the Kemp Town terraces, one by one |
+| `game/squareedge.js`, `game/squareedgedraw.js` | What else stands there: the railings and hedges of the private gardens, the back walls with their doors, St Mark's Church, the arch over Sussex Mews and the petrol station: where it is, and how it is drawn |
 | `game/parkedge.js`, `game/parkedgedraw.js` | The front walls of those houses, the park's own edge with its ways in, and what stands on those roads and is painted on them: where it is, and how it is drawn |
 | `game/prestonmap.js` | Preston Park and the Rockery from OpenStreetMap: outlines, courts, beds, fences, gates |
 | `game/prestondata.js` | The same park to ride on: the banked track, the grass steps and their stair, the rocks, what is solid, and what stands where |

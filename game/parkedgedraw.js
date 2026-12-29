@@ -11,11 +11,10 @@ const kept = new Map(), K = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h
 const HEDGE = K('#5f7a40'), IRON = K('#2a2e31'), STONE = K('#d6cdb8'), POLE = K('#6f5a45'), STEEL = K('#8a9294'), WHITE = K('#dcdad2'), RED = K('#b32a30'), BUS = K('#86554d'), TACTILE = K('#a5524a'), BULB = K('#f0a63c'), DARK = K('#22262a'), CREAM = K('#ecebe4');
 const FLINT = ['#8b8d8f', '#9d9d9b', '#b3b0a8', '#c4c0b4', '#74777b'].map(K), PIER = K('#8c5443');
 
-export function drawParkEdge(C, k, x0, z0, pens, R, light, E = C.edge) {
-  const { W, S, F } = pens, mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256;
-  if (!E || x0 > E.box[1] || z0 > E.box[3] || x0 + 256 < E.box[0] || z0 + 256 < E.box[2]) return;
-  const ground = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2;
-  for (const w of E.walls) {
+// walls, hedges, fences and railings, each from a to b with a look from parkedge.js or squareedge.js
+export function edgeWalls(C, list, x0, z0, { W, S, F }, light) {
+  const mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256, ground = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2;
+  for (const w of list) {
     const mx = (w.a[0] + w.b[0]) / 2, mz = (w.a[1] + w.b[1]) / 2;
     if (!mine(mx, mz)) continue;
     const L = w.look, l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), dx = (w.b[0] - w.a[0]) / l, dz = (w.b[1] - w.a[1]) / l, nx = dz, nz = -dx, A = [w.a[0] - x0, w.a[1] - z0], B = [w.b[0] - x0, w.b[1] - z0], y0 = ground(...w.a), y1 = ground(...w.b), h = L.h || 0;
@@ -36,7 +35,7 @@ export function drawParkEdge(C, k, x0, z0, pens, R, light, E = C.edge) {
         for (const s of [1, -1]) { const e = o + 0.012, V = (a, b) => [p[0] + dx * a + nx * e * s, p[1] + v + b, p[2] + dz * a + nz * e * s], q = [V(r * 1.5, -r * 0.4), V(r * 0.7, r * 0.9), V(-r * 1.4, r * 0.6), V(-r * 0.6, -r)]; S.quad(...(s > 0 ? q.reverse() : q), f); }
       }
       // posts: always at the ends of a wall, and between
-      if (L.piers) { const n = Math.max(1, Math.round(l / L.piers)); for (let i = w.first ? 0 : 1; i <= n; i++) { const p = at(Math.min(l - 0.17, Math.max(0.17, (l * i) / n))), up = h + (L.bars ? L.bars + 0.1 : 0.2); S.box(p[0], p[1] - 0.3, p[2], 0.36, up + 0.3, 0.36, L.b ? PIER : c), S.box(p[0], p[1] + up, p[2], 0.46, 0.09, 0.46, K(L.cope)); } }
+      if (L.piers) { const n = Math.max(1, Math.round(l / L.piers)); for (let i = w.first ? 0 : 1; i <= n; i++) { const p = at(Math.min(l - 0.17, Math.max(0.17, (l * i) / n))), up = h + (L.bars ? L.bars + 0.1 : 0.2); S.box(p[0], p[1] - 0.3, p[2], 0.36, up + 0.3, 0.36, L.pier ? K(L.pier) : L.b ? PIER : c), S.box(p[0], p[1] + up, p[2], 0.46, 0.09, 0.46, K(L.cope)); } }
       if (L.bars) rail(F, ...A, ...B, y0 + h + 0.05, y1 + h + 0.05, L.bars, IRON, 0.255, 0.49, 4.4);
     }
     if (L.boards) {
@@ -57,6 +56,12 @@ export function drawParkEdge(C, k, x0, z0, pens, R, light, E = C.edge) {
     }
     if (L.guard) { rail(F, ...A, ...B, y0 + 0.05, y1 + 0.05, 1.05, K('#3d6b52'), 0.255, 0.49, 4.4); for (const t of [0.04, l / 2]) { const p = at(t); S.box(p[0], p[1], p[2], 0.07, 1.1, 0.07, K('#3d6b52')); } }
   }
+}
+export function drawParkEdge(C, k, x0, z0, pens, R, light, E = C.edge) {
+  const { S } = pens, mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256;
+  if (!E || x0 > E.box[1] || z0 > E.box[3] || x0 + 256 < E.box[0] || z0 + 256 < E.box[2]) return;
+  const ground = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2;
+  edgeWalls(C, E.walls, x0, z0, pens, light);
   for (const [x, z] of E.poles) if (mine(x, z)) { const y = ground(x, z); S.box(x - x0, y - 0.2, z - z0, 0.22, 8.4, 0.22, POLE), S.box(x - x0, y + 7.6, z - z0, 0.9, 0.1, 0.1, POLE), S.box(x - x0, y + 7.6, z - z0, 0.1, 0.1, 0.9, POLE); }
   // black and white posts with an orange ball, at the zebra crossing
   for (const [x, z] of E.zebra) if (mine(x, z)) {

@@ -10,6 +10,8 @@ import { street } from './street.js';
 import { seawall, shoreMaterial } from './seawall.js';
 import { terrace, terraceMaterial } from './madeira.js';
 import { drawParkEdge } from './parkedgedraw.js';
+import { drawSquareEdge } from './squareedgedraw.js';
+import { bulges } from './squareedge.js';
 import { drawLondon, RED as REDLINE } from './londondraw.js';
 import { span } from './bridge.js';
 import { railway, GRAVEL, BANK, CUT } from './railview.js';
@@ -337,6 +339,11 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         for (let i = 0, m = Math.ceil(l / 2); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, Math.max(parts, Math.min(6, Math.ceil(w / 1.8))), kind, mid, false);
         return;
       }
+      // and in the Kemp Town estate, where the ground between two ends of a length can stand higher than a flat strip
+      if (whole && l > 2.5 && bulges(C, ax, az, bx, bz, w, parts, off, lift)) {
+        for (let i = 0, m = Math.ceil(l / 2); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, Math.max(parts, Math.min(6, Math.ceil(w / 1.5))), kind, mid, false);
+        return;
+      }
       const n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l, wall = z0 > 400 && C.shore.near((ax + bx) / 2, (az + bz) / 2);
       for (let i = 0; i < parts; i++) {
         const q = [i, i + 1].map(t => off - w / 2 + (w * t) / parts);
@@ -361,8 +368,9 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         if (l < 2) continue;
         const nx = (q[1] - a[1]) / l, nz = -(q[0] - a[0]) / l, r = C.road((a[0] + q[0]) / 2 + x0 + nx, (a[1] + q[1]) / 2 + z0 + nz, 12);
         if (!r || r.d > (look === 'suburb' ? 3.5 : 11) || r.d < 0) continue;
-        const m = Math.ceil(l / 8), n = Math.max(1, Math.round(l / m / 0.75)), o = Math.min(r.d + 1.2, 11);
-        for (let k = 0; k < m; k++) for (const [e, f, dark] of [[0, 0.7, 1], [0.7, o, 0]]) {
+        const o = Math.min(r.d + 1.2, 11), high = bulges(this.city, a[0] + x0, a[1] + z0, q[0] + x0, q[1] + z0, o, 1, -o / 2, 0.045), m = Math.ceil(l / (high ? 1.5 : 8)), n = Math.max(1, Math.round(l / m / 0.75)), rows = [[0, 0.7, 1]];
+        for (let i = 0, w = high ? Math.ceil((o - 0.7) / 1.5) : 1; i < w; i++) rows.push([0.7 + ((o - 0.7) * i) / w, 0.7 + ((o - 0.7) * (i + 1)) / w, 0]);
+        for (let k = 0; k < m; k++) for (const [e, f, dark] of rows) {
           if (f <= e) continue;
           if (z0 > 400 && [k, k + 1].some(t => { const x = a[0] + ((q[0] - a[0]) * t) / m + x0, z = a[1] + ((q[1] - a[1]) * t) / m + z0; return C.shore.over(x + nx * e, z + nz * e, x + nx * f, z + nz * f) || C.shore.over(x + nx * f, z + nz * f, (a[0] + q[0]) / 2 + x0 + nx * e, (a[1] + q[1]) / 2 + z0 + nz * e); })) continue; // not up the sea wall
           const at = [[k, e], [k + 1, e], [k + 1, f], [k, f]].map(([t, e], j) => { const x = a[0] + ((q[0] - a[0]) * t) / m + nx * e, z = a[1] + ((q[1] - a[1]) * t) / m + nz * e; return [x, C.base(x + x0, z + z0) + (dark ? lie(C.raise(x + x0, z + z0)) + 0.006 : 0.045), z, dark && j < 2 ? 0.55 : 1, [APRON, 128 + e * 8, 0, j === 1 || j === 2 ? n : 0]]; });
@@ -418,6 +426,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const n = Math.max(1, Math.round(l / 1.35)), w = l / 0.75;
       const at = (i, d) => { const t = i / n, x = ax + (bx - ax) * t - dz * s * (e + d), z = az + (bz - az) * t + dx * s * (e + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, x, z)); f = Math.min(f, C.added(x, z)); return [x, z, d, t * w, f]; };
       const lay = (i, j, rows, flat) => { const A = rows.map(d => at(i, d)), B = rows.map(d => at(j, d)); for (let r = 0; r + 1 < rows.length; r++) cell4([A[r], B[r], B[r + 1], A[r + 1]], 0, flat); };
+      if (bulges(C, ax, az, bx, bz, PAVED[1], 1, s * (e + PAVED[1] / 2), 0.1)) { for (let i = 0; i < n; i++) lay(i, i + 1, TOP, !near.length); return; }
       if (!near.length && !hold.cuts.length && !beside(mx, mz)) return lay(0, n, FEW, true);
       // small cells only where another road or a crossing changes it, one long one for the rest
       const busy = [];
@@ -579,6 +588,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     });
     drawLondon(C, k, x0, z0, S, R);
     for (const E of [C.edge, C.queensEdge]) drawParkEdge(C, k, x0, z0, pens, R, this.light, E);
+    drawSquareEdge(C, k, x0, z0, pens, this.light);
     R.tag = [PAINT, 128, 0, 0];
     yield* street(C, k, x0, z0, pens, R, this.light);
     const D = new Pen(true);

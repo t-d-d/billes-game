@@ -179,6 +179,8 @@ const ART = {
       i % 3 ? p.shape([[x - r * 2, y], [x, y - r * 0.9], [x + r * 2, y + r * 0.4], [x, y + r]], 0.014, C(['#4f7a66', '#5d8f6c', '#6d6a66'][id % 3])) : dot(p, x, y, r, 0.018, ['#e8c83c', '#e6e2d6', '#d8486a', '#d86a3c'][id % 4], 5);
     }
   },
+  // a row of round windows
+  ports(p) { for (let i = 0, n = 6; i < n; i++) { const x = p.l * (0.24 + (i * 0.68) / (n - 1)), y = p.base + 4.2; dot(p, x, y, 0.42, 0.02, '#e4e4e0', 12), dot(p, x, y, 0.33, 0.03, '#39434a', 12); } },
   // black timbers on white
   timber(p, y0, y1, step = 0.7, c = '#2a2826') {
     const k = C(c), m = Math.max(2, Math.round(p.l / step));

@@ -303,7 +303,7 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
   }
   // flat columns with a scroll at the top, like an ammonite, and corner stones
   for (const f of own.pilasters || []) {
-    const t = Math.max(0.27, Math.min(l - 0.27, f * l)), y = Y(own.floors > 2 ? 1 : 0) + 0.15, y1 = top - 0.75, pale = color;
+    const t = Math.max(0.27, Math.min(l - 0.27, f * l)), y = Y(own.floors > 2 ? 1 : 0) + 0.15, y1 = top - 0.75, pale = own.pilaster ? paintOf(own.pilaster) : color;
     slab(t - 0.21, t + 0.21, y, y1 - y, 0.1, pale), slab(t - 0.26, t + 0.26, y, 0.3, 0.14, pale), slab(t - 0.24, t + 0.24, y1 - 0.06, 0.1, 0.15, pale), slab(t - 0.3, t + 0.3, y1 + 0.34, 0.1, 0.2, pale);
     for (const o of [-0.07, 0.07]) S.quad(P(t + o + 0.025, 0.104, y + 0.35), P(t + o - 0.025, 0.104, y + 0.35), P(t + o - 0.025, 0.104, y1 - 0.12), P(t + o + 0.025, 0.104, y1 - 0.12), pale, 0.62);
     for (const s of [-1, 1]) for (const [r, o, k] of [[0.17, 0.13, 1], [0.1, 0.17, 0.72]]) for (let j = 0; j < 8; j++) { const g = i => P(t + s * 0.14 + Math.cos(i * 0.7854) * r, o, y1 + 0.18 + Math.sin(i * 0.7854) * r); S.tri(g(j + 1), g(j), P(t + s * 0.14, o + 0.03, y1 + 0.18), pale, k); }

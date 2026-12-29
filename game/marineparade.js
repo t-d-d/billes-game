@@ -3,7 +3,7 @@
 // None of the photographs is used as a picture here, and no logos are drawn. No drawing in this file, so that the tests can read it.
 import { front } from './steinefronts.js';
 
-const WHITE = '#f3f1ea', CREAM = '#efe4ca', PALE = '#e4e2da', BRICK = '#96523f', BUFF = '#a58a6a', TILES = '#2b2b2e', BLUE = '#2f5f92', GREEN = '#2c4a3c', RED = '#a8282c';
+const WHITE = '#f3f1ea', CREAM = '#efe4ca', PALE = '#e4e2da', BRICK = '#96523f', BUFF = '#a58a6a', GOLD = '#c4a574', TILES = '#2b2b2e', BLUE = '#2f5f92', GREEN = '#2c4a3c', RED = '#a8282c';
 // each: the middle of its outline, which way it looks (degrees, 180 is the sea), how high, storeys, colour, and the front from left to right
 // as you face it: c a bay with slanted sides, r a round one, w a row of windows, d the front door, D a door under a porch on two columns,
 // G the same with a glass room on top, - bare wall. up: the bays begin at that storey. broad: how wide a round bay may be. top: a heavy
@@ -127,9 +127,9 @@ export const PARADE = [
   [3140.2, 1624.9, 155, 14.5, 4, WHITE, 'dww', { balcony: { rail: 1 }, top: 1 }], [3147.8, 1621.4, 156, 14.5, 4, WHITE, 'wwd', { balcony: { rail: 1 }, top: 1 }],
   [3156.0, 1619.1, 161, 15.5, 4, WHITE, 'wwd', { balcony: { rail: 1 }, pilasters: [0.05, 0.36, 0.64, 0.95], top: 1 }], [3164.2, 1617.5, 168, 14.5, 4, WHITE, 'dww', { balcony: { rail: 1 }, top: 1 }],
   [3172.5, 1615.4, 168, 14.5, 4, WHITE, 'wwd', { balcony: { rail: 1 }, top: 1 }], [3179.0, 1614.3, 170, 15.5, 4, WHITE, 'wwd', { balcony: { rail: 1 }, pilasters: [0.05, 0.36, 0.64, 0.95], top: 1 }],
-  [3186.3, 1597.3, 110, 15.5, 4, BUFF, 'wwwDww', { lower: [1, WHITE], balcony: { rail: 1 }, pilasters: [0.52, 0.67, 0.83, 0.98], top: 1 }], [3187.2, 1613.0, 159, 15.5, 4, WHITE, 'wwdww', { balcony: { rail: 1 }, top: 1 }],
-  [3188.3, 1590.1, 110, 14.5, 4, BUFF, 'wwD', { lower: [1, WHITE], balcony: { rail: 1 }, top: 1 }], [3190.8, 1582.4, 110, 15.5, 4, BUFF, 'wwd', { lower: [1, WHITE], balcony: { rail: 1 }, pilasters: [0.05, 0.36, 0.64, 0.95], top: 1 }],
-  [3191.2, 1573.5, 108, 14.5, 4, BUFF, 'Dww', { lower: [1, WHITE], balcony: { rail: 1 }, top: 1 }], [3193.5, 1566.8, 108, 14.5, 4, BUFF, 'wwG', { lower: [1, WHITE], balcony: { rail: 1 }, top: 1 }],
+  [3186.3, 1597.3, 110, 15.5, 4, GOLD, 'wwwDww', { look: 'brick', pilaster: WHITE, lower: [1, WHITE], balcony: { rail: 1 }, pilasters: [0.52, 0.67, 0.83, 0.98], top: 1 }], [3187.2, 1613.0, 159, 15.5, 4, WHITE, 'wwdww', { balcony: { rail: 1 }, top: 1 }],
+  [3188.3, 1590.1, 110, 14.5, 4, GOLD, 'wwD', { look: 'brick', pilaster: WHITE, lower: [1, WHITE], balcony: { rail: 1 }, top: 1 }], [3190.8, 1582.4, 110, 15.5, 4, GOLD, 'wwd', { look: 'brick', pilaster: WHITE, lower: [1, WHITE], balcony: { rail: 1 }, pilasters: [0.05, 0.36, 0.64, 0.95], top: 1 }],
+  [3191.2, 1573.5, 108, 14.5, 4, GOLD, 'Dww', { look: 'brick', pilaster: WHITE, lower: [1, WHITE], balcony: { rail: 1 }, top: 1 }], [3193.5, 1566.8, 108, 14.5, 4, GOLD, 'wwG', { look: 'brick', pilaster: WHITE, lower: [1, WHITE], balcony: { rail: 1 }, top: 1 }],
   [3198.1, 1560.2, 111, 15.5, 4, WHITE, 'wwd', { balcony: { rail: 1 }, pilasters: [0.05, 0.36, 0.64, 0.95], top: 1 }], [3201.5, 1545.5, 109, 14.5, 4, WHITE, 'dww', { balcony: { rail: 1 }, top: 1 }],
   [3201.5, 1552.3, 109, 14.5, 4, WHITE, 'dww', { balcony: { rail: 1 }, top: 1 }], [3205.9, 1539.3, 109, 15.5, 4, WHITE, 'wwD', { balcony: { rail: 1 }, pilasters: [0.05, 0.36, 0.64, 0.95], top: 1 }],
   [3298.1, 1654.2, 229, 15.5, 4, WHITE, 'wwGwww', { balcony: { rail: 1, hood: '#dedad0' }, top: 1 }], [3298.5, 1643.7, 293, 15.5, 4, WHITE, 'dww', { balcony: { rail: 1 }, pilasters: [0.05, 0.36, 0.64, 0.95], top: 1 }],
@@ -163,7 +163,7 @@ export function paradeFront({ r }, long) {
   if (up) for (const [at, a] of o.bays) for (let s = more.shop ? 1 : 0; s < a; s++) o.wins.push([at, s]);
   let t = 0;
   for (const u of units) { const w = heavy(u) / all; if (u === 'D' || u === 'G') (o.porticos ??= []).push([1 - t - w / 2, u === 'G' ? 1 : 0]); t += w; }
-  if (top) o.bands.push([floors - 1.04, color === BUFF ? WHITE : color, 0.34, 0.42]);
+  if (top) o.bands.push([floors - 1.04, color === BUFF || color === GOLD ? WHITE : color, 0.34, 0.42]);
   if (colonnade) o.colonnade = colonnade;
   return o;
 }
@@ -174,6 +174,17 @@ export function straight(p, way) {
   for (let k = b; k !== a; k = (k + 1) % N) keep.push(k);
   return keep;
 }
+// On the map a Kemp Town house has its porch in its outline, a step in front of the wall. The wall is what is drawn, right across, with a porch of
+// our own, so the outline is taken back to it: what stops you is then what you see. Changes the corners, on the map as well, and gives the way it looks
+export function wallLine(C, s, p, way) {
+  const N = p.length, edge = k => { const a = p[k], q = p[(k + 1) % N], l = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1e-6; return { a, q, l, n: [(q[1] - a[1]) / l, (a[0] - q[0]) / l] }; }, d = [Math.sin(way), -Math.cos(way)];
+  const look = p.map((_, k) => edge(k)).filter(e => e.l > 1.5 && e.n[0] * d[0] + e.n[1] * d[1] > 0.7), top = look.reduce((m, e) => (e.l > (m?.l ?? 0) ? e : m), null);
+  let n, at;
+  if (look.length > 1 && look.every(e => e.n[0] * top.n[0] + e.n[1] * top.n[1] > 0.985)) (n = top.n), (at = Math.min(...look.filter(e => e.l > 2).map(e => e.a[0] * n[0] + e.a[1] * n[1])));
+  else { const k = straight(p, way), [a, q] = [p[k[0]], p[k[1]]], l = Math.hypot(q[0] - a[0], q[1] - a[1]); (n = [(q[1] - a[1]) / l, (a[0] - q[0]) / l]), (at = a[0] * n[0] + a[1] * n[1]); }
+  p.forEach((v, i) => { const o = v[0] * n[0] + v[1] * n[1] - at; if (o > 0.15) (v[0] -= n[0] * o), (v[1] -= n[1] * o), (C.buildPts[(s + i) * 2] = Math.round(v[0] * C.unit)), (C.buildPts[(s + i) * 2 + 1] = Math.round(v[1] * C.unit)); });
+  return Math.atan2(n[0], -n[1]);
+}
 // finds them on the map and gives each its height and kind. What is not found comes back
 export function marineParade(C) {
   const u = 1 / C.unit, left = [...PARADE];
@@ -182,9 +193,11 @@ export function marineParade(C) {
     if (x0 < 1490 || x0 > 3820 || z0 < 1150 || z0 > 1880 || C.byHand.has(b) || C.own.has(b)) continue;
     const p = Array.from({ length: n }, (_, k) => [C.buildPts[(s + k) * 2] * u, C.buildPts[(s + k) * 2 + 1] * u]), x = p.reduce((m, v) => m + v[0] / n, 0), z = p.reduce((m, v) => m + v[1] / n, 0), i = left.findIndex(f => Math.hypot(x - f.x, z - f.z) < 0.4);
     if (i < 0) continue;
-    const f = left.splice(i, 1)[0], keep = straight(p, f.way), long = Math.hypot(p[keep[1]][0] - p[keep[0]][0], p[keep[1]][1] - p[keep[0]][1]), sides = keep.map((k, j) => (j ? C.wallSide[s + k] : 1)), party = [];
+    const f = left.splice(i, 1)[0], keep = straight(p, f.x > 2985 && f.x < 3450 ? wallLine(C, s, p, f.way) : f.way), long = Math.hypot(p[keep[1]][0] - p[keep[0]][0], p[keep[1]][1] - p[keep[0]][1]), sides = keep.map((k, j) => (j ? C.wallSide[s + k] : 1)), party = [];
     sides.forEach((v, j) => { if (v === 2) party.push(j), (sides[j] = 0); });
     const o = { ...paradeFront(f, long), main: 0, keep, sides, party };
+    // Kemp Town's terraces have a sunk yard with railings before them, where the pavement has room for it
+    if (f.x > 2990 && f.x < 3425 && /[dDG]/.test(f.r[5])) { const [a, q] = [p[keep[0]], p[keep[1]]], n = [(q[1] - a[1]) / long, (a[0] - q[0]) / long], room = C.road((a[0] + q[0]) / 2 + n[0] * 3, (a[1] + q[1]) / 2 + n[1] * 3, 20)?.d ?? 9; if (room > 1.6) o.yard = [2.7, o.doors.map(d => d[0]).sort((u, v) => u - v)]; }
     C.own.set(b, o), (C.buildTall[b] = Math.round(o.high * 2));
     C.buildLook[b] = (C.buildLook[b] & ~47) | C.looks.indexOf(o.look) | (o.shop ? 32 : 0);
   }

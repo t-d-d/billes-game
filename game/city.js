@@ -12,6 +12,8 @@ import { parkEdge } from './parkedge.js';
 import { queensRoads } from './queensroads.js';
 import { queensEdge } from './queensedge.js';
 import { kingsRoad } from './kingsroad.js';
+import { squareEdge } from './squareedge.js';
+import { sussexSquare } from './sussexsquare.js';
 import { prestonRoad, prestonWide } from './prestonroad.js';
 import { prestonStreet } from './prestonstreet.js';
 import { londonStreet } from './londonstreet.js';
@@ -262,6 +264,7 @@ export class City {
     londonRoad(this);
     prestonRoad(this);
     marineParade(this);
+    this.squareLeft = sussexSquare(this);
     this.parkLeft = parkRoads(this);
     this.queensLeft = queensRoads(this);
     this.kingsLeft = kingsRoad(this);
@@ -309,6 +312,7 @@ export class City {
     this.flint = flint(this);
     parkEdge(this);
     queensEdge(this);
+    squareEdge(this);
     this.thingChunks = bins(CHUNK);
     for (let i = 0; i < this.thingKind.length; i++) this.thingChunks.add(i, this.things[i * 2] * u, this.things[i * 2 + 1] * u, this.things[i * 2] * u, this.things[i * 2 + 1] * u);
     this.thingChunks.done();
