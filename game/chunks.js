@@ -8,10 +8,11 @@ import { house } from './house.js';
 import { Letters } from './signs.js';
 import { street } from './street.js';
 import { Marks } from './marks.js';
+import { tree } from './trees.js';
 import { SUN } from './sky.js';
 import { within } from './skate.js';
 import { inCorner } from './cornerdata.js';
-import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING, SHARED } from './ground.js';
+import { roadMaterial, groundMaterial, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING, SHARED } from './ground.js';
 // how a path for bicycles is drawn, by City.path
 const LOOKS = [0, CYCLE, SHARED, RING];
 
@@ -23,28 +24,29 @@ const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WH
 const leaves = () => paint(1024, 1024, (g, w, h) => {
   let r = 5;
   const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  // two leafy branches: twigs that fork outwards, and leaves along them, dark inside and light at the ends
+  // two leafy branches: twigs that fork outwards, and leaves along them, dark inside and light at the ends. The second is a big bough seen from
+  // further away, for tall trees: finer, with more leaves, and no bare twig ends
   for (let k = 0; k < 2; k++) {
     const ends = [], twig = (x, y, h, l, w) => {
       const X = x + Math.cos(h) * l, Y = y + Math.sin(h) * l;
       g.strokeStyle = '#4a3c2e';
-      g.lineWidth = w;
+      g.lineWidth = k ? w * 0.6 : w;
       g.beginPath(), g.moveTo(x, y), g.lineTo(X, Y), g.stroke();
       ends.push([X, Y, h], [(x + X) / 2, (y + Y) / 2, h]);
       if (w > 1.6) for (let q = 0; q < 3; q++) twig(X, Y, h + (q - 1) * 0.55 + (rnd() - 0.5) * 0.5, l * (0.62 + rnd() * 0.2), w * 0.6);
     };
-    for (let q = 0; q < 9; q++) twig(256 + 512 * k, 256, (q / 9) * 6.283 + rnd() * 0.4, 84 + rnd() * 14, 7);
+    for (let q = 0; q < 9; q++) twig(256 + 512 * k, 256, (q / 9) * 6.283 + rnd() * 0.4, (k ? 70 : 84) + rnd() * 14, 7);
     const spots = [];
-    for (const [x, y, h] of ends) for (let q = 0; q < 9; q++) spots.push([x + (rnd() - 0.5) * 34, y + (rnd() - 0.5) * 34, h + (rnd() - 0.5) * 2.4]);
+    for (const [x, y, h] of ends) for (let q = 0; q < (k ? 24 : 9); q++) spots.push([x + (rnd() - 0.5) * (k ? 60 : 34), y + (rnd() - 0.5) * (k ? 60 : 34), h + (rnd() - 0.5) * 2.4]);
     spots.sort((a, b) => Math.hypot(a[0] - 256 - 512 * k, a[1] - 256) - Math.hypot(b[0] - 256 - 512 * k, b[1] - 256) + (rnd() - 0.5) * 60);
     for (const [x, y, h] of spots) {
-      const X = x - 256 - 512 * k, d = Math.hypot(X, y - 256) / 240, way = Math.atan2(y - 256, X), edge = 0.78 + 0.17 * Math.sin(way * 5 + k * 2) + 0.12 * Math.sin(way * 9 + 1 + k) + 0.06 * Math.sin(way * 17);
+      const X = x - 256 - 512 * k, d = Math.hypot(X, y - 256) / 240, way = Math.atan2(y - 256, X), edge = 0.78 + (k ? 0.06 : 0.17) * Math.sin(way * 5 + k * 2) + 0.12 * Math.sin(way * 9 + 1 + k) + 0.06 * Math.sin(way * 17), gap = k && Math.sin(x * 0.071 + y * 0.032) + Math.sin(y * 0.083 - x * 0.027) + Math.sin(x * 0.13 + 2) * 0.6 > 0.95 - d * 0.5;
       if (d > edge * 0.8 && rnd() < (d - edge * 0.8) * 5) continue;
-      if (d > 0.98) continue;
+      if (d > 0.98 || (gap && rnd() < 0.93)) continue;
       const l = 74 + d * 70 + (1 - y / 512) * 46 + rnd() * 58, warm = 0.84 + rnd() * 0.22;
       g.fillStyle = `rgb(${l * warm},${l},${l * 0.5})`;
       g.beginPath();
-      g.ellipse(x, y, 7 + rnd() * 5, 2.6 + rnd() * 2.4, h, 0, 7);
+      k ? g.ellipse(x, y, 4.4 + rnd() * 3.4, 2.2 + rnd() * 1.8, h, 0, 7) : g.ellipse(x, y, 7 + rnd() * 5, 2.6 + rnd() * 2.4, h, 0, 7);
       g.fill();
     }
   }
@@ -478,40 +480,13 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       if (++c % 2 === 0) yield;
     }
     yield;
-    // trees: a trunk, and pictures of leaves standing across each other
+    // trees, each as its kind (trees.js)
     c = 0;
-    const at = C.trees, bark = BARK, green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
+    const at = C.trees;
     for (const i of C.treeChunks.in(k)) {
-      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = i >= C.bigTrees ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(x + x0, z + z0) ? 0.45 : 1), g = Math.hypot(x + x0 - 1876, z + z0 + 58) < 2 ? PLUM : (onVerge(x + x0, z + z0) ? SHADY : green)[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
-      // a trunk that leans a little and forks into limbs
-      const rnd = n => mix(i * 31 + n, 1000) / 1000, limb = (a, b, r0, r1, n = 4) => {
-        for (let q = 0; q < n; q++) {
-          const [c0, s0, c1, s1] = [q, q + 1].flatMap(t => [Math.cos((t / n) * 6.283), Math.sin((t / n) * 6.283)]);
-for (const [o, w, cx, sz] of [[b, r1, c0, s0], [b, r1, c1, s1], [a, r0, c1, s1], [b, r1, c0, s0], [a, r0, c1, s1], [a, r0, c0, s0]]) S.v(o[0] + cx * w, o[1], o[2] + sz * w, cx, 0, sz, bark);
-        }
-      };
-      const fork = [x + (rnd(1) - 0.5) * 0.5 * s, y + (2.1 + rnd(2) * 0.6) * s, z + (rnd(3) - 0.5) * 0.5 * s], turn = rnd(4) * 6.283, mid = y + 5.1 * s;
-      limb([x, y - 0.3, z], [x + (fork[0] - x) * 0.2, y + 0.35 * s, z + (fork[2] - z) * 0.2], 0.3 * s, 0.19 * s, this.light ? 6 : 9);
-      limb([x + (fork[0] - x) * 0.2, y + 0.35 * s, z + (fork[2] - z) * 0.2], fork, 0.19 * s, 0.14 * s, this.light ? 6 : 9);
-      const spray = (px, py, pz, r, q) => {
-        // leaves face outwards and are lit like a round crown
-        let nx = px - x, ny = (py - mid) * 1.1, nz = pz - z;
-        const l = Math.hypot(nx, ny, nz) || 1, a = Math.atan2(nz, nx) + (rnd(q + 40) - 0.5) * 2.4, tilt = clampTo(ny / l, -0.5, 0.8) * 0.9 + (rnd(q + 60) - 0.5) * 1.1, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt), flip = rnd(q + 80) < 0.5 ? -1 : 1, spin = rnd(q + 90) * 6.283, cs = Math.cos(spin), ss = Math.sin(spin), light = 0.62 + 0.5 * clampTo((py - y - 2.4 * s) / (5 * s), 0, 1);
-        (nx /= l), (nz /= l), (ny = Math.min(0.95, ny / l + 0.35));
-        for (const [e, h] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
-          const U = (e * cs - h * ss) * r, V = (e * ss + h * cs) * r;
-          F.v(px - sa * U - ca * st * V, py + ct * V, pz + ca * U - sa * st * V, nx * 0.9, ny, nz * 0.9, g, light, kind + (e * flip + 1) / 4, 0.75 + h / 4);
-        }
-      };
-      for (let q = 0; q < 5; q++) {
-        const a = turn + q * 1.257 + rnd(q + 5) * 0.5, out = (q ? 1.7 + rnd(q + 10) * 0.8 : 0.3) * s, tip = [x + Math.cos(a) * out, y + (q ? 4 + rnd(q + 15) * 1.5 : 6.2) * s, z + Math.sin(a) * out], half = [fork[0] + (tip[0] - fork[0]) * 0.55, fork[1] + (tip[1] - fork[1]) * 0.42, fork[2] + (tip[2] - fork[2]) * 0.55];
-        limb(fork, half, 0.1 * s, 0.07 * s), limb(half, tip, 0.07 * s, 0.025 * s);
-        spray(...tip, 1.75 * s, q);
-      }
-      for (let q = 0, n = this.light ? 8 : i >= C.bigTrees ? 9 : 15; q < n; q++) {
-        const a = turn + q * 2.4, h = q / (n - 1), w = Math.sin(0.5 + h * 2.4) * 2.7 * s;
-        spray(x + Math.cos(a) * w, y + (3.5 + h * 3.7) * s, z + Math.sin(a) * w, ((this.light ? 1.7 : 1.35) + rnd(q + 20) * 0.55) * s, q + 20);
-      }
+      const X = at[i] * u, Z = at[i + 1] * u, code = C.treeKind[i / 2], big = i >= C.bigTrees;
+      tree(F, S, { x: X - x0, y: C.floor(X, Z), z: Z - z0, i, code, light: this.light, big, room: code & 31 && C.wallNear(X, Z, 9),
+        s: big ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(X, Z) ? 0.45 : 1), leaf: Math.hypot(X - 1876, Z + 58) < 2 ? PLUM : onVerge(X, Z) ? SHADY[mix(i + 3, 4)] : undefined });
       if (++c % 20 === 0) yield;
     }
     R.tag = [PAINT, 128, 0, 0];

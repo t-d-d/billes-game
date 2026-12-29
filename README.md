@@ -29,6 +29,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/traffic.js` | The other cars, the buses on their routes, and how close each pass was |
 | `game/city.js` | Opens the map and answers questions about it |
 | `game/chunks.js` | Draws streets, houses and trees near the car |
+| `game/trees.js` | The shape of every kind of tree: six kinds of elm, and planes, limes, birches, pines and so on |
 | `game/ground.js`, `game/shade.js` | Asphalt, paint, paving and grass, all worked out from one small picture of grit that the game makes itself, and the dark patches under cars and people |
 | `game/walls.js`, `game/house.js` | What each kind of building looks like: windows, shop fronts, bays, balconies and roofs |
 | `game/shops.js` | How each shop is dressed: its colours, front, awning and what stands outside |
@@ -62,13 +63,16 @@ A computer has no tilt sensor, so use the keys there.
 | `tools/buses.py`, `tools/routes.py` | Download the bus routes and lay them along the map's roads, into `data/buses.json`. Run `buses.py` between the other two |
 | `tools/rails.py` | Tells which fences are metal railings or crash barriers. `build.py` does it too; run alone, it marks them in the `data/city.bin` that is there |
 | `tools/shops.py`, `tools/kinds.py` | Find the shops and what each one sells. Run `kinds.py` after every `build.py`: it adds that to `data/city.bin` |
+| `tools/trees.py` | Downloads the council's list of its trees. `python tools/trees.py plant` puts them into `data/city.bin`: run it after every `build.py` |
 | `tools/fronts.py`, `tools/fronts.csv` | The fronts of 1,095 houses in Hanover: wall colour, windows, door, storeys and height. Run `fronts.py` after `kinds.py`: it adds them to `data/city.bin`. A house is found by the middle of its outline, so a new map keeps them |
 
 ## What is real and what is not
 
-Streets, street names, building outlines, most trees, garden walls, bus stops and the hills are real. So is which buildings are brick or plaster, for about a fifth of them, and the names of shops, pubs, hotels and other buildings. The map does not say what a building looks like, so each gets the style that is usual for its street: Regency along the seafront and round the squares, painted terraces in the old town, brick and render further out. About 60% of the buildings have no height in the map, so theirs is a guess from the kind of building. What most shops sell is real too (a café, a hairdresser, an estate agent), and it decides what is behind the glass. House colours, windows, dormers and skylights, the things in the shops, the look of the signs and traffic are made up. Big chains have about their own colour on the board. Bridges and flyovers are drawn at ground level.
+Streets, street names, building outlines, street and park trees, garden walls, bus stops and the hills are real. So is which buildings are brick or plaster, for about a fifth of them, and the names of shops, pubs, hotels and other buildings. The map does not say what a building looks like, so each gets the style that is usual for its street: Regency along the seafront and round the squares, painted terraces in the old town, brick and render further out. About 60% of the buildings have no height in the map, so theirs is a guess from the kind of building. What most shops sell is real too (a café, a hairdresser, an estate agent), and it decides what is behind the glass. House colours, windows, dormers and skylights, the things in the shops, the look of the signs and traffic are made up. Big chains have about their own colour on the board. Bridges and flyovers are drawn at ground level.
 
 In the terraced streets of Hanover the fronts of 1,095 houses are close to real: the colour of the wall and the door, bay or flat windows and on which side, and how many storeys. They were read quickly from photographs, mostly of August 2024. On a sample of 60 that was read twice, 53 had nothing wrong. Heights are good to about half a metre, and roofs, window frames and front steps are still made up. The few that could not be seen keep the usual look.
+
+The trees that the council looks after are real: about 22,000 of them along the streets, in parks, by council homes and in cemeteries, each in its place, of its own kind and about its own height. Brighton is known for its elms, and nearly 6,000 of them are here. A few trees stand up to 4.5 m from their real place, because our road or house was in the way. Trees in private gardens are missing unless OpenStreetMap has them, and those have no kind. Inside woods, trees are scattered. The shapes are ours: every tree of one kind has about the same form.
 
 The bus routes, their numbers, where they go and most of their stops are real, from OpenStreetMap as it was on 21 December 2026. Numbers that the main operator no longer listed on 27 December 2026 are left out, and so are night buses. Routes 20, 37, 47, 52 and 79 and most school buses are missing, because OpenStreetMap does not have them. How often each bus comes, how long it waits and the colours are made up. Nothing is live.
 
@@ -82,6 +86,7 @@ The people are made up. They walk on the real pavements, paths, promenade and pi
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), by way of the [Overture Maps Foundation](https://overturemaps.org), with some building outlines from Microsoft. `data/city.bin` is made from it and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/).
 - Names of shops, pubs, hotels and other buildings: OpenStreetMap as it was on 21 December 2026 (`tools/shops.py` fetches them, `tools/signs.py` puts them on the walls), and where it has none, some from Overture Maps places: from Meta, BrightQuery and others under [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/), and from Foursquare under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). The lettering is plain and no logos are used. Homes and private people are left out. A shop that has no name in the data has a blank board. Some names will be out of date.
+- Kinds, heights and many of the places of trees: Brighton & Hove City Council's public map server, layer "Tree Risk Zones", as it was on 29 December 2026. The council states no licence for it there, so the arrays `treeKind` and `trees` in `data/city.bin` are not offered under the Open Database License as far as they come from the council.
 - Heights: [AWS Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - [three.js](https://threejs.org), MIT licence, in `vendor/`.
 

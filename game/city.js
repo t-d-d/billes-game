@@ -13,6 +13,7 @@ export const CHUNK = 256;
 export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
 export const KERB = 0.13; // how high a pavement is above its road
 export const PAVED = [2.2, 2.95]; // how wide the pavement is, and where the slope behind it ends
+const STEM = [0.35, 0.12, 0.2, 0.35, 0.45, 0.5]; // how thick a tree is for a car, for each of the council's five heights
 const BIN = 32; // metres: the squares in which walls and roads are looked up
 
 export async function fetchCity(url, progress = () => {}) {
@@ -134,6 +135,9 @@ export class City {
     // fences that are metal (tools/rails.py): 7 crash barriers, 8 railings. For everything but drawing they are fences
     this.metal = new Map();
     this.lineKind = this.lineKind.map((k, l) => (k === 7 || k === 8 ? (this.metal.set(l, k), 2) : k));
+    // a map on which tools/trees.py has not been run knows no kinds of tree
+    this.treeKind ??= new Uint8Array(this.trees.length / 2);
+    this.mapTrees ??= this.treeKind.length;
     this.level();
     crescent(this);
     const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),
@@ -217,7 +221,7 @@ export class City {
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;
       this.treeChunks.add(i, x, z, x, z);
-      this.post(x, z, i >= this.bigTrees ? 0.5 : 0.35);
+      this.post(x, z, i >= this.bigTrees ? 0.5 : STEM[this.treeKind[i / 2] >> 5]);
     }
     this.treeChunks.done();
     for (const q of edgePosts(this)) this.post(...q);
@@ -285,31 +289,39 @@ export class City {
       for (let i = this.roadAt[r]; i + 1 < this.roadAt[r + 1]; i++) pts.push([P[i * 2] * u, P[i * 2 + 1] * u, P[i * 2 + 2] * u, P[i * 2 + 3] * u]);
     }
     const away = (x, z) => Math.min(...pts.map(([a, b, c, d]) => { const dx = c - a, dz = d - b, t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a - dx * t, z - b - dz * t); }));
-    const keep = [], big = [];
-    for (let i = 0; i < this.trees.length; i += 2) { const x = this.trees[i] * u, z = this.trees[i + 1] * u; if (!pts.length || !near(x, z) || (away(x, z) > 7.5 && within(PLAY, x, z) < 0 && Math.abs(within(PIT, x, z)) > 1.2)) keep.push(this.trees[i], this.trees[i + 1]); }
-    // one every 9.6 m on each side, where nothing else is
+    const keep = [], big = [], kinds = [], tall = [], real = [], K = this.treeKind;
+    for (let i = 0; i < this.trees.length; i += 2) {
+      const x = this.trees[i] * u, z = this.trees[i + 1] * u, code = K[i / 2];
+      if (pts.length && near(x, z) && code) real.push([x, z, code, i >= this.mapTrees * 2]);
+      else if (!pts.length || !near(x, z) || (away(x, z) > 7.5 && within(PLAY, x, z) < 0 && Math.abs(within(PIT, x, z)) > 1.2)) keep.push(this.trees[i], this.trees[i + 1]), kinds.push(code);
+    }
     const others = [];
     for (let r = 0; r < this.roadLen.length; r++) if (!this.ring.has(r)) for (let i = this.roadAt[r]; i + 1 < this.roadAt[r + 1]; i++) { const q = [0, 1, 2, 3].map(k => P[i * 2 + k] * u); if (near(q[0], q[1]) || near(q[2], q[3])) others.push([...q, this.roadWide[r] / 20 + 1]); }
-    let left = 0;
-    for (const [a, b, c, d] of pts) {
-      const l = Math.hypot(c - a, d - b), dx = (c - a) / l, dz = (d - b) / l;
-      let t = 9.6 - left;
-      for (; t < l; t += 9.6) for (const s of [1, -1]) {
-        const j = mix(big.length + 77, 100) / 100 - 0.5, k = t + j * 1.6 + (s > 0 ? 0 : 2), at = o => [a + dx * k - dz * o, b + dz * k + dx * o], inner = within(PIT, ...at(s * 3.7)) > -1.6, [x, z] = at(s * (inner ? 3.35 + j * 0.2 : 3.7 + j * 0.5));
-        if (away(x, z) < 3.2 || big.some(q => Math.hypot(q[0] - x, q[1] - z) < 5) || others.some(([e, f, g, h, w]) => { const X = g - e, Z = h - f, v = Math.min(1, Math.max(0, ((x - e) * X + (z - f) * Z) / (X * X + Z * Z || 1))); return Math.hypot(x - e - X * v, z - f - Z * v) < w; })) continue;
-        big.push([x, z]);
-      }
-      left = l - (t - 9.6);
+    others.push([1612.5, -68.5, 1626, -62.6, 2.4]); // the way in from the bus stop
+    // Every tree the council has listed here stands in its real place, or beside the path if ours runs through it. Not on the paving in front of the
+    // arch, nor in what Bille wants clear: the playground, the skatepark, the lawn by the flag, and the middle of the hollow where the map has none
+    const free = (x, z) => away(x, z) >= 3.2 && !others.some(([e, f, g, h, w]) => { const X = g - e, Z = h - f, v = Math.min(1, Math.max(0, ((x - e) * X + (z - f) * Z) / (X * X + Z * Z || 1))); return Math.hypot(x - e - X * v, z - f - Z * v) < w; });
+    const first = AVENUE.map(q => doorway(...q));
+    for (let [x, z, code, added] of real) {
+      // to where it is clear of the path and of the wall round the hollow, the nearest spot first
+      const fits = (x, z) => free(x, z) && (away(x, z) < 3.9 || Math.abs(within(PIT, x, z)) > 1.2);
+      let ok = fits(x, z);
+      for (let r = 0.5; !ok && r < 5; r += 0.5) for (let a = 0; a < 16 && !ok; a++) { const X = x + Math.cos(a / 2.546) * r, Z = z + Math.sin(a / 2.546) * r; if (fits(X, Z)) (x = X), (z = Z), (ok = true); }
+      const X = x - 1601.2, Z = z - 189.2, b = X * 0.9104 + Z * 0.4137, a = X * 0.4137 - Z * 0.9104;
+      if (!ok || (b > -11 && b < 17.5 && a > -9 && a < 6) || within(PLAY, x, z) > -0.5 || within(SKATE, x, z) > -2 || within(OVAL, x, z) > -2 || (added && within(PIT, x, z) > 12)) continue;
+      if (added && CLEARED.some(q => Math.hypot(q[0] - x, q[1] - z) < 6)) continue;
+      if ([...first, ...big].some(q => Math.hypot(q[0] - x, q[1] - z) < 2.5)) continue;
+      if (code >> 5 > 2 && away(x, z) < 14) big.push([x, z]), tall.push(code);
+      else keep.push(Math.round(x * this.unit), Math.round(z * this.unit)), kinds.push(code);
     }
-    // none on the paving in front of the arch, and two rows along the path behind it
-    for (let i = big.length; i--; ) { const X = big[i][0] - 1601.2, Z = big[i][1] - 189.2, b = X * 0.9104 + Z * 0.4137, a = X * 0.4137 - Z * 0.9104; if (b > -11 && b < 17.5 && a > -9 && a < 6) big.splice(i, 1); }
-    big.push(...AVENUE.map(q => doorway(...q)));
+    big.push(...first); // two rows along the path behind the arch
     // trees stand close behind the wall along Union Road, but not in it nor in the drive
-    for (let i = keep.length - 2; i >= 0; i -= 2) { const X = keep[i] * u - 1757.2855, Z = keep[i + 1] * u + 93.48025, b = X * 0.9886 + Z * 0.1507, a = Z * 0.9886 - X * 0.1507; if (Math.abs(b) < 100 && ((a > -2.4 && a < 6) || (Math.abs(b) < 3.6 && a > -17 && a < 6))) keep.splice(i, 2); }
+    for (let i = keep.length - 2; i >= 0; i -= 2) { const X = keep[i] * u - 1757.2855, Z = keep[i + 1] * u + 93.48025, b = X * 0.9886 + Z * 0.1507, a = Z * 0.9886 - X * 0.1507; if (Math.abs(b) < 100 && ((a > -2.4 && a < 6) || (Math.abs(b) < 3.6 && a > -17 && a < 6))) keep.splice(i, 2), kinds.splice(i / 2, 1); }
     for (let b = WALLED[1] + 5, i = 0; b < WALLED[2] - 1; b += 12.5, i++) if (Math.abs(b) > 4.5) big.push(roadside(b + mix(i * 7, 10) / 5, -3.2 - mix(i * 3, 5) / 2.5));
-    for (const q of SCREEN) keep.push(...behind(...q).map(v => Math.round(v * this.unit)));
+    for (const q of SCREEN) keep.push(...behind(...q).map(v => Math.round(v * this.unit))), kinds.push(0);
     this.bigTrees = keep.length;
     this.trees = Int16Array.from([...keep, ...big.flat().map(v => Math.round(v * this.unit))]);
+    this.treeKind = Uint8Array.from([...kinds, ...big.map((_, i) => tall[i] ?? 0)]);
     // the other paths in the park are of grey-brown grit. The walk along the hedges is wide, and those over the grass are narrower
     this.sandy = new Set();
     for (let r = 0; r < this.roadLen.length; r++) {
@@ -486,6 +498,16 @@ export class City {
         if (d < r + pr && d > 1e-6) hit((x - px) / d, (z - pz) / d, r + pr - d);
       }
     }
+  }
+  // how far the nearest wall is, if it is less than r
+  wallNear(x, z, r) {
+    const u = 1 / this.unit, Q = this.buildPts;
+    for (const k of new Set([this.wallBins.cell(x - r, z - r), this.wallBins.cell(x + r, z - r), this.wallBins.cell(x - r, z + r), this.wallBins.cell(x + r, z + r)]))
+      for (const b of this.wallBins.in(k)) for (let s = this.buildAt[b], e = this.buildAt[b + 1], i = s; i < e; i++) {
+        const j = i + 1 < e ? i + 1 : s, ax = Q[i * 2] * u, az = Q[i * 2 + 1] * u, dx = Q[j * 2] * u - ax, dz = Q[j * 2 + 1] * u - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        r = Math.min(r, Math.hypot(x - ax - dx * t, z - az - dz * t));
+      }
+    return r;
   }
   indoors(x, z) {
     const u = this.unit,

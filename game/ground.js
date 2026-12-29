@@ -164,17 +164,18 @@ diffuseColor.rgb = c;`);
 
 // everything with a plain colour: garden walls, ledges, chimneys, flat roofs, and hedges, which are rougher
 // the colour that stands for bark: it is replaced by a photograph
-export const BARK = col('#6a5b4b');
+export const BARK = col('#6a5b4b'), PALE_BARK = col('#cbc6b6'); // the second is for birches and planes
 export function solidMaterial(detail) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { grit: { value: GRIT }, detail: { value: detail }, barkIs: { value: new THREE.Vector3(...BARK).divideScalar(255) } });
+    Object.assign(s.uniforms, { grit: { value: GRIT }, detail: { value: detail }, barkIs: { value: new THREE.Vector3(...BARK).divideScalar(255) }, paleIs: { value: new THREE.Vector3(...PALE_BARK).divideScalar(255) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; varying vec3 vIs, vWay;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIs = (modelMatrix * vec4(position, 1.)).xyz; vWay = normal;\nvec3 at = (modelMatrix * vec4(position, 1.)).xyz; vOn = abs(normal.y) > .6 ? at.xz : vec2(dot(at.xz, normalize(vec2(-normal.z, normal.x) + 1e-4)), at.y);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; varying vec3 vIs, vWay; uniform sampler2D grit, detail; uniform vec3 barkIs;').replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; varying vec3 vIs, vWay; uniform sampler2D grit, detail; uniform vec3 barkIs, paleIs;').replace('#include <color_fragment>', `#include <color_fragment>
 float leafy = smoothstep(.0, .05, vColor.g - max(vColor.r, vColor.b) * 1.04) * step(vColor.g, .3) * (1. - smoothstep(.42, .5, vColor.b / (vColor.g + 1e-4))); // bluer greens are paint
 vec4 g1 = texture2D(grit, vOn * mix(.55, .8, leafy)), g2 = texture2D(grit, vOn * .07);
 diffuseColor.rgb *= mix(.78 + .44 * g1.r, .08 + 3.4 * g1.r * g1.r * g1.r * 1.7, leafy) * (.8 + .4 * g2.g);
-if (distance(vColor, barkIs) < .008) { float b = texture2D(detail, vec2(abs(vWay.x) > abs(vWay.z) ? vIs.z : vIs.x, vIs.y * .6) * 1.1).g; diffuseColor.rgb = mix(vec3(.05, .036, .024), vec3(.32, .26, .19), smoothstep(.2, .85, b)) * (.7 + .6 * g2.g); }`);
+bool pale = distance(vColor, paleIs) < .008;
+if (pale || distance(vColor, barkIs) < .008) { float b = texture2D(detail, vec2(abs(vWay.x) > abs(vWay.z) ? vIs.z : vIs.x, vIs.y * .6) * 1.1).g; diffuseColor.rgb = mix(vec3(.05, .036, .024), vec3(.32, .26, .19), smoothstep(.2, .85, b)) * (.7 + .6 * g2.g); if (pale) diffuseColor.rgb = mix(vec3(.09, .08, .06), vec3(.4, .38, .31), smoothstep(.2, .5, b) * smoothstep(.2, .5, g1.r)) * (.75 + .5 * g2.g); }`);
   };
   return m;
 }
