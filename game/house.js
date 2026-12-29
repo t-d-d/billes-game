@@ -270,7 +270,7 @@ const kept = new Map(), paintOf = h => kept.get(h) ?? (kept.set(h, col(h)), kept
 
 // a front worked out from photographs (facing.js): bays, doors, balconies and bands just where they are
 function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors, color, front, seed, main, level, first }) {
-  const ONE = own.swept && !/^#(96523f|a58a6a)$/.test(own.color) ? PAINTED : SINGLE;
+  const ONE = own.swept && !/^#(96523f|a58a6a|cfa878)$/.test(own.color) ? PAINTED : SINGLE;
   const skin = paintOf(own.bay ?? own.color), at = (t, o = 0) => [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o], P = (t, o, y) => { const v = at(t, o); return [v[0], y, v[1]]; };
   const Y = s => (first ? (s < 1 ? base : first + ((top - first) * (s - 1)) / Math.max(1, floors - 1)) : base + high * s), slab = (t0, t1, y, h, o, c) => shelf(S, a, d, n, t0, t1, y, h, o, c);
   for (const [s, c, h, o] of own.bands || []) slab(0, l, Y(s), h, o, paintOf(c));

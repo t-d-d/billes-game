@@ -6,7 +6,7 @@ One line a house. It is found by the middle of its outline, so a new map keeps w
   windows  c2r: a bay with sloping sides, two storeys high, on the right as you face it. r is a round one, u one that is only upstairs,
            f2 flat with two windows side by side, k a wall with none
   door     a letter from DOORS, or ? where a car or a hedge was in the way. It is on the side away from the bay
-  more     d rooms in the roof, g a gable, f a flat roof, s a shop
+  more     d rooms in the roof, g a gable, f a flat roof, s a shop, b an iron balcony on the first floor
   eaves    metres from the pavement
 
     python tools/fronts.py        needs only numpy
@@ -15,7 +15,7 @@ import csv, gzip, json, pathlib
 import numpy as np
 
 HERE = pathlib.Path(__file__).parent.parent
-DOORS = 'WCMGHDKSbBNTQgEFyYoOpPlLrnutz'
+DOORS = 'WCMGHDKSbBNTQgEFyYoOpPlLrnutzea'  # no more than 31
 NEW = ['frontWall', 'frontMade', 'frontDoor', 'frontHigh']
 
 
@@ -36,7 +36,7 @@ def pack(rows, mid):
         else: wall[b] = ['brick', 'stock'].index(c)
         # bits: 0 kind, 2 how many, 5 only upstairs, 6 side, 8 storeys, 11 brick, 12 rooms in the roof, 13 gable, 14 flat roof, 15 shop
         made[b] = kind | count << 2 | up << 5 | side << 6 | int(r['storeys']) << 8 | (c[0] != '#') << 11 | sum((k in r['more']) << 12 + i for i, k in enumerate('dgfs'))
-        door[b] = 0 if r['door'] == '?' else DOORS.index(r['door']) + 1
+        door[b] = (0 if r['door'] == '?' else DOORS.index(r['door']) + 1) | ('b' in r['more']) << 5
         high[b] = round(float(r['eaves']) * 4)
     return dict(zip(NEW, (wall, made, door, high))), lost
 

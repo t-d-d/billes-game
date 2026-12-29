@@ -101,7 +101,7 @@ A computer has no tilt sensor, so use the keys there.
 | `tools/shops.py`, `tools/kinds.py` | Find the shops and what each one sells. Run `kinds.py` after every `build.py`: it adds that to `data/city.bin` |
 | `tools/trees.py` | Downloads the council's list of its trees. `python tools/trees.py plant` puts them into `data/city.bin`: run it after every `build.py` |
 | `tools/railway.py`, `tools/timetable.mjs` | Lay the tracks, platforms, cuttings and banks from the map into `data/railway.bin`, then find a timetable in which no two trains meet and write it into `game/rail.js`. Run both, in that order, after every `build.py` |
-| `tools/fronts.py`, `tools/fronts.csv` | The fronts of 1,095 houses in Hanover: wall colour, windows, door, storeys and height. Run `fronts.py` after `kinds.py`: it adds them to `data/city.bin`. A house is found by the middle of its outline, so a new map keeps them |
+| `tools/fronts.py`, `tools/fronts.csv` | The fronts of 5,215 houses in Hanover, Kemptown and round Queen's Park: wall colour, windows, door, balcony, storeys and height. Run `fronts.py` after `kinds.py`: it adds them to `data/city.bin`. A house is found by the middle of its outline, so a new map keeps them |
 
 ## What is real and what is not
 
@@ -122,6 +122,8 @@ Brighton station can be ridden through, from the front to the back and along its
 The railway lines are real: 53 km of track, each one where the map has it, with the platforms of Brighton station and of the eight small stations (Hove, Preston Park, London Road, Moulsecoomb, Falmer, Aldrington, Portslade and Fishersgate), the tunnels, the bridges over streets and the level crossing at Portslade. The map has no heights for them, so how high each track lies, and with it every bank, cutting and bridge, is worked out so that no line is steep and a bus fits under each bridge. Some streets dip a little for that. The buildings of the small stations are plain, and shelters, lamps and signs are placed by us. The trains are made up: their shape and colours are our own, and the timetable is not the real one. It repeats every 15 minutes. Tunnels cannot be driven through, and Volk's Railway on the seafront is not drawn yet.
 
 St Peter's Church has its real size and shape, measured from photographs of 2020 to 2026: a tower of 41 m, five bays of nave, and the sandstone end of 1906. It is drawn without the scaffolding, and with the four spikes on the lower half of the tower that are waiting to be put back. The doors at the foot of the tower were behind boards in every photograph, so they are a guess, and the banners on its walls are our own.
+
+The side streets of Kemptown and of the Queen's Park neighbourhood were read the same quick way: 4,120 houses, with their iron balconies and gables. On a sample of 60 that was read twice, about 55 had nothing wrong. Some 350 that were blurred, behind scaffolding or behind trees, and about as many that no road passes, keep the usual look.
 
 From Old Steine up to St Peter's Church the 192 fronts along both sides are close to real: colour, storeys, bays, shop fronts and balconies, from photographs of 2020 to 2026. Heights are good to about a metre. Which side the door is on was often hidden and is a guess, and houses that stood behind scaffolding are drawn without it. The two fountains, the war memorial and the obelisk have about their real size. The pool of the Mazda Fountain lies in the ground in real life; here it has a low edge above it. The words on the memorial are only lines, and flower beds, lamps and benches stand about where they do.
 

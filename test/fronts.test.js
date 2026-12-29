@@ -47,3 +47,31 @@ test('fronts made by hand stay as they are', () => {
   assert.ok(hand > 70);
   for (const b of city.byHand) assert.ok(!city.own.get(b)?.swept);
 });
+
+test('balconies and gables fit the front they are on, and a door is on the ground floor of a wide front', () => {
+  let rails = 0, gables = 0, doors = 0;
+  for (const [b, o] of city.own) {
+    if (o.swept !== 1 || o.main !== undefined || !city.frontHigh[b]) continue;
+    const f = front(city, b), shop = !!(city.buildLook[b] & 32);
+    for (const long of [4.4, 5, 6, 7.5, 9, 14]) {
+      const g = spec(f, long, shop);
+      for (const [x, s, w] of g.rails || []) assert.ok(s < f.floors && x * long - w / 2 > -0.2 && x * long + w / 2 < long + 0.2, `${b} ${long} balcony ${x} ${w}`);
+      for (const [x, w, high] of g.gables || []) assert.ok(x * long - w / 2 > -0.2 && x * long + w / 2 < long + 0.2 && high > 0, `${b} ${long} gable ${x} ${w}`);
+      if (g.cols > 1 && g.cols < 9 && f.door && !shop) assert.equal(g.doors.length + g.wins.filter(q => q[1] === 0).length, g.cols), doors++;
+    }
+    if (o.rails || o.balcony) rails++;
+    if (o.gables) gables++;
+  }
+  assert.ok(rails > 200 && gables > 400 && doors > 100, `${rails} ${gables} ${doors}`);
+});
+
+test('a front whose outline follows its bay is drawn straight, and keeps its corners in order', () => {
+  let n = 0;
+  for (const [b, o] of city.own) {
+    if (o.swept !== 1 || !o.keep || !city.frontHigh[b] || o.main !== undefined) continue;
+    n++;
+    assert.ok(o.keep.length > 3 && o.sides.length === o.keep.length && o.sides[0] === 1, `${b}`);
+    assert.ok(o.keep.every(k => k < city.buildLen[b]) && new Set(o.keep).size === o.keep.length, `${b}`);
+  }
+  assert.ok(n > 60, `${n}`);
+});
