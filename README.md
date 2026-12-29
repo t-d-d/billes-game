@@ -69,6 +69,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/pavilion.js`, `game/paviliondata.js` | The Royal Pavilion and the India Gate: their shape, from near and from far away, and what the map has to know about them |
 | `game/estate.js`, `game/estatedata.js` | The North Gate, Brighton Museum, the Dome, the Corn Exchange and the theatre on New Road, on the north side of the Pavilion's garden |
 | `game/pavgarden.js`, `game/pavgardendata.js` | The Pavilion's garden: paths, railings, beds, trees, lamps, seats, the pond, the café and the statues |
+| `game/seawall.js`, `game/seawalldata.js`, `game/seawalllevels.js` | The sea wall from Hove to Duke's Mound: its face and railings; where it runs, the ramps, stairs and bridges, and what stops a vehicle; how high the ground is above and below it |
 | `game/church.js`, `game/churchdata.js` | St Peter's Church: the tower, nave, sandstone end and low hall; where it stands, and which building on the map it takes the place of |
 | `game/steine.js`, `game/steinedata.js` | The gardens from Old Steine to St Peter's Church: the Victoria Fountain, war memorial, Mazda Fountain, obelisk, café, kiosks, planting, lamps and benches; where they stand and what stops a vehicle |
 | `game/steinefronts.js` | The 192 fronts along both sides of those gardens, one by one |
@@ -77,6 +78,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/carmodel.js` | The shape of every car |
 | `game/roof.js` | The camera fixed to the vehicle: where it sits, how wide it sees, and where the mirrors end |
 | `game/main.js` | The menu, the cameras and the picture loop |
+| `tools/seawall.py`, `tools/seawall.mjs` | Measure how high the ground is above and below the sea wall, into `game/seawalllevels.js`. Run both after every `build.py` |
 | `tools/fetch.py`, `tools/build.py` | Download the map and pack it into `data/city.bin` |
 | `tools/lanes.py`, `tools/paths.py` | Download what the map says about cycle lanes, and lay the cycle paths. After `fetch.py` and `lanes.py`, `python tools/build.py paths` changes only the paths and lanes in `data/city.bin`, in about ten seconds |
 | `tools/buses.py`, `tools/routes.py` | Download the bus routes and lay them along the map's roads, into `data/buses.json`. Run `buses.py` between the other two |
@@ -115,6 +117,8 @@ Cycle lanes and paths are real: which roads have a lane and on which side, and w
 The Royal Pavilion is made by hand from photographs. Its domes, tent roofs and minarets stand to about a metre of where they do in reality, and its lawn front is close to the real one. The roofs, the chimneys and the south end are simpler than the real ones.
 
 The Pavilion's garden and the buildings on its north side are made by hand too. The paths, the pond and most trees are where the map has them, and the North Gate stands to about a metre of its real height. Which plant grows where, the exact places of lamps, seats and café tables, and the kinds of many trees are guesses from photographs. The backs of the houses on the south side are only roughly like the real ones.
+
+Along the seafront the ground has two levels, with the sea wall between them. The wall's line and most of its stairs come from OpenStreetMap; what they look like comes from photographs. The electric bike and the scooter can ride up and down all the stairs, which are drawn a little wider than they are so that there is room to turn. The car fits on the two wide ramps on King's Road. The railings are turquoise from the Bandstand to the Marina side and dark green in Hove. How high the wall is comes from the map's ground, which is measured every 8 metres, so it can be a metre out.
 
 The beach is pebbles, as the real one is. The picture of them is our own, made by the game.
 

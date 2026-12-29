@@ -452,7 +452,11 @@ function look(dt) {
   eye.h = damp(eye.h, roundTo(eye.h, going * 0.4 + roundTo(going, car.h) * 0.6), 5.5 + 3 * k, dt);
   eye.shake = damp(eye.shake, 0, 5, dt);
   const s = Math.sin(eye.h), c = -Math.cos(eye.h), [back, high, aim] = [[(5.6 + k * 1.1) * near, show.bike ? 2.05 : 1.85, 1.05], [(9.5 + k * 1.5) * near, 3.6, 1]][m], j = () => (Math.random() - 0.5) * (eye.shake + k * k * 0.035);
-  const x = car.x - s * back, z = car.z - c * back, y = Math.max(car.y + high - Math.sin(eye.nose) * back * 0.75, city.surface(x, z, car.y + 3) + 0.9);
+  // with the sea wall or stairs close behind, the camera comes nearer, so that it does not jump up onto the wall
+  let far = back;
+  if (car.z > 600) for (let q = 0.5; q < back; q += 0.5) if (city.surface(car.x - s * q, car.z - c * q, car.y + 3) > car.y + 1.5 + q * 0.3) { far = Math.max(1.6, q - 0.6); break; }
+  eye.far = far < (eye.far ?? back) ? far : damp(eye.far ?? back, far, 3, dt);
+  const x = car.x - s * eye.far, z = car.z - c * eye.far, y = Math.max(car.y + high - Math.sin(eye.nose) * back * 0.75, city.surface(x, z, car.y + 3) + 0.9);
   eye.y = Math.abs(eye.y - y) > 8 ? y : damp(eye.y, y, 12, dt);
   const hop = car.bob * 0.55;
   cam.position.set(x + j(), eye.y + hop + j(), z + j());

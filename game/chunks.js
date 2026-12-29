@@ -261,7 +261,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     }
     // cuttings and banks for the railway: squares of 2 m, but one of 8 m where it is as flat as that
     for (const [i, j, no] of dug) {
-      const at = G.n, X = i * cell, Z = j * cell, high = [], sorts = C.rail.sort.subarray((no - 1) * 25, no * 25), y = (x, z) => C.floor(x + x0, z + z0);
+      const at = G.n, X = i * cell, Z = j * cell, high = [], sorts = C.rail.sort.subarray((no - 1) * 25, no * 25), y = (x, z) => C.base(x + x0, z + z0);
       for (let b = 0; b < 5; b++) for (let a = 0; a < 5; a++) high.push(y(X + a * 2, Z + b * 2));
       const even = !C.rail.rough(no), by = even ? 4 : 1;
       for (let b = 0; b < 5; b += by) for (let a = 0; a < 5; a += by) {
@@ -308,14 +308,14 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l;
       for (let i = 0; i < parts; i++) {
         const q = [i, i + 1].map(t => off - w / 2 + (w * t) / parts);
-        const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.floor(x, z) + lift + (kind === CYCLE || kind === RING || kind === SHARED ? up(x, z) : 0), z - z0, x / 6, z / 6, tag]; });
+        const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.base(x, z) + lift + (kind === CYCLE || kind === RING || kind === SHARED ? up(x, z) : 0), z - z0, x / 6, z / 6, tag]; });
         for (const v of [0, 2, 1, 0, 3, 2].map(i => at[i])) (R.tag = v[5]), R.v(v[0], v[1], v[2], 0, 1, 0, color, ka, v[3], v[4]);
       }
     };
     const disc = (x, z, r, lift, color, kind, mid = 0) => {
       R.tag = [kind, 128, mid, 0];
       for (let i = 0; i < 10; i++) {
-        const q = [0, i + 1, i].map((a, j) => { const X = x + (j ? Math.cos((a * Math.PI) / 5) * r : 0), Z = z + (j ? Math.sin((a * Math.PI) / 5) * r : 0); return [X, C.floor(X, Z) + lift + (kind === BIKE || kind === SHARED ? up(X, Z) : 0), Z]; });
+        const q = [0, i + 1, i].map((a, j) => { const X = x + (j ? Math.cos((a * Math.PI) / 5) * r : 0), Z = z + (j ? Math.sin((a * Math.PI) / 5) * r : 0); return [X, C.base(X, Z) + lift + (kind === BIKE || kind === SHARED ? up(X, Z) : 0), Z]; });
         for (const v of q) R.v(v[0] - x0, v[1], v[2] - z0, 0, 1, 0, color, 1, v[0] / 6, v[2] / 6);
       }
     };
@@ -330,7 +330,8 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         const m = Math.ceil(l / 8), n = Math.max(1, Math.round(l / m / 0.75)), o = Math.min(r.d + 1.2, 11);
         for (let k = 0; k < m; k++) for (const [e, f, dark] of [[0, 0.7, 1], [0.7, o, 0]]) {
           if (f <= e) continue;
-          const at = [[k, e], [k + 1, e], [k + 1, f], [k, f]].map(([t, e], j) => { const x = a[0] + ((q[0] - a[0]) * t) / m + nx * e, z = a[1] + ((q[1] - a[1]) * t) / m + nz * e; return [x, C.floor(x + x0, z + z0) + (dark ? lie(C.raise(x + x0, z + z0)) + 0.006 : 0.045), z, dark && j < 2 ? 0.55 : 1, [APRON, 128 + e * 8, 0, j === 1 || j === 2 ? n : 0]]; });
+          if (z0 > 400 && [k, k + 1].some(t => { const x = a[0] + ((q[0] - a[0]) * t) / m + x0, z = a[1] + ((q[1] - a[1]) * t) / m + z0; return C.shore.over(x + nx * e, z + nz * e, x + nx * f, z + nz * f) || C.shore.over(x + nx * f, z + nz * f, (a[0] + q[0]) / 2 + x0 + nx * e, (a[1] + q[1]) / 2 + z0 + nz * e); })) continue; // not up the sea wall
+          const at = [[k, e], [k + 1, e], [k + 1, f], [k, f]].map(([t, e], j) => { const x = a[0] + ((q[0] - a[0]) * t) / m + nx * e, z = a[1] + ((q[1] - a[1]) * t) / m + nz * e; return [x, C.base(x + x0, z + z0) + (dark ? lie(C.raise(x + x0, z + z0)) + 0.006 : 0.045), z, dark && j < 2 ? 0.55 : 1, [APRON, 128 + e * 8, 0, j === 1 || j === 2 ? n : 0]]; });
           for (const j of [0, 1, 2, 0, 2, 3]) { const v = at[j]; (R.tag = v[4]), R.v(v[0], v[1], v[2], 0, 1, 0, PAVE, v[3], (v[0] + x0) / 6, (v[2] + z0) / 6); }
         }
       }
@@ -341,6 +342,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     let stone = PAVE; // Hanover Crescent has small buff blocks
     const cell4 = (q, sink, flat) => {
       let cut = false;
+      if (z0 > 400 && (C.shore.over(q[0][0], q[0][1], q[2][0], q[2][1]) || C.shore.over(q[1][0], q[1][1], q[3][0], q[3][1]))) return; // it would hang down the sea wall
       if (q.some(v => v[4] <= 0)) {
         if (q.every(v => v[4] <= 0)) return;
         cut = true;
@@ -353,7 +355,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         q = o;
       }
       let area = 0;
-      const V = q.map((v, i) => { const w = q[(i + 1) % q.length], d = Math.max(0, Math.min(v[2], v[4])), g = (v[6] ??= C.floor(v[0], v[1])); area += v[0] * w[1] - w[0] * v[1]; return [v[0] - x0, g + (v[2] >= PAVED[1] ? 0.02 : lie(flat ? KERB : (v[5] ??= C.raise(v[0], v[1], true))) - sink), v[1] - z0, d, v[3], g]; });
+      const V = q.map((v, i) => { const w = q[(i + 1) % q.length], d = Math.max(0, Math.min(v[2], v[4])), g = (v[6] ??= C.base(v[0], v[1])); area += v[0] * w[1] - w[0] * v[1]; return [v[0] - x0, g + (v[2] >= PAVED[1] ? 0.02 : lie(flat ? KERB : (v[5] ??= C.raise(v[0], v[1], true))) - sink), v[1] - z0, d, v[3], g]; });
       const put = (v, y, d, n, k) => { R.tag = [SLABS, 128 + d * 8, 0, v[4]]; R.v(v[0], y, v[2], ...n, stone, k, (v[0] + x0) / 6, (v[2] + z0) / 6); };
       for (let i = 1; i + 1 < V.length; i++) for (const j of area > 0 ? [0, i + 1, i] : [0, i, i + 1]) put(V[j], V[j][1], V[j][3] + 0.07, [0, 1, 0], 1);
       // the face of the kerb, towards the road
@@ -404,7 +406,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       if (turn > 0.99995) return;
       if (o) {
         const at = [[a, w / 2 - 0.1], [b, w / 2 - 0.1], [b, e], [a, e]].map(([n, d]) => [x + n[0] * s * d, z + n[1] * s * d, d]);
-        for (const q of s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { const [X, Z, d] = at[q]; (R.tag = [o > 2 ? APART : BIKE, 128 + d * 8, w * 4, 0]), R.v(X - x0, C.floor(X, Z) + 0.108, Z - z0, 0, 1, 0, WHITE, 1, X / 6, Z / 6); }
+        for (const q of s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { const [X, Z, d] = at[q]; (R.tag = [o > 2 ? APART : BIKE, 128 + d * 8, w * 4, 0]), R.v(X - x0, C.base(X, Z) + 0.108, Z - z0, 0, 1, 0, WHITE, 1, X / 6, Z / 6); }
       }
       if (!walk || turn < 0.99) return;
       const near = [...C.kerbBins.in(C.kerbBins.cell(x, z))].filter(j => j !== i && j !== i - 1), row = (n, t) => FEW.map(d => { const X = x + n[0] * s * (e + d), Z = z + n[1] * s * (e + d); return [X, Z, d, t * (e + d) / 0.75, Math.min(9, ...near.map(j => C.beside(j, X, Z)))]; }), A = row(a, 0), B = row(b, Math.acos(Math.min(1, turn)));
@@ -416,7 +418,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     const bicycle = (x, z, dx, dz, lift, size = 1) => {
       (dx *= size), (dz *= size);
       R.tag = [PAINT, 128, 0, 0];
-      const V = (a, b) => { const X = x - dz * a + dx * b * 1.7, Z = z + dx * a + dz * b * 1.7; return [X, C.floor(X, Z) + lift + up(X, Z), Z]; };
+      const V = (a, b) => { const X = x - dz * a + dx * b * 1.7, Z = z + dx * a + dz * b * 1.7; return [X, C.base(X, Z) + lift + up(X, Z), Z]; };
       const bar = (a, b, c, d, w = 0.045) => { const l = Math.hypot(c - a, d - b), p = (-(d - b) / l) * w, q = ((c - a) / l) * w, f = [V(a - p, b - q), V(c - p, d - q), V(c + p, d + q), V(a + p, b + q)]; for (const j of [0, 1, 2, 0, 2, 3]) R.v(f[j][0] - x0, f[j][1], f[j][2] - z0, 0, 1, 0, WHITE, 1, f[j][0] / 6, f[j][2] / 6); };
       for (const o of [-0.36, 0.36]) for (let i = 0; i < 8; i++) { const [a, b] = [i, i + 1].map(t => (t / 8) * 6.2832); bar(o + Math.cos(a) * 0.24, -0.2 + Math.sin(a) * 0.24, o + Math.cos(b) * 0.24, -0.2 + Math.sin(b) * 0.24); }
       for (const q of [[-0.36, -0.2, -0.16, 0.18], [-0.16, 0.18, 0.24, 0.18], [0.24, 0.18, 0, -0.2], [0, -0.2, -0.36, -0.2], [0, -0.2, -0.19, 0.28], [-0.29, 0.28, -0.09, 0.28], [0.36, -0.2, 0.22, 0.32], [0.22, 0.32, 0.36, 0.34]]) bar(...q);
@@ -433,6 +435,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
         if (!here((X0 + X1) / 2, (Z0 + Z1) / 2) || C.station.inside((X0 + X1) / 2, (Z0 + Z1) / 2) || (z0 > 400 && C.shore.over(X0, Z0, X1, Z1))) continue; // the station has its own floor
+        if (z0 > 400 && !car) { const n = l / m || 1, W = C.path(r) === 1 && !C.ring.has(r) ? 2.6 : w, ex = (-(Z1 - Z0) / n) * W * 0.5, ez = ((X1 - X0) / n) * W * 0.5; if (C.shore.over(X0 - ex, Z0 - ez, X0 + ex, Z0 + ez) || C.shore.over(X1 - ex, Z1 - ez, X1 + ex, Z1 + ez) || C.shore.over(X0 - ex, Z0 - ez, X1 + ex, Z1 + ez) || C.shore.over(X0 + ex, Z0 + ez, X1 - ex, Z1 - ez)) continue; } // half of it would hang over the edge of the wall
         const clear = (!first || q > 0) && (!last || q < m - 1);
         const bike = C.roadBike[r];
         if (bike === 64) { // a crossing for bicycles: two rows of white squares over the road
@@ -481,7 +484,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         // drains at the kerb, and iron covers in the road
         if (car && kind < 6 && l / m > 3) {
           const id = mix(i * 16 + q, 12), dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
-          const lid = (o, a, b, sort) => { for (const [s, t] of [[1, 1], [1, -1], [-1, -1], [1, 1], [-1, -1], [-1, 1]]) { const x = mx + dx * a * s - dz * (o + b * t), z = mz + dz * a * s + dx * (o + b * t); (R.tag = [sort, 128 + b * t * 8, 0, a * s]), R.v(x - x0, C.floor(x, z) + 0.155, z - z0, 0, 1, 0, WHITE, 1, x / 6, z / 6); } };
+          const lid = (o, a, b, sort) => { for (const [s, t] of [[1, 1], [1, -1], [-1, -1], [1, 1], [-1, -1], [-1, 1]]) { const x = mx + dx * a * s - dz * (o + b * t), z = mz + dz * a * s + dx * (o + b * t); (R.tag = [sort, 128 + b * t * 8, 0, a * s]), R.v(x - x0, C.base(x, z) + 0.155, z - z0, 0, 1, 0, WHITE, 1, x / 6, z / 6); } };
           if (id < 4) lid((id & 1 ? 1 : -1) * (w / 2 - 0.2), 0.26, 0.18, DRAIN);
           if (id > 8) lid((id - 10) * w * 0.17, 0.37, 0.37, COVER);
         }
@@ -530,7 +533,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     const at = C.trees;
     for (const i of C.treeChunks.in(k)) {
       const X = at[i] * u, Z = at[i + 1] * u, code = C.treeKind[i / 2], big = i >= C.bigTrees;
-      tree(F, S, { x: X - x0, y: C.floor(X, Z), z: Z - z0, i, code, light: this.light, big, room: code & 31 && C.wallNear(X, Z, 9),
+      tree(F, S, { x: X - x0, y: C.base(X, Z), z: Z - z0, i, code, light: this.light, big, room: code & 31 && C.wallNear(X, Z, 9),
         s: big ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(X, Z) ? 0.45 : 1), leaf: Math.hypot(X - 1876, Z + 58) < 2 ? PLUM : onVerge(X, Z) ? SHADY[mix(i + 3, 4)] : undefined });
       if (++c % 20 === 0) yield;
     }
@@ -538,7 +541,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     this.marks.draw(k, (q, yellow) => {
       // always face up, whichever way round the corners were given
       const up = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) < 0;
-      for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.floor(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
+      for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.base(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
     });
     drawLondon(C, k, x0, z0, S, R);
     R.tag = [PAINT, 128, 0, 0];

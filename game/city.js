@@ -467,6 +467,12 @@ export class City {
     if (inside !== null) return inside;
     return this.earth(x, z);
   }
+  // the same without the ramps and stairs at the sea wall: what lies on the ground runs under them
+  base(x, z) {
+    if (z < 600 || !this.shore) return this.floor(x, z);
+    const y = this.ground0(x, z) + (this.rail ? this.rail.delta(x, z) : 0);
+    return this.shore.ground(x, z, y);
+  }
   // the bare ground, as it is drawn: with the hollow and the railway's cuttings, but not what the station lays over it
   earth(x, z) {
     let y = this.ground0(x, z) - this.pit.depth(x, z) + (this.rail ? this.rail.delta(x, z) : 0);
@@ -499,6 +505,7 @@ export class City {
     }
     let f = this.floor(x, z) + this.bridge(x, z);
     if (this.rail && !this.station.inside(x, z)) f = this.rail.stand(x, z, f, from);
+    if (z > 600 && this.shore && from < 1e9) f = this.shore.stand(x, z, f, from);
     return from > this.pierHigh - 1.5 && this.onPier(x, z) ? Math.max(f, this.pierHigh) : f;
   }
   // how high the way over an arch bridge stands above the ground
@@ -541,7 +548,7 @@ export class City {
       const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), nx = x - ax - dx * t, nz = z - az - dz * t, d = Math.hypot(nx, nz);
       if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);
     }
-    if (z > 600) this.shore?.solid(x, z, r, hit);
+    if (z > 600) this.shore?.solid(x, z, r, hit, y);
     if (this.station.near(x, z, 3)) for (const [ax, az, bx, bz, w] of this.station.walls) {
       const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), nx = x - ax - dx * t, nz = z - az - dz * t, d = Math.hypot(nx, nz);
       if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);

@@ -21,33 +21,33 @@ export const WALLS = {
   mound: { look: 'concrete', rail: 'blue', ends: 1, line: [[2643.4, 1602.3], [2655.4, 1605.7], [2808.8, 1651.1], [2852.3, 1664.2]] },
 };
 // kind: ramp, stairs, bridge. path: x, z and how far up, 0 the lower and 1 the upper level, or '+6.4': metres above the lower one. [wall, x, out, up] is a spot
-// in front of a wall, found by its x. Vehicles fit through wide - 0.3; stairs are narrow enough to stop a car, and wide enough for the bikes
-const K = 'kings', double = (a, b, c, d, out = 1.25) => [[K, a, out, 0], [K, b, out, 1], [K, c, out, 1], [K, d, out, 0]];
+// in front of a wall, found by its x. Stairs are a little wider than in truth, so that the bikes can turn onto them
+const K = 'kings', double = (a, b, c, d, out = 1.45) => [[K, a, out, 0], [K, b, out, 1], [K, c, out, 1], [K, d, out, 0]];
 export const WAYS = [
-  { kind: 'stairs', look: 'iron', wide: 2.1, path: double(116.5, 123.6, 127, 134) },
+  { kind: 'stairs', look: 'iron', wide: 2.6, path: double(116.5, 123.6, 127, 134) },
   { kind: 'bridge', wide: 3, path: [[151.6, 979, 1], [149.4, 986.5, 1]] },
-  { kind: 'stairs', look: 'iron', wide: 2.1, path: double(196, 203.4, 208.4, 216) },
-  { kind: 'stairs', wide: 2.1, path: double(306.5, 313.6, 321, 328.2) },
+  { kind: 'stairs', look: 'iron', wide: 2.6, path: double(196, 203.4, 208.4, 216) },
+  { kind: 'stairs', wide: 2.6, path: double(306.5, 313.6, 321, 328.2) },
   { kind: 'bridge', wide: 3, path: [[317.8, 1023.2, 1], [316, 1032.5, 1]] },
-  { kind: 'stairs', wide: 2.1, path: [[396.6, 1046.6, 1], [393.4, 1060, 0]] },
-  { kind: 'stairs', wide: 2.1, path: [[467.4, 1065.4, 1], [463.8, 1079, 0]] },
+  { kind: 'stairs', wide: 2.6, path: [[396.6, 1046.6, 1], [393.4, 1060, 0]] },
+  { kind: 'stairs', wide: 2.6, path: [[467.4, 1065.4, 1], [463.8, 1079, 0]] },
   { kind: 'ramp', wide: 4.7, path: [[K, 541, 2.4, 0], [K, 591.5, 2.4, 1], [K, 600.5, 2.4, 1], [K, 646.5, 2.4, 0]] },
-  { kind: 'stairs', wide: 2.1, path: double(654.5, 666, 675, 686) },
-  { kind: 'stairs', wide: 2.1, path: [[K, 740.4, 1.25, 0], [K, 754.6, 1.25, 1], [K, 757, 1.25, 1]] },
-  { kind: 'stairs', wide: 2.1, path: [[822.6, 1188.6, 0], [824.2, 1183.1, 0.36], [819, 1181.7, 0.36], [821.8, 1170, 1], [822.2, 1168.4, 1]] },
-  { kind: 'stairs', wide: 2.1, path: [[852.8, 1197.1, 0], [854.7, 1190.8, 0.34], [860.1, 1192.1, 0.34], [862.8, 1181.4, 1], [863.3, 1179, 1]] },
-  { kind: 'stairs', wide: 2.1, path: [[K, 887.5, 1.25, 1], [K, 890.5, 1.25, 1], [K, 902, 1.25, 0]] },
+  { kind: 'stairs', wide: 2.6, path: double(654.5, 666, 675, 686) },
+  { kind: 'stairs', wide: 2.6, path: [[K, 740.4, 1.45, 0], [K, 754.6, 1.45, 1], [K, 759.5, 1.45, 1]] },
+  { kind: 'stairs', wide: 2.6, path: [[822.6, 1188.6, 0], [824.2, 1183.1, 0.36], [819, 1181.7, 0.36], [821.8, 1170, 1], [822.2, 1168.4, 1]] },
+  { kind: 'stairs', wide: 2.6, path: [[852.8, 1197.1, 0], [854.7, 1190.8, 0.34], [860.1, 1192.1, 0.34], [862.8, 1181.4, 1], [863.3, 1179, 1]] },
+  { kind: 'stairs', wide: 2.6, path: [[K, 885.6, 1.45, 1], [K, 890.5, 1.45, 1], [K, 902, 1.45, 0]] },
   { kind: 'stairs', wide: 2.3, path: [[969, 1203.4, 1], [971.6, 1208.6, 1], [974, 1209.6, 1], [986.5, 1212.8, 0]] },
   { kind: 'ramp', wide: 4.7, path: [[K, 999, 2.4, 0], [K, 1050, 2.4, 1], [K, 1062, 2.4, 1], [K, 1113, 2.4, 0]] },
-  { kind: 'stairs', wide: 2.1, path: [[K, 1139.5, 1.25, 0], [K, 1149.6, 1.25, 1], [K, 1152.6, 1.25, 1]] },
-  { kind: 'stairs', wide: 2.1, path: [[K, 1168, 1.25, 1], [K, 1171, 1.25, 1], [K, 1183.5, 1.25, 0]] },
+  { kind: 'stairs', wide: 2.6, path: [[K, 1139.5, 1.45, 0], [K, 1149.6, 1.45, 1], [K, 1154.5, 1.45, 1]] },
+  { kind: 'stairs', wide: 2.6, path: [[K, 1165, 1.45, 1], [K, 1170, 1.45, 1], [K, 1181, 1.45, 0]] },
   { kind: 'stairs', look: 'stone', wide: 3.4, path: [[1689.8, 1307, 0], [1689.6, 1301.3, 0.42], [1686.8, 1297.3, 0.7], [1684.6, 1290.8, 1], [1684, 1286, 1]] },
   { kind: 'ramp', wide: 3, path: [['marine', 1799, 2.6, 0], ['marine', 1858, 2.6, '+6.4'], ['marine', 1862.4, 2.6, '+6.4']] },
-  { kind: 'stairs', wide: 2.1, path: [['marine', 2611, 2.2, '+6.4'], ['marine', 2626, 1.3, 1], ['marine', 2632, 1.3, 1], [2668.5, 1599.1, 0]] },
-  { kind: 'stairs', wide: 2.1, path: [['mound', 2807, 1.3, 1], ['mound', 2810.5, 1.3, 1], ['mound', 2823, 1.3, 0]] },
+  { kind: 'stairs', wide: 2.6, path: [['marine', 2611, 2.2, '+6.4'], ['marine', 2626, 1.45, 1], ['marine', 2632, 1.45, 1], [2668.5, 1599.1, 0]] },
+  { kind: 'stairs', wide: 2.6, path: [['mound', 2805.6, 1.45, 1], ['mound', 2810.5, 1.45, 1], ['mound', 2823, 1.45, 0]] },
   // from the promenade of Hove to the pebbles
   ...[-1395, -1240, -1095, -965, -858, -742, -648, -595, -527, -427, -335, -197, -133, -12].map(x => ({ kind: 'stairs', wide: 2.6, path: [['hove', x, -0.6, 1], ['hove', x, 0.1, 1], ['hove', x, 3.6, 0]] })),
-  { kind: 'stairs', wide: 2.1, path: [['aqua', 1480, 1.2, 1], ['aqua', 1477.5, 1.2, 1], ['aqua', 1474, 1.2, 0]] },
+  { kind: 'stairs', wide: 2.6, path: [['aqua', 1488.4, 1.45, 1], ['aqua', 1483.5, 1.45, 1], ['aqua', 1479.5, 1.45, 0]] },
   { kind: 'stairs', wide: 2.6, path: [['beach', 1405, -0.6, 1], ['beach', 1405, 0.1, 1], ['beach', 1405, 3.4, 0]] },
 ];
 // stairs that lie on a slope of the ground, such as those through the bushes: they are only drawn. x, z, x, z, how wide
@@ -111,7 +111,8 @@ export class Shore {
     this.cells = new Map(); // which pieces of wall are near, for each square of the ground
     this.ways = [];
     this.wayCells = new Map();
-    this.stops = new Map();
+    this.stops = new Map(); // what other files add with stop()
+    this.rails = new Map();
     const names = Object.keys(WALLS);
     this.walls = names.map(k => (this.wall[k] = new Wall(k, WALLS[k])));
     this.walls.forEach((w, k) => w.pts.slice(1).forEach((b, i) => {
@@ -119,7 +120,9 @@ export class Shore {
       this.spread(this.cells, Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r, k * 4096 + i);
     }));
     for (const w of WAYS) this.way(w);
-    this.barriers();
+    // the stone steps beside the aquarium come up through a gap in it. On the map its roof covers them
+    const u = C.unit, Q = C.buildPts, b = C.buildAt.findIndex(i => Math.hypot(Q[i * 2] / u - 1514, Q[i * 2 + 1] / u - 1257.2) < 0.5);
+    for (let i = C.buildAt[b], n = 0; i < C.buildAt[b + 1]; i++) { const x = Q[i * 2] / u, z = Q[i * 2 + 1] / u; if (x > 1683 && z > 1288 && z < 1294.5) (Q[i * 2] = (1681.4 + n * 0.1) * u), (Q[i * 2 + 1] = (1284.3 + n++ * 2.4) * u); }
   }
   key(x, z) { const C = this.C; return Math.floor((z - C.z0) / SIZE) * 4096 + Math.floor((x - C.x0) / SIZE); }
   spread(map, x0, z0, x1, z1, id) {
@@ -147,12 +150,20 @@ export class Shore {
     const l = this.wayCells.get(this.key(x, z)), g = this.ground(x, z, y);
     if (!l) return g;
     let h = g;
-    for (const w of l) { const v = w.high(x, z); if (v !== null && v > h) h = v; }
+    for (const w of l) { if (w.open) continue; const v = w.high(x, z); if (v !== null && v > h) h = v; }
+    return h;
+  }
+  // the same with the bridges and decks, for something that is at the height `from`: it goes over them from above and under them from below
+  stand(x, z, y, from) {
+    const l = this.wayCells.get(this.key(x, z));
+    let h = y;
+    if (l) for (const w of l) if (w.open) { const v = w.high(x, z); if (v !== null && v > h && from > v - 1) h = v; }
     return h;
   }
   // what is underfoot: 1 paving, 4 pebbles, or what the map says
   kind(x, z, k) {
     const q = this.near(x, z);
+    if (q && k === 2 && q.w.name === 'kings' && q.side < 0 && x > 620 && x < 705) k = 1; // paving, though the map has a park here
     if (!q || k === 2 || k === 3) return k;
     const e = q.w.edge[q.i] + (q.w.edge[q.i + 1] - q.w.edge[q.i]) * q.t;
     if (q.side > 0) return q.d < q.w.du[q.i] + REACH ? 1 : k;
@@ -170,9 +181,9 @@ export class Shore {
     return [x, z, up < 0 ? up : typeof up === 'string' ? low + +up : up === 0 ? low - 0.02 : low + (high - low) * up];
   }
   // adds a way: a line with a height at each corner, and wide metres across. Between two corners it is even
-  way(def) {
+  way(def) { // before shoreLines, which puts up all railings
     const p = def.path.map(q => this.spot(q)), half = def.wide / 2, seg = p.slice(1).map((b, i) => { const a = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { a, b, l, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l }; });
-    const w = { ...def, p, seg, half, high: (x, z) => {
+    const w = { ...def, open: def.kind === 'deck' || def.kind === 'bridge', p, seg, half, high: (x, z) => {
       let h = null;
       seg.forEach((g, i) => {
         const s = (x - g.a[0]) * g.dx + (z - g.a[1]) * g.dz, o = (z - g.a[1]) * g.dx - (x - g.a[0]) * g.dz;
@@ -185,12 +196,13 @@ export class Shore {
     } };
     this.ways.push(w);
     for (const g of seg) this.spread(this.wayCells, Math.min(g.a[0], g.b[0]) - half - 0.5, Math.min(g.a[1], g.b[1]) - half - 0.5, Math.max(g.a[0], g.b[0]) + half + 0.5, Math.max(g.a[1], g.b[1]) + half + 0.5, w);
-    if (this.ready) this.sides(w);
     return w;
   }
-  stop(ax, az, bx, bz, half = 0.12) {
-    const b = [ax, az, bx, bz, half];
-    this.spread(this.stops, Math.min(ax, bx) - 1.3, Math.min(az, bz) - 1.3, Math.max(ax, bx) + 1.3, Math.max(az, bz) + 1.3, b);
+  // low: how high the way is that it stands on. What passes underneath is not stopped
+  // size: only what is at least this wide is stopped, half its width in metres
+  stop(ax, az, bx, bz, half = 0.12, low = -1e9, size = 0) {
+    const b = [ax, az, bx, bz, half, low - 1.5, size];
+    this.spread(this.up || this.stops, Math.min(ax, bx) - 1.3, Math.min(az, bz) - 1.3, Math.max(ax, bx) + 1.3, Math.max(az, bz) + 1.3, b);
   }
   // Rails along both sides of a way, except where it is level with the ground beside it. Each is a list of [x, y, z] pairs
   sides(w) {
@@ -199,17 +211,28 @@ export class Shore {
     w.seg.forEach((g, i) => {
       const n = Math.max(1, Math.ceil(g.l / 1));
       for (const e of [-1, 1]) for (let k = 0; k < n; k++) {
-        const at = (t, o) => [g.a[0] + (g.b[0] - g.a[0]) * t - g.dz * e * o, g.a[1] + (g.b[1] - g.a[1]) * t + g.dx * e * o], h = t => g.a[2] + (g.b[2] - g.a[2]) * t, m = (k + 0.5) / n, [x, z] = at(m, w.half + 0.35), [X, Z] = at(m, w.half - 0.1), y = this.floor(x, z, this.C.ground0(x, z));
+        const at = (t, o) => [g.a[0] + (g.b[0] - g.a[0]) * t - g.dz * e * o, g.a[1] + (g.b[1] - g.a[1]) * t + g.dx * e * o], h = t => g.a[2] + (g.b[2] - g.a[2]) * t, m = (k + 0.5) / n, [x, z] = at(m, w.half + 0.35), [X, Z] = at(m, w.half - 0.1), y = this.stand(x, z, this.floor(x, z, this.C.ground0(x, z)), h(m) + 1);
         if (y > h(m) - 0.45 || w.seg.some((q, j) => { const s = (X - q.a[0]) * q.dx + (Z - q.a[1]) * q.dz, o = (Z - q.a[1]) * q.dx - (X - q.a[0]) * q.dz; return j !== i && Math.abs(o) < w.half - 0.12 && s > -w.half + 0.12 && s < q.l + w.half - 0.12 && (j > 0 || s > 0) && (j < n0 - 1 || s < q.l); })) continue;
         const a = at(k / n, w.half - 0.06), b = at((k + 1) / n, w.half - 0.06);
         w.rails.push([a[0], h(k / n), a[1], b[0], h((k + 1) / n), b[1]]);
-        this.stop(...at(k / n, w.half + 0.05), ...at((k + 1) / n, w.half + 0.05), 0.1);
+        this.stop(...at(k / n, w.half - 0.02), ...at((k + 1) / n, w.half - 0.02), 0.1, w.open ? h(m) : undefined);
       }
     });
+    // a car does not go onto stairs
+    if (w.kind === 'stairs') for (const g of w.seg) if (Math.abs(g.b[2] - g.a[2]) > 0.3) for (const p of [g.a, g.b]) this.stop(p[0] - g.dz * w.half, p[1] + g.dx * w.half, p[0] + g.dz * w.half, p[1] - g.dx * w.half, 0.1, undefined, 0.8);
+    // and across an end that is up in the air
+    for (const [g, p, e] of [[w.seg[0], w.p[0], -1], [w.seg.at(-1), w.p.at(-1), 1]]) {
+      const x = p[0] + g.dx * e * 0.6, z = p[1] + g.dz * e * 0.6;
+      if (this.stand(x, z, this.floor(x, z, this.C.ground0(x, z)), p[2] + 1) > p[2] - 0.45) continue;
+      const o = w.half - 0.06, a = [p[0] - g.dz * o, p[1] + g.dx * o], b = [p[0] + g.dz * o, p[1] - g.dx * o];
+      w.rails.push([a[0], p[2], a[1], b[0], p[2], b[1]]);
+      this.stop(...a, ...b, 0.1, w.open ? p[2] : undefined);
+    }
   }
   // what stands along the top of each wall, with gaps where a way comes up to it
+  // Can be called again when more ways have been added
   barriers() {
-    this.ready = true;
+    this.up = this.rails = new Map();
     for (const w of this.ways) this.sides(w);
     for (const w of this.walls) {
       w.rails = [];
@@ -223,9 +246,11 @@ export class Shore {
         this.stop(a[0], a[2], b[0], b[2]);
       }
     }
+    this.up = null;
   }
-  solid(x, z, r, hit) {
-    for (const [ax, az, bx, bz, w] of this.stops.get(this.key(x, z)) || []) {
+  solid(x, z, r, hit, y = null) {
+    for (const [ax, az, bx, bz, w, low, size] of [...(this.stops.get(this.key(x, z)) || []), ...(this.rails.get(this.key(x, z)) || [])]) {
+      if ((y !== null && y < low) || r < size) continue;
       const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), nx = x - ax - dx * t, nz = z - az - dz * t, d = Math.hypot(nx, nz);
       if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);
     }
@@ -233,12 +258,17 @@ export class Shore {
 }
 // the map's own walls and railings where these are drawn instead. Its wooden fences on the upper promenade are railings in truth
 export function shoreLines(C) {
+  C.shore.barriers();
   const u = 1 / C.unit, P = C.linePts;
   C.shore.kerbside = [];
+  C.shore.seats = [];
   for (let l = 0, i = 0; l < C.lineLen.length; i += C.lineLen[l++]) {
     const q = Array.from({ length: C.lineLen[l] }, (_, k) => [P[(i + k) * 2] * u, P[(i + k) * 2 + 1] * u]), k = C.lineKind[l];
     if (q[0][1] < 600 || C.goneLines.has(l)) continue;
     if (k === 0) { C.goneLines.add(l); continue; }
+    if (q.some((a, i) => { const b = q[i + 1]; if (!b) return false; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4), e = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for (let j = 0; j < n; j++) if (C.shore.over(...e(j / n), ...e((j + 1) / n))) return true; return false; })) { C.goneLines.add(l); continue; } // it would climb the wall
+    // low walls on the lower promenade are seats of granite; those close to the wall are the sides of its ramps and stairs
+    if (k === 1 && q[0][0] > 480 && q[0][0] < 1200 && q[0][1] > 1090 && C.shore.wall.kings.find(...q[0]).out > 3) { C.goneLines.add(l); if (C.shore.wall.kings.find(...q[0]).out < 8) continue; C.shore.seats.push(q); for (let i = 0; i + 1 < q.length; i++) C.shore.stop(...q[i], ...q[i + 1], 0.2); continue; }
     const near = q.filter(p => { const n = C.shore.near(...p); return n && n.d < 5.5; }).length;
     if (k === 1 && near > q.length * 0.6 && q[0][0] < 3060) C.goneLines.add(l);
     if (k === 2 && !C.metal.get(l) && q[0][0] > 480 && q[0][0] < 1420 && q[0][1] > 1090 + (q[0][0] - 500) * 0.2 - 60) { C.goneLines.add(l); if (q[0][1] < 1300) C.shore.kerbside.push(q); }

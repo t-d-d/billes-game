@@ -18,15 +18,15 @@ function sheet() {
     row('brick', h => {
       g.fillStyle = '#8d8074', g.fillRect(0, 0, W, h);
       const b = h / 26, l = W / 36; // courses of 77 mm
-      for (let j = 0; j < 26; j++) for (let i = -1; i < 36; i++) { const c = rnd(), k = 0.78 + rnd() * 0.4; g.fillStyle = `rgb(${(c > 0.9 ? 104 : 150) * k},${(c > 0.9 ? 62 : 72) * k},${(c > 0.9 ? 56 : 54) * k})`; g.fillRect((i + (j % 2) / 2) * l + 1, j * b + 1, l - 2, b - 2); g.fillStyle = 'rgba(255,220,190,.1)'; g.fillRect((i + (j % 2) / 2) * l + 1, j * b + 1, l - 2, 2); }
+      for (let j = 0; j < 26; j++) for (let i = -1; i < 36; i++) { const c = rnd(), k = 0.78 + rnd() * 0.4; g.fillStyle = `rgb(${(c > 0.85 ? 96 : 138) * k},${(c > 0.85 ? 64 : 76) * k},${(c > 0.85 ? 58 : 62) * k})`; g.fillRect((i + (j % 2) / 2) * l + 1, j * b + 1, l - 2, b - 2); g.fillStyle = 'rgba(255,220,190,.1)'; g.fillRect((i + (j % 2) / 2) * l + 1, j * b + 1, l - 2, 2); }
       dirt(h, 26, 0.16);
     });
     row('concrete', h => {
-      g.fillStyle = '#aba08c', g.fillRect(0, 0, W, h);
+      g.fillStyle = '#a7a196', g.fillRect(0, 0, W, h);
       for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() > 0.5 ? '255,248,230' : '60,50,38'},${rnd() * 0.13})`; g.fillRect(rnd() * W, rnd() * h, 2 + rnd() * 26, 1 + rnd() * 7); }
       for (let x = 0; x < W; x += W / 4) (g.fillStyle = 'rgba(50,42,34,.45)'), g.fillRect(x, 0, 3, h);
       g.fillStyle = 'rgba(50,42,34,.28)', g.fillRect(0, h - 3, W, 3);
-      dirt(h, 46, 0.2);
+      dirt(h, 60, 0.07);
     });
     row('stone', h => {
       g.fillStyle = '#6f675b', g.fillRect(0, 0, W, h);
@@ -130,7 +130,7 @@ export function seawall(C, x0, z0, P, size = 256) {
   }
   for (const w of S.ways) {
     if (!w.p.some(q => here(q[0], q[1]) || here(q[0] + 30, q[1]) || here(q[0] - 30, q[1]) || here(q[0], q[1] + 30) || here(q[0], q[1] - 30)) || w.kind === 'deck') continue;
-    const stairs = w.kind === 'stairs', h = w.half;
+    const stairs = w.kind === 'stairs', h = w.half, on = S.near(w.p[0][0], w.p[0][1])?.w.name, side = w.look === 'stone' || on === 'hove' || on === 'beach' || on === 'aqua' ? 'stone' : on === 'marine' || on === 'mound' ? 'concrete' : 'brick';
     w.seg.forEach((g, i) => {
       const last = i + 2 === w.p.length, N = [-g.dz, g.dx], at = (t, o) => [g.a[0] + (g.b[0] - g.a[0]) * t + N[0] * o, g.a[1] + (g.b[1] - g.a[1]) * t + N[1] * o], y = t => g.a[2] + (g.b[2] - g.a[2]) * t, rise = g.b[2] - g.a[2];
       const flat = Math.abs(rise) < 0.1, count = stairs && !flat ? Math.max(1, Math.round(Math.abs(rise) / 0.165)) : Math.max(1, Math.ceil(g.l / 4));
@@ -155,7 +155,7 @@ export function seawall(C, x0, z0, P, size = 256) {
         const ground = p => { const q = [p[0] + N[0] * e * 0.4, p[1] + N[1] * e * 0.4]; return S.floor(...q, C.ground0(...q)); }, ga = ground(a), gb = ground(b), ya = y(t0) + (stairs ? 0.09 : 0.03), yb = y(t1) + (stairs ? 0.09 : 0.03), nn = [N[0] * e, 0, N[1] * e];
         if (ga > ya - 0.05 && gb > yb - 0.05) continue;
         const light = w.look === 'iron' || w.kind === 'bridge';
-        upright(a, b, light ? ya - 0.35 : Math.min(ya, ga - 0.3), light ? yb - 0.35 : Math.min(yb, gb - 0.3), ya, yb, light ? 'white' : w.look === 'stone' || w.path[0][0] !== K0 && w.p[0][0] < 60 ? 'stone' : 'brick', nn, t0 * g.l, t1 * g.l, light ? IRON : WHITE);
+        upright(a, b, light ? ya - 0.35 : Math.min(ya, ga - 0.3), light ? yb - 0.35 : Math.min(yb, gb - 0.3), ya, yb, light ? 'white' : side, nn, t0 * g.l, t1 * g.l, light ? IRON : WHITE);
         if (!light) beam(a, b, ya, yb, [N[0] * e, N[1] * e], 0, 0.14, -0.16, 0.1, COPE, 'step');
       }
       if (w.kind === 'bridge' || w.look === 'iron') { const q = [[0, -h], [1, -h], [1, h], [0, h]].map(([t, o]) => { const c = at(t, o); return [c[0], y(t) - 0.3, c[1]]; }); if (here(...at(0.5, 0))) plain(q, [0, -1, 0], IRON, 0.7); }
@@ -190,6 +190,10 @@ export function seawall(C, x0, z0, P, size = 256) {
     for (let k = 0; k < m; k++) { const e = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], c = e(k / m), d = e((k + 1) / m); if (here((c[0] + d[0]) / 2, (c[1] + d[1]) / 2)) railing(c, d, C.floor(...c) + C.raise(...c) + 0.08, C.floor(...d) + C.raise(...d) + 0.08, [0, 0], 0, s + (l * k) / m, s + (l * (k + 1)) / m, 'blue'); }
     s += l;
   }
+  for (const q of S.seats) for (let i = 0; i + 1 < q.length; i++) {
+    const [a, b] = [q[i], q[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l > 0.2 && here((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) beam(a, b, C.base(...a), C.base(...b), [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], 0, 0.22, -0.3, 0.5, KERB, 'step');
+  }
   // the low stone edge between the lower promenade and the pebbles
   const w = S.wall.kings;
   for (let i = 0; i + 1 < w.pts.length; i++) {
@@ -200,4 +204,4 @@ export function seawall(C, x0, z0, P, size = 256) {
     beam(A, B, C.floor(...A), C.floor(...B), [-(B[1] - A[1]) / l, (B[0] - A[0]) / l], 0, 0.22, -0.4, 0.13, KERB, 'step');
   }
 }
-const K0 = 'kings';
+
