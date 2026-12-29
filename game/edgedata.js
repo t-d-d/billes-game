@@ -37,6 +37,9 @@ export function wallSeats(C) {
   return o;
 }
 export const BINS = [[1651.5, -53.4], [1690.8, -13], [1716.5, 51.5], [1672, 56.5], [1627, 15.5], [1799, -42.5], [1640.5, 107.6], [1603.6, 171.5]];
+// short round posts on the grass beside Ditchling Road, and the big street bins at the corner of Union Road
+export const STUBS = [[1599.6, 5], [1599.2, 9], [1597.8, 21.5], [1597.3, 25.5], [1596.9, 29.5], [1596.5, 33.5]];
+export const BIG_BINS = [[1636.2, -89.6], [1638.4, -89.2], [1640.6, -88.8]];
 export const MAP_AT = [1646, -61];
 export const FLAG_AT = toXZ(28.6, -16.8), TURN = 0.654;
 export const LOCKERS = Array.from({ length: 5 }, (_, i) => [1717.3 - i * 1.35, 86.4 + i * 1.75]);
@@ -46,6 +49,17 @@ export function edgePosts(C) {
   const o = BINS.map(p => [...p, 0.36]);
   for (const { x, z, d } of wallSeats(C)) for (const k of [0.45, -0.45]) o.push([x + d[0] * k, z + d[1] * k, 0.35]);
   for (const [x, z] of LOCKERS) for (const k of [0.5, -0.5]) o.push([x - Math.sin(TURN) * k, z + Math.cos(TURN) * k, 0.5]);
+  for (const p of STUBS) o.push([...p, 0.12]);
+  for (const [x, z] of BIG_BINS) for (const k of [0.45, -0.45]) o.push([x + k, z + k * 0.18, 0.55]);
   o.push([...FLAG_AT, 0.12], [...MAP_AT, 0.4]);
+  return o;
+}
+// bare earth round the foot of the big trees: a spot and how wide, only where it stays off the paths
+export function worn(C) {
+  const o = [], u = 1 / C.unit;
+  for (let i = C.bigTrees; i < C.trees.length; i += 2) {
+    const x = C.trees[i] * u, z = C.trees[i + 1] * u, r = Math.min(2.6, (C.road(x, z, 8)?.d ?? 9) - 0.2);
+    if (r > 0.8 && x > 1570 && x < 1850 && z > -96 && z < 215) o.push([x, z, r]);
+  }
   return o;
 }

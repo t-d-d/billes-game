@@ -2,11 +2,11 @@
 // the stone wall, bins, bicycle stands, lockers for bicycles, a flag, and the hedge behind the playground. Made by looking at
 // photographs; none of them is used as a picture here. The railings give way, like all the others in town.
 import { col, cols, mix } from './paint.js';
-import { BINS, FLAG_AT, HOOPS, LOCKERS, MAP_AT, TURN, lines, wallSeats } from './edgedata.js';
+import { BIG_BINS, BINS, FLAG_AT, HOOPS, LOCKERS, MAP_AT, STUBS, TURN, lines, wallSeats, worn } from './edgedata.js';
 import { PIT, PLAY } from './leveldata.js';
 import { toST, within } from './skate.js';
 
-const SLATE = col('#2b3034'), GREEN = col('#8fbfa0'), IRON = col('#24282a'), SLAT = cols('#5d4a39', '#69543f', '#524131'), BIN = col('#3b3e40'), LID = col('#5a5e60'), HOOP = col('#a9b0b4'), LOCKER = cols('#8a4a33', '#7f4330', '#955239'), PLATE = col('#e9e6dc'), POLE = col('#eceeec'), FLAG = cols('#b4d4b0', '#bfdcbb'), BUSH = cols('#3f6430', '#4b7238', '#375a2a');
+const EARTH = cols('#8d8160', '#968a66', '#857b59'), POST = col('#8f9394'), RED = col('#c23a30'), BLUE = col('#23548f'), COAL = col('#2d3033'), SLATE = col('#2b3034'), GREEN = col('#8fbfa0'), IRON = col('#24282a'), SLAT = cols('#5d4a39', '#69543f', '#524131'), BIN = col('#3b3e40'), LID = col('#5a5e60'), HOOP = col('#a9b0b4'), LOCKER = cols('#8a4a33', '#7f4330', '#955239'), PLATE = col('#e9e6dc'), POLE = col('#eceeec'), FLAG = cols('#b4d4b0', '#bfdcbb'), BUSH = cols('#3f6430', '#4b7238', '#375a2a');
 
 export function* edges({ C, S, piece, leafy, brick, beam, round }) {
   const Y = (x, z) => C.floor(x, z);
@@ -14,7 +14,10 @@ export function* edges({ C, S, piece, leafy, brick, beam, round }) {
     const A = [p[0], Y(...p), p[1]], B = [q[0], Y(...q), q[1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [-(q[1] - p[1]) / l, 0, (q[0] - p[0]) / l], at = (t, h) => A.map((v, i) => v + (B[i] - v) * t + (i === 1 ? h : 0));
     for (const h of [0.15, 0.98]) beam(at(0, h), at(1, h), 0.03, 0.045, IRON);
     S.box(p[0], A[1] - 0.1, p[1], 0.06, 1.3, 0.06, IRON);
-    for (let k = 1; k < 13; k++) { const t = k / 13, e = 0.011 / l; for (const f of [1, -1]) piece(S, [at(t - e, 0.05), at(t + e, 0.05), at(t + e, 1.14), at(t - e, 1.14)], n.map(v => v * f), IRON); }
+    const e = 0.011 / l, bar = q => { for (const f of [1, -1]) piece(S, q, n.map(v => v * f), IRON); };
+    for (let k = 1; k < 13; k++) { const t = k / 13; bar([at(t - e, 0.05), at(t + e, 0.05), at(t + e, 1.08), at(t - e, 1.08)]); }
+    // the bars join in pairs at the top, in round bows
+    for (let k = 1; k < 13; k += 2) { const t = k / 13, w = 1 / 26, o = [[t, 1.08], [t + w * 0.35, 1.145], [t + w, 1.17], [t + w * 1.65, 1.145], [t + 2 * w, 1.08]]; for (let j = 0; j < 4; j++) bar([at(...o[j]), at(...o[j + 1]), at(o[j + 1][0], o[j + 1][1] + 0.022), at(o[j][0], o[j][1] + 0.022)]); }
   }
   yield;
 
@@ -27,6 +30,20 @@ export function* edges({ C, S, piece, leafy, brick, beam, round }) {
   }
   yield;
 
+  // ---- bare earth under the big trees
+  worn(C).forEach(([x, z, r], i) => {
+    const P = k => { const g = (k / 11) * 6.2832, q = r * (0.72 + mix(i * 13 + (k % 11) * 7, 9) / 32), X = x + Math.cos(g) * q, Z = z + Math.sin(g) * q; return [X, Y(X, Z) + 0.03, Z]; };
+    for (let k = 0; k < 11; k++) S.tri([x, Y(x, z) + 0.05, z], P(k + 1), P(k), EARTH[i % 3]);
+  });
+  // ---- short round posts by Ditchling Road, with a red band
+  for (const [x, z] of STUBS) round(x, Y(x, z) - 0.1, z, 0.95, 0.09, 0.09, POST, 8), round(x, Y(x, z) + 0.83, z, 0.09, 0.1, 0.1, RED, 8);
+  // ---- the big bins on wheels at the corner of Union Road
+  BIG_BINS.forEach(([x, z], i) => {
+    const y = Y(x, z), d = [0.984, 0.18], P = (u, v, h) => [x + d[0] * u - d[1] * v, y + h, z + d[1] * u + d[0] * v], c = i === 1 ? COAL : BLUE, low = [[-0.85, -0.42], [0.85, -0.42], [0.85, 0.42], [-0.85, 0.42]], N = [[d[1], -d[0]], [d[0], d[1]], [-d[1], d[0]], [-d[0], -d[1]]];
+    for (let k = 0; k < 4; k++) { const [a, b] = [low[k], low[(k + 1) % 4]]; piece(S, [P(...a, 0.16), P(...b, 0.16), P(b[0] * 1.08, b[1] * 1.2, 1.18), P(a[0] * 1.08, a[1] * 1.2, 1.18)], [N[k][0], 0, N[k][1]], c, k % 2 ? 0.9 : 1), S.box(...P(a[0] * 0.8, a[1] * 0.7, 0).map((v, j) => (j === 1 ? v - 0.02 : v)), 0.08, 0.2, 0.16, COAL); }
+    piece(S, [P(-0.95, -0.54, 1.18), P(0.95, -0.54, 1.18), P(0.95, 0.54, 1.3), P(-0.95, 0.54, 1.3)], [0, 1, 0], COAL, 1.2);
+    for (const f of [-0.54, 0.54]) beam(P(-0.95, f, f > 0 ? 1.25 : 1.15), P(0.95, f, f > 0 ? 1.25 : 1.15), 0.05, 0.07, COAL);
+  });
   // ---- square bins near the ways in and where paths meet
   for (const [x, z] of BINS) {
     const [s, t] = toST(x, z);
