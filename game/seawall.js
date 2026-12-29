@@ -58,7 +58,7 @@ function sheet() {
       b(x + 8, m, c, y(0.84), 9), b(c, y(0.84), x + P - 8, m, 9), b(x + 8, m, c, y(0.15), 9), b(c, y(0.15), x + P - 8, m, 9), b(c, y(0.15), c, y(0.84), 9), b(x + 6, m, x + P - 6, m, 8);
     }));
     row('white', h => { g.fillStyle = '#fff', g.fillRect(0, 0, W, h); });
-    row('step', h => { g.fillStyle = '#b4aa98', g.fillRect(0, 0, W, h); for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(60,50,40,${rnd() * 0.22})`; g.fillRect(rnd() * W, rnd() * h, 3 + rnd() * 20, 2 + rnd() * 6); } });
+    row('step', h => { g.fillStyle = '#b4aa98', g.fillRect(0, 0, W, h); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(60,50,40,${rnd() * 0.12})`; g.fillRect(rnd() * W, rnd() * h, 1 + rnd() * 5, 1 + rnd() * 3); } });
   });
 }
 
@@ -66,9 +66,11 @@ let mat = null;
 export function shoreMaterial() {
   if (mat) return mat;
   mat = new THREE.MeshLambertMaterial({ map: sheet(), vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide });
+  // lit by the normals that are given, whichever side is seen: a level top is as bright as the ground
+  mat.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'));
   return mat;
 }
-const WHITE = [255, 255, 255], COPE = col('#c9bfa8'), RIB = col('#b9b0a4'), TOP = col('#8b8684'), IRON = col(BLUE), GREEN = col('#2c4a3f'), KERB = col('#a7a196');
+const WHITE = [255, 255, 255], COPE = col('#c9bfa8'), RIB = col('#b9b0a4'), TOP = col('#7d7a77'), IRON = col(BLUE), GREEN = col('#2c4a3f'), KERB = col('#a7a196');
 // v of a height in metres in one row, counted from its foot
 const V = (k, m) => 1 - (ROWS[k][0] + ROWS[k][1] * (1 - m / ROWS[k][2])) / H;
 
@@ -143,7 +145,7 @@ export function seawall(C, x0, z0, P, size = 256) {
           const lie = Math.max(y(t0), y(t1)), e = rise > 0 ? [a, d] : [c, b], low = Math.min(y(t0), y(t1));
           plain([[a[0], lie, a[1]], [b[0], lie, b[1]], [c[0], lie, c[1]], [d[0], lie, d[1]]], [0, 1, 0], WHITE, 1, 'step');
           plain([[e[0][0], low, e[0][1]], [e[1][0], low, e[1][1]], [e[1][0], lie, e[1][1]], [e[0][0], lie, e[0][1]]], [-g.dx * Math.sign(rise), 0, -g.dz * Math.sign(rise)], WHITE, 0.62, 'step');
-        } else plain([[a[0], y(t0) + 0.03, a[1]], [b[0], y(t1) + 0.03, b[1]], [c[0], y(t1) + 0.03, c[1]], [d[0], y(t0) + 0.03, d[1]]], [0, 1, 0], w.kind === 'ramp' ? TOP : WHITE, 1, 'step');
+        } else plain([[a[0], y(t0) + 0.03, a[1]], [b[0], y(t1) + 0.03, b[1]], [c[0], y(t1) + 0.03, c[1]], [d[0], y(t0) + 0.03, d[1]]], [0, 1, 0], w.kind === 'ramp' ? TOP : WHITE, 1, w.kind === 'ramp' ? 'white' : 'step');
       }
       // landings at the corners
       if (!last && here(g.b[0], g.b[1])) { const q = w.seg[i + 1]; if (g.dx * q.dx + g.dz * q.dz < 0.9) plain([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [g.b[0] + g.dx * h * u + N[0] * h * v, g.b[2] + 0.035, g.b[1] + g.dz * h * u + N[1] * h * v]), [0, 1, 0], WHITE, 1, 'step'); }

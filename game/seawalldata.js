@@ -163,7 +163,7 @@ export class Shore {
   // what is underfoot: 1 paving, 4 pebbles, or what the map says
   kind(x, z, k) {
     const q = this.near(x, z);
-    if (q && k === 2 && q.w.name === 'kings' && q.side < 0 && x > 620 && x < 705) k = 1; // paving, though the map has a park here
+    if (q && k === 2 && q.w.name === 'kings' && q.side < 0 && x > 580 && x < 705) k = 1; // paving, though the map has a park here
     if (!q || k === 2 || k === 3) return k;
     const e = q.w.edge[q.i] + (q.w.edge[q.i + 1] - q.w.edge[q.i]) * q.t;
     if (q.side > 0) return q.d < q.w.du[q.i] + REACH ? 1 : k;
