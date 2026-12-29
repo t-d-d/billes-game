@@ -15,6 +15,7 @@ import { laneBricks } from './lanesground.js';
 import { laneStreet } from './lanesstreet.js';
 import { kempStreet } from './kempstreet.js';
 import { northRoad, walled } from './northroad.js';
+import { northLaineStreet } from './northlainestreet.js';
 import { parkEdge } from './parkedge.js';
 import { queensRoads } from './queensroads.js';
 import { queensEdge } from './queensedge.js';
@@ -316,6 +317,7 @@ export class City {
     prestonStreet(this);
     kempStreet(this);
     laneStreet(this);
+    northLaineStreet(this);
     this.lampChunks = bins(CHUNK);
     for (let i = 0; i < this.lamps.length; i += 2) this.lampChunks.add(i, this.lamps[i] * u, this.lamps[i + 1] * u, this.lamps[i] * u, this.lamps[i + 1] * u);
     this.lampChunks.done();

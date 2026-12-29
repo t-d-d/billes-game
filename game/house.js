@@ -169,13 +169,13 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
         const P = (t, o, y) => [a[0] + d[0] * t + n[0] * o, y, a[1] + d[1] * t + n[1] * o];
         S.quad(P(l, 0.14, top - 0.1), P(0, 0.14, top - 0.1), P(0, 0.14, top + 0.02), P(l, 0.14, top + 0.02), c), S.quad(P(l, 0, top - 0.12), P(0, 0, top - 0.12), P(0, 0.14, top - 0.1), P(l, 0.14, top - 0.1), c, 0.6);
       }
-      if (mix(b * 11 + i, 7) === 0 && !flat && !(own?.swept === 21 && floors === 1)) { // a dish that looks up to the south
+      if (mix(b * 11 + i, 7) === 0 && !flat && own?.swept !== 21) { // a dish that looks up to the south
         const t = at < 1 ? 0.75 : l - 0.75, y = top - 0.75, m = [a[0] + d[0] * t + n[0] * 0.32, y, a[1] + d[1] * t + n[1] * 0.32], R = 0.3, A = [n[0] * 0.8 + d[0] * 0.5, n[1] * 0.8 + d[1] * 0.5], ring = q => { const u = Math.cos(q * 0.7854) * R, v = Math.sin(q * 0.7854) * R; return [m[0] - A[1] * u - A[0] * v * 0.35, m[1] + v, m[2] + A[0] * u - A[1] * v * 0.35]; };
         for (let q = 0; q < 8; q++) S.tri(ring(q + 1), ring(q), m, DISH), S.tri(ring(q), ring(q + 1), m, DISH, 0.6);
         strip(S, [m[0] - n[0] * 0.32, y - 0.1, m[2] - n[1] * 0.32], m, [0, 0.05, 0], STEEL);
         strip(S, [m[0], y - 0.2, m[2]], [m[0] + A[0] * 0.3, y + 0.02, m[2] + A[1] * 0.3], [0, 0.03, 0], STEEL);
       }
-      if (faces && shop && mix(b * 17, 3) === 0) S.box(a[0] + d[0] * l * 0.8 + n[0] * 0.06, base + high * 1.32, a[1] + d[1] * l * 0.8 + n[1] * 0.06, 0.26, 0.34, 0.26, ALARM[mix(b, 4)]);
+      if (faces && shop && own?.swept !== 21 && mix(b * 17, 3) === 0) S.box(a[0] + d[0] * l * 0.8 + n[0] * 0.06, base + high * 1.32, a[1] + d[1] * l * 0.8 + n[1] * 0.06, 0.26, 0.34, 0.26, ALARM[mix(b, 4)]);
     }
     if (!faces || l < (O ? 2.5 : 3)) continue;
     if (store) {

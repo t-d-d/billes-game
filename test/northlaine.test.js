@@ -5,7 +5,7 @@ import { City, unpack } from '../game/city.js';
 import { LAINE, SWEPT } from '../game/northlaine.js';
 
 const C = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))]))), u = 1 / C.unit, mine = [...C.own].filter(q => q[1].swept === SWEPT);
-const STREETS = ['Kensington Gardens', 'Sydney Street', 'Gardner Street', 'Bond Street'];
+const STREETS = ['Kensington Gardens', 'Sydney Street', 'Gardner Street', 'Bond Street', 'Gloucester Road', 'Kensington Street', 'Upper Gardner Street', 'Regent Street', 'Jubilee Street', 'Orange Row', 'Jew Street', 'Church Street', 'Tichborne Street'];
 
 test('every front of the North Laine is on the map, once', () => {
   assert.deepEqual(C.laineLeft.map(f => f.slice(0, 2)), []);
@@ -40,4 +40,18 @@ test('the shopping streets of the North Laine can be ridden and driven from end 
     }
   }
   assert.deepEqual([...seen].sort(), [...STREETS].sort());
+});
+
+test('what stands in the North Laine streets stands beside the way, not in it', () => {
+  const N = {};
+  for (const q of C.laine.at) {
+    N[q.sort] = (N[q.sort] ?? 0) + 1;
+    if (q.sort === 'shut') continue;
+    if (q.sort === 'bunting') { assert.ok(q.a + q.b > 4 && q.a + q.b < 16, `a line of ${q.a + q.b}`); continue; }
+    assert.ok(!C.indoors(q.x, q.z), `${q.sort} at ${[q.x, q.z].map(Math.round)} is in a house`);
+    if (q.sort === 'gaslamp') assert.ok(C.raise(q.x, q.z) > 0.08, `a lamp in the road at ${[q.x, q.z].map(Math.round)}`);
+  }
+  assert.ok(N.gaslamp > 35 && N.bunting > 8 && N.hoop > 15 && N.ringed > 4 && N.pillar === 1 && N.shut === 2, JSON.stringify(N));
+  // red brick from wall to wall in Kensington Gardens
+  assert.ok([...C.laine.brick].some(r => C.names[C.roadName[r]] === 'Kensington Gardens'));
 });

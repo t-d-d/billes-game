@@ -22,6 +22,16 @@ const DRAW = {
 };
 const SIZE = { flowers: [0.34, 1], daisies: [0.34, 1.1], leaves: [0.5, 0.75], fronds: [0.55, 1.05], hearts: [0.36, 1.3], spots: [0.62, 1.3], dots: [0.3, 0.95], rings: [0.55, 1.9], robots: [0.5, 1.25], sticks: [0.42, 0.75], clouds: [0.55, 1.6] };
 export const NORTHART = {
+  // a trough of flowers on the wall, with leaves hanging over it
+  trough(p, f0, f1, y) {
+    const t0 = f0 * p.l, t1 = f1 * p.l, n = Math.max(3, Math.round((t1 - t0) / 0.17));
+    p.block(t0, t1, p.base + y, p.base + y + 0.16, 0.24, C('#4a3a2e'));
+    for (let i = 0; i < n; i++) {
+      const id = mix(p.seed + i * 5, 23), t = t0 + ((t1 - t0) * (i + 0.5)) / n, h = p.base + y + 0.2 + (id % 5) * 0.03;
+      dot(p, t, h, 0.17, 0.255 + (i % 3) * 0.012, id % 2 ? '#4f7f3a' : '#3f6a30', 7), dot(p, t + 0.05, h - 0.17 - (id % 3) * 0.05, 0.1, 0.262 + (i % 3) * 0.01, '#5a8f44', 6);
+      if (id % 3) dot(p, t, h + 0.06, 0.065, 0.3, ['#e87aa8', '#f3f1ea', '#d8404a', '#f0c850'][id % 4], 6);
+    }
+  },
   // a pattern over part of a wall, from y0 to y1, leaving out the windows, which are at shut
   mural(p, y0, y1, kind, X, shut = [], from = 0, to = 1) {
     const L = (to - from) * p.l, t0 = from * p.l, B = p.base, free = (a, b) => !shut.some(([u, v]) => a < v * p.l && b > u * p.l);

@@ -53,6 +53,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/hotels.js`, `game/hoteldata.js` | The five biggest buildings there, drawn by hand: the Metropole, the Grand, the Brighton Centre, the Odeon and the Leonardo hotel |
 | `game/arches.js`, `game/archesdata.js` | The shops, bars and doors in the face of the sea wall between the i360 and the pier, the boats and parasols in front, and Shelter Hall |
 | `game/northlaine.js` | The fronts of the North Laine's shopping streets, one by one, with the other sides of the corner shops; `game/northlaineart.js` paints the patterns on their walls |
+| `game/northlainestreet.js`, `game/northlainedraw.js` | What stands in the North Laine's streets, and which of them are paved with brick: gas lamps, bunting, bollards, benches and cycle stands, and how they are drawn |
 | `game/frontage.js` | What such a front may have besides windows and doors: ledges, wide windows, arches, gables, words and paintings |
 | `game/parkroads.js` | The fronts round Preston Park: Preston Park Avenue, Stanford Avenue, Preston Drove and the west side of Preston Road, one by one |
 | `game/sussexsquare.js` | The 163 fronts of Sussex Square, Eastern Road beside it and the mews and small streets behind the Kemp Town terraces, one by one |

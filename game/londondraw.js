@@ -3,6 +3,7 @@ import { col } from './paint.js';
 import { DRAW } from './prestondraw.js';
 import { FRESH } from './freshdraw.js';
 import { LANEDRAW } from './lanesdraw.js';
+import { LAINEDRAW } from './northlainedraw.js';
 
 const GREY = col('#7f868a'), DARK = col('#1d1f22'), GLASS = col('#9fb2b8'), BULB = col('#f1f1ea'), TEAL = col('#2f8f98'), SEAT = col('#a02c2c'), WHITE = col('#dcdad2'), CREAM = col('#d3bd80'), TACTILE = col('#a5524a'), POSTER = col('#4a6fa5'), FLINT = col('#77766f'), STONE = col('#cfc6b0'), BRICK = col('#80544a'), LEAF = col('#3f5f2e'), LEAF2 = col('#476a33');
 export const RED = col('#c8323c');
@@ -10,7 +11,7 @@ export const RED = col('#c8323c');
 const TYPE = { A: [[0, 0, 0.48, 1, 0.95, 0], [0.2, 0.36, 0.76, 0.36]], L: [[0, 1, 0, 0, 0.9, 0]], W: [[0, 1, 0.25, 0, 0.5, 0.75, 0.75, 0, 1, 1]], N: [[0, 0, 0, 1, 0.95, 0, 0.95, 1]], E: [[0.95, 1, 0, 1, 0, 0, 0.95, 0], [0, 0.52, 0.75, 0.52]], R: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.62, 0.75, 0.48, 0, 0.48], [0.45, 0.48, 0.95, 0]], Y: [[0, 1, 0.48, 0.5, 0.95, 1], [0.48, 0.5, 0.48, 0]], B: [[0, 0, 0, 1, 0.7, 1, 0.85, 0.85, 0.85, 0.65, 0.7, 0.52, 0, 0.52], [0.7, 0.52, 0.95, 0.36, 0.95, 0.15, 0.75, 0, 0, 0]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.75, 0, 0.95, 0.2, 0.95, 1]], S: [[0.95, 0.85, 0.75, 1, 0.2, 1, 0, 0.82, 0, 0.65, 0.2, 0.53, 0.75, 0.47, 0.95, 0.35, 0.95, 0.18, 0.75, 0, 0.2, 0, 0, 0.15]], T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], O: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]], P: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.6, 0.75, 0.45, 0, 0.45]], 2: [[0, 0.82, 0.2, 1, 0.75, 1, 0.95, 0.82, 0.95, 0.62, 0, 0, 1, 0]], 0: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]] };
 
 export function drawLondon(C, k, x0, z0, S, R) {
-  for (const q of [...(C.london?.at || []), ...(C.preston?.at || []), ...(C.edge?.at || []), ...(C.queensEdge?.at || []), ...(C.kemp?.at || []), ...(C.fresh?.at || []), ...(C.alleys?.at || [])]) {
+  for (const q of [...(C.london?.at || []), ...(C.preston?.at || []), ...(C.edge?.at || []), ...(C.queensEdge?.at || []), ...(C.kemp?.at || []), ...(C.fresh?.at || []), ...(C.alleys?.at || []), ...(C.laine?.at || [])]) {
     if (C.roadChunks.cell(q.x, q.z) !== k) continue;
     const y = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2, h = y(q.x, q.z), { dx, dz } = q, at = (a, b) => [q.x + dx * a + dz * b, q.z + dz * a - dx * b]; // a: along the road, b: to the left of that
     const quad = (f, c, lift, kind = 3, up1 = kind !== 3, tags = null) => {
@@ -29,6 +30,7 @@ export function drawLondon(C, k, x0, z0, S, R) {
     const P = (a, b, up) => { const [x, z] = at(a, b); return [x - x0, h + up, z - z0]; };
     if (DRAW[q.sort]) DRAW[q.sort](q, { line, bar, P, S });
     else if (LANEDRAW[q.sort]) LANEDRAW[q.sort](q, { bar, P, S });
+    else if (LAINEDRAW[q.sort]) LAINEDRAW[q.sort](q, { bar, P, S });
     else if (FRESH[q.sort]) FRESH[q.sort]({ ...q, at }, { quad, line, word, bar, P, S });
     else if (q.sort === 'lamp') {
       const i = -q.side;

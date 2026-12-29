@@ -159,7 +159,7 @@ class Pen {
   }
 }
 
-const BLOCKS = col('#a3947c'), RUSTY = col('#8d7168'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
+const BLOCKS = col('#a3947c'), RUSTY = col('#8d7168'), REDDISH = col('#a5806f'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
 export const FAR = [260, 420]; // metres from which parts under 10 cm, and those under 20 cm, are left out
 export class World {
   constructor(city, scene) {
@@ -372,13 +372,13 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         if (l < 2 || bricked((a[0] + q[0]) / 2 + x0 + ((q[1] - a[1]) / l) * 1.5, (a[1] + q[1]) / 2 + z0 - ((q[0] - a[0]) / l) * 1.5)) continue;
         const nx = (q[1] - a[1]) / l, nz = -(q[0] - a[0]) / l, r = C.road((a[0] + q[0]) / 2 + x0 + nx, (a[1] + q[1]) / 2 + z0 + nz, 12);
         if (!r || r.d > (look === 'suburb' ? 3.5 : 11) || r.d < 0) continue;
-        const o = Math.min(r.d + 1.2, 11), high = bulges(this.city, a[0] + x0, a[1] + z0, q[0] + x0, q[1] + z0, o, 1, -o / 2, 0.045), m = Math.ceil(l / (high ? 1.5 : 8)), n = Math.max(1, Math.round(l / m / 0.75)), rows = [[0, 0.7, 1]];
+        const brick = C.laine.brick.has(r.road), o = Math.min(r.d + 1.2, 11), high = bulges(this.city, a[0] + x0, a[1] + z0, q[0] + x0, q[1] + z0, o, 1, -o / 2, 0.045), m = Math.ceil(l / (high ? 1.5 : 8)), n = Math.max(1, Math.round(l / m / 0.75)), rows = [[0, 0.7, 1]];
         for (let i = 0, w = high ? Math.ceil((o - 0.7) / 1.5) : 1; i < w; i++) rows.push([0.7 + ((o - 0.7) * i) / w, 0.7 + ((o - 0.7) * (i + 1)) / w, 0]);
         for (let k = 0; k < m; k++) for (const [e, f, dark] of rows) {
           if (f <= e) continue;
           if (z0 > 400 && [k, k + 1].some(t => { const x = a[0] + ((q[0] - a[0]) * t) / m + x0, z = a[1] + ((q[1] - a[1]) * t) / m + z0; return C.shore.over(x + nx * e, z + nz * e, x + nx * f, z + nz * f) || C.shore.over(x + nx * f, z + nz * f, (a[0] + q[0]) / 2 + x0 + nx * e, (a[1] + q[1]) / 2 + z0 + nz * e); })) continue; // not up the sea wall
-          const at = [[k, e], [k + 1, e], [k + 1, f], [k, f]].map(([t, e], j) => { const x = a[0] + ((q[0] - a[0]) * t) / m + nx * e, z = a[1] + ((q[1] - a[1]) * t) / m + nz * e; return [x, C.base(x + x0, z + z0) + (dark ? lie(C.raise(x + x0, z + z0)) + 0.006 : 0.045), z, dark && j < 2 ? 0.55 : 1, [APRON, 128 + e * 8, 0, j === 1 || j === 2 ? n : 0]]; });
-          for (const j of [0, 1, 2, 0, 2, 3]) { const v = at[j]; (R.tag = v[4]), R.v(v[0], v[1], v[2], 0, 1, 0, PAVE, v[3], (v[0] + x0) / 6, (v[2] + z0) / 6); }
+          const at = [[k, e], [k + 1, e], [k + 1, f], [k, f]].map(([t, e], j) => { const x = a[0] + ((q[0] - a[0]) * t) / m + nx * e, z = a[1] + ((q[1] - a[1]) * t) / m + nz * e; return [x, C.base(x + x0, z + z0) + (dark ? lie(C.raise(x + x0, z + z0)) + 0.006 : 0.045), z, dark && j < 2 ? 0.55 : 1, [brick ? BRICKS : APRON, 128 + e * 8, 0, j === 1 || j === 2 ? n : 0]]; });
+          for (const j of [0, 1, 2, 0, 2, 3]) { const v = at[j]; (R.tag = v[4]), R.v(v[0], v[1], v[2], 0, 1, 0, brick ? REDDISH : PAVE, v[3], (v[0] + x0) / 6, (v[2] + z0) / 6); }
         }
       }
     };
@@ -476,9 +476,9 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       if (C.rail?.shut.has(i) || C.parkland.gone.has(C.roadOf[i])) continue; // a path that would run over the rails
       const r = C.roadOf[i], kind = C.roadKind[r] & 31, one = C.roadKind[r] & 32, w = C.roadWide[r] / 10, first = i === C.roadAt[r], last = i + 2 === C.roadAt[r + 1];
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.path(r) ? 4 : 8)));
-      const car = kind < C.drive, walk = C.walks[r], grit = C.pavGarden.paths.has(r), brick = C.bricks.red.has(r) ? REDS : C.bricks.brown.has(r) ? BROWNS : null, tarred = C.bricks.tar.has(r), color = brick ? brick : tarred ? ASPHALT : grit ? GRITTY : C.parkland.looks.has(r) ? PRESTON[C.parkland.looks.get(r)] : C.sandy.has(r) ? BUFF : car ? (kind === 7 ? PAVE : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
-        lift = brick ? (brick === BROWNS ? 0.19 : 0.14) + mix(r, 8) * 0.0003 : car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = brick ? BRICKS : tarred ? LANES : car && !grit ? (kind === 7 ? PLAIN : LANES) : TRACK;
-      stone = r === C.crescent.road ? BLOCKS : C.queens.red.has(r) ? RUSTY : PAVE;
+      const car = kind < C.drive, walk = C.walks[r], grit = C.pavGarden.paths.has(r), brick = C.bricks.red.has(r) ? REDS : C.bricks.brown.has(r) ? BROWNS : null, tarred = C.bricks.tar.has(r), color = brick ? brick : tarred ? ASPHALT : grit ? GRITTY : C.parkland.looks.has(r) ? PRESTON[C.parkland.looks.get(r)] : C.sandy.has(r) ? BUFF : car ? (kind === 7 ? (C.laine.brick.has(r) ? REDDISH : PAVE) : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
+        lift = brick ? (brick === BROWNS ? 0.19 : 0.14) + mix(r, 8) * 0.0003 : car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = brick ? BRICKS : tarred ? LANES : car && !grit ? (kind === 7 ? (C.laine.brick.has(r) ? BRICKS : PLAIN) : LANES) : TRACK;
+      stone = r === C.crescent.road ? BLOCKS : C.queens.red.has(r) || C.laine.red.has(r) ? RUSTY : PAVE;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
