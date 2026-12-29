@@ -57,6 +57,9 @@ King's Road and Grand Junction Road, from the i360 to the pier, one by one: 34 b
 | `game/frontage.js` | What such a front may have besides windows and doors: ledges, wide windows, arches, gables, words and paintings |
 | `game/parkroads.js` | The fronts round Preston Park: Preston Park Avenue, Stanford Avenue, Preston Drove and the west side of Preston Road, one by one |
 | `game/parkedge.js`, `game/parkedgedraw.js` | The front walls of those houses, the park's own edge with its ways in, and what stands on those roads and is painted on them: where it is, and how it is drawn |
+| `game/prestonmap.js` | Preston Park and the Rockery from OpenStreetMap: outlines, courts, beds, fences, gates |
+| `game/prestondata.js` | The same park to ride on: the banked track, the grass steps and their stair, the rocks, what is solid, and what stands where |
+| `game/prestonkit.js`, `game/prestonhouses.js`, `game/prestonpark.js` | Draw the park: the painted pictures, the buildings (Manor, church, clock tower, Rotunda, grandstand and more), and everything round them |
 | `game/londonstreet.js`, `game/londondraw.js` | What stands on London Road and is painted on it: where the lamps, shelters, cycle stands and crossings are, and how they are drawn |
 | `game/prestonroad.js` | The fronts of Preston Road from Preston Circus to the park, one by one: 100 buildings, their shops, garden walls and steps, and the tall flats behind the circus |
 | `game/prestonstreet.js`, `game/prestondraw.js` | What stands on Preston Road and is painted on it: red and yellow lines, parking bays with cars, lamps, bollards, planters and hire bicycles, and how they are drawn |
@@ -125,6 +128,8 @@ The trees that the council looks after are real: about 22,000 of them along the 
 The bus routes, their numbers, where they go and most of their stops are real, from OpenStreetMap as it was on 21 December 2026. Numbers that the main operator no longer listed on 27 December 2026 are left out, and so are night buses. Routes 20, 37, 47, 52 and 79 and most school buses are missing, because OpenStreetMap does not have them. How often each bus comes, how long it waits and the colours are made up. Nothing is live.
 
 Cycle lanes and paths are real: which roads have a lane and on which side, and which paths bicycles share with people. A path can be up to 5.5 m from its real place, because some of our roads are wider than the real ones, and its corners are rounded. Where it goes over a road it has white squares, whether or not the real one has.
+
+Preston Park is made by hand, with the Manor, the old church, the clock tower, the Rotunda, the velodrome and the Rockery. The paths, courts, greens, fences and most trees are where OpenStreetMap or the council has them. The heights of the buildings are judged by eye from photographs, and which plant grows where is a guess. The map's ground is too coarse to show the Rockery's hill, its waterfall and its two stairs, so those stand about where they do in the photographs. How steep the velodrome's bends are is a guess, and the grass steps beside it are lower than the real ones. The wooden posts stand further apart than they do, so that the car fits between them. 26 trees that stood on a path or a building are left out, and 87 are moved a little.
 
 The Royal Pavilion is made by hand from photographs. Its domes, tent roofs and minarets stand to about a metre of where they do in reality, and its lawn front is close to the real one. The roofs, the chimneys and the south end are simpler than the real ones.
 

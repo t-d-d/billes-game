@@ -19,6 +19,7 @@ import { estate, estateWalls } from './estatedata.js';
 import { hotels } from './hoteldata.js';
 import { arches } from './archesdata.js';
 import { pavGarden, pavGardenWalls } from './pavgardendata.js';
+import { preston, prestonWalls } from './prestondata.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
@@ -174,6 +175,7 @@ export class City {
     estate(this);
     hotels(this);
     pavGarden(this);
+    preston(this);
     station(this);
     pierMap(this);
     this.shore = LEVELS.hove ? new Shore(this) : null; // the sea wall, with a level above and a level below. Only the tool that measures it does without
@@ -263,6 +265,7 @@ export class City {
     fences(this);
     estateWalls(this);
     pavGardenWalls(this);
+    prestonWalls(this);
     fronts(this);
     pierWalls(this);
     if (this.shore) shoreLines(this), arches(this);
@@ -461,7 +464,7 @@ export class City {
   // on the tar of a real road, a little in from its edge: ways for people on foot that cross it are not drawn there
   crossed(x, z) { for (const i of this.kerbBins.in(this.kerbBins.cell(x, z))) if ((this.roadKind[this.roadOf[i]] & 31) < 7 && this.beside(i, x, z) < -0.35) return true; return false; }
   // road that is not on the map
-  tarred(x, z) { return this.added(x, z) < 0; }
+  tarred(x, z) { return this.added(x, z) < 0 || this.parkland.track(x, z); }
   // how far a spot is outside it, or 9 where there is none near
   added(x, z) { return Math.min(inCorner(x, z) ? offTar(x, z) : 9, this.crescent.bay(x, z), -this.station.edge(x, z)); }
   car(r) {
@@ -517,6 +520,7 @@ export class City {
       if (y !== null) return y;
     }
     let f = this.floor(x, z) + this.bridge(x, z);
+    f += this.parkland.rise(x, z, f);
     if (this.rail && !this.station.inside(x, z)) f = this.rail.stand(x, z, f, from);
     if (z > 600 && this.shore && from < 1e9) f = this.shore.stand(x, z, f, from);
     return from > this.pierHigh - 1.5 && this.onPier(x, z) ? Math.max(f, this.pierHigh) : f;
@@ -562,6 +566,7 @@ export class City {
       if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);
     }
     if (z > 600) this.shore?.solid(x, z, r, hit, y);
+    this.parkland.solid(x, z, r, hit, y);
     if (this.station.near(x, z, 3)) for (const [ax, az, bx, bz, w] of this.station.walls) {
       const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), nx = x - ax - dx * t, nz = z - az - dz * t, d = Math.hypot(nx, nz);
       if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);

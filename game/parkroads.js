@@ -69,7 +69,7 @@ export const ROUND = [
   [872.1, -1479.1, 176, 7.2, 2, WHITE, 'cd', { gables: [[0.68, 3.4, 2.2, WHITE, 0.45, WHITE]], bays: WHITE, roof: TILE }], [878.2, -1479.8, 178, 7.2, 2, BRICK, 'cd', { gables: [[0.68, 3.4, 2.2, WHITE, 0.45, RUST]], bays: WHITE, roof: TILE }],
   [883.2, -1479.8, 178, 7.2, 2, BRICK, 'dc', { gables: [[0.32, 3.4, 2.2, WHITE, 0.45, RUST]], bays: WHITE, roof: TILE }], [889.3, -1480.3, 176, 7.2, 2, BRICK, 'cd', { gables: [[0.68, 3.4, 2.2, WHITE, 0.45, RUST]], bays: WHITE, roof: TILE }],
   // on the park's side of Preston Drove: flats, a garage made into a little office, and the brick hall behind the flint wall
-  [861.4, -1444.2, 344, 12.4, 4, '#8a5340', w(3), { look: 'flats', flat: 1 }], [850.9, -1439.4, 345, 2.7, 1, WHITE, '', { gables: [[0.5, 4.4, 2, WHITE, 0.15]], slabs: [[0.32, 0.68, 0, 2.6, 0.06, '#2f6f66']], roof: TILE }], [601.2, -1395.4, 304, 4.6, 1, BRICK, '', { roof: SLATE }],
+  [861.4, -1444.2, 344, 12.4, 4, '#8a5340', w(3), { look: 'flats', flat: 1 }], [850.9, -1439.4, 345, 2.7, 1, WHITE, '', { gables: [[0.5, 4.4, 2, WHITE, 0.15]], slabs: [[0.32, 0.68, 0, 2.6, 0.06, '#2f6f66']], roof: TILE }],
   // Preston Road, the side that looks at the park, going north
   [863.8, -628.0, 39, 15, 5, '#8c3a34', w(20), { look: 'flats', flat: 1, bands: 5 }], [810.4, -656.2, 41, 14, 5, '#6b4f3f', '', { look: 'flats', ribbon: 1, calm: 1, flat: 1, bands: 5 }],
   [791.7, -678.1, 41, 9, 3, '#6f4f3e', 'wwwdwww', { attic: 2.4, roof: SLATE, bands: 3, porch: 1 }], [762.9, -708.4, 39, 20.2, 7, '#b9b3a6', w(9), { look: 'flats', flat: 1, bands: 7 }],
