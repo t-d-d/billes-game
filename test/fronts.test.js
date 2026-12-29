@@ -30,7 +30,7 @@ test('a front stands at its own house', () => {
 
 test('doors, windows and bays fit on the front, and do not stand in each other', () => {
   for (const [b, o] of city.own) {
-    if (!o.swept) continue;
+    if (!o.swept || o.main !== undefined) continue; // those of steinefronts.js have their own test
     const f = front(city, b), shop = !!(city.buildLook[b] & 32);
     assert.ok(o.high / o.floors > 2.2 && o.high / o.floors < 3.7, `${b}`);
     for (const long of [4.4, 5, 6, 9]) {

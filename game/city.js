@@ -1,6 +1,8 @@
 // The map: opens data/city.bin and answers questions about it. How high is the ground here? What street is this? Is there a wall?
 import { SCREEN, behind, facing, flint } from './facing.js';
 import { fronts } from './fronts.js';
+import { steine } from './steinedata.js';
+import { steineFronts } from './steinefronts.js';
 import { byHand, crescent, fences } from './crescentdata.js';
 import { garden, gate, isPavilion } from './paviliondata.js';
 import { edgePosts } from './edgedata.js';
@@ -225,7 +227,9 @@ export class City {
     for (const q of RAILS) for (let i = 0; i + 1 < q.length; i++) this.barriers.push([...doorway(...q[i]), ...doorway(...q[i + 1]), 0.05]);
     pub(this);
     church(this);
+    steine(this);
     facing(this);
+    steineFronts(this);
     fences(this);
     fronts(this);
     pierWalls(this);

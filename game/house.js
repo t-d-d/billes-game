@@ -71,6 +71,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
   const faced = i => { const q = p[(i + 1) % N], v = x > 1640 || z > 200 ? [-0.79, -0.61] : [0.99, -0.1]; return own.swept || ((q[1] - p[i][1]) * v[0] - (q[0] - p[i][0]) * v[1]) / (L[i] || 1) > 0.5; };
   let main = -1;
   for (let i = 0; i < N; i++) if (side[i] === 1 && (!own || faced(i)) && (main < 0 || L[i] > L[main])) main = i;
+  if (own?.main !== undefined) main = own.main;
   // a front that a sweep has read stands on its own bit of pavement, however far the ground falls away behind it
   const foot = own?.swept && main >= 0 ? Math.min(ground[main], ground[(main + 1) % N]) - 0.05 : null, base = foot ?? lo - 0.2, top = foot !== null ? base + own.high : Math.max(lo + tall, hi + (look === 'hut' ? 1.7 : shop ? 3.4 : 1.8));
   const each = FLOOR[look] || 2.95, floors = own ? own.floors : Math.max(1, Math.round((top - base) / each)), high = (top - base) / floors;
@@ -242,7 +243,7 @@ const kept = new Map(), paintOf = h => kept.get(h) ?? (kept.set(h, col(h)), kept
 // a front worked out from photographs (facing.js): bays, doors, balconies and bands just where they are
 function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors, color, front, seed, main, level, first }) {
   const ONE = own.swept && !/^#(96523f|a58a6a)$/.test(own.color) ? PAINTED : SINGLE;
-  const at = (t, o = 0) => [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o], P = (t, o, y) => { const v = at(t, o); return [v[0], y, v[1]]; };
+  const skin = paintOf(own.bay ?? own.color), at = (t, o = 0) => [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o], P = (t, o, y) => { const v = at(t, o); return [v[0], y, v[1]]; };
   const Y = s => (first ? (s < 1 ? base : first + ((top - first) * (s - 1)) / Math.max(1, floors - 1)) : base + high * s), slab = (t0, t1, y, h, o, c) => shelf(S, a, d, n, t0, t1, y, h, o, c);
   for (const [s, c, h, o] of own.bands || []) slab(0, l, Y(s), h, o, paintOf(c));
   if (own.ribbon && l > 4) for (let s = first ? 1 : 0, m = Math.max(1, Math.round(l / 3.8)); s < floors; s++) {
@@ -251,7 +252,7 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
     for (let k = 0; k < m; k++) {
       const t0 = (l * k) / m + 0.14, t1 = (l * (k + 1)) / m - 0.14, id = mix(b + s * 7 + k * 13, 9);
       for (let j = 0; j < 3; j++) { const u = t0 + ((t1 - t0) * j) / 3, v = t0 + ((t1 - t0) * (j + 1)) / 3; S.quad(P(v - 0.04, 0.03, y0), P(u + 0.04, 0.03, y0), P(u + 0.04, 0.03, y1), P(v - 0.04, 0.03, y1), PANE, 1 + mix(id + j, 4) * 0.35); }
-      if (id < 4) S.quad(P(t0 + 1.3, 0.04, Y(s) - 0.1), P(t0, 0.04, Y(s) - 0.1), P(t0, 0.04, y0 - 0.06), P(t0 + 1.3, 0.04, y0 - 0.06), PANELS[id]);
+      if (id < 4 && !own.calm) S.quad(P(t0 + 1.3, 0.04, Y(s) - 0.1), P(t0, 0.04, Y(s) - 0.1), P(t0, 0.04, y0 - 0.06), P(t0 + 1.3, 0.04, y0 - 0.06), PANELS[id]);
     }
     for (let k = 0; k <= m; k++) { const t = Math.min(l - 0.14, Math.max(0.14, (l * k) / m)); slab(t - 0.14, t + 0.14, Y(s), high, 0.16, color); }
   }
@@ -264,11 +265,11 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
   for (const [f, s0, s1, round, wide] of own.bays || []) {
     const w = wide ?? Math.min(2.5, l * 0.56), m = Math.max(w / 2 + 0.1, Math.min(l - w / 2 - 0.1, f * l)), y0 = Y(s0), y1 = Y(s1) - 0.08, out = round ? w * 0.28 : 0.75, pt = (round ? [[0, 0], [0.2, 0.7], [0.5, 1], [0.8, 0.7], [1, 0]] : [[0, 0], [0.22, 1], [0.78, 1], [1, 0]]).map(([t, o]) => at(m - w / 2 + w * t, o * out));
     W.tag = [...(round ? CELL.bow : CELL.bay), seed, ONE];
-    for (let j = 0; j + 1 < pt.length; j++) { const slim = !round && j !== 1; face(W, ...pt[j], ...pt[j + 1], y0, y1, slim ? 0.2 : 0, slim ? 0.8 : 1, s0, s1, color); }
+    for (let j = 0; j + 1 < pt.length; j++) { const slim = !round && j !== 1; face(W, ...pt[j], ...pt[j + 1], y0, y1, slim ? 0.2 : 0, slim ? 0.8 : 1, s0, s1, skin); }
     if (!round) bayRoof(W, S, at(m), d, n, w, out, y1, true, 0.5, LEAD, seed);
     else for (let j = 0; j + 1 < pt.length; j++) {
       const g = v => [v[0] + n[0] * 0.1, v[1] + n[1] * 0.1], [u, v] = [g(pt[j]), g(pt[j + 1])], Q = (v, y) => [v[0], y, v[1]];
-      S.quad(Q(v, y1 - 0.08), Q(u, y1 - 0.08), Q(u, y1 + 0.16), Q(v, y1 + 0.16), color), S.tri(Q(v, y1 + 0.16), Q(u, y1 + 0.16), P(m, 0, y1 + 0.18), LEAD);
+      S.quad(Q(v, y1 - 0.08), Q(u, y1 - 0.08), Q(u, y1 + 0.16), Q(v, y1 + 0.16), skin), S.tri(Q(v, y1 + 0.16), Q(u, y1 + 0.16), P(m, 0, y1 + 0.18), LEAD);
     }
     if (s0) slab(m - w / 2, m + w / 2, y0 - 0.1, 0.12, out * 0.75, TRIM);
   }
@@ -279,7 +280,7 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
     for (const o of [-0.07, 0.07]) S.quad(P(t + o + 0.025, 0.104, y + 0.35), P(t + o - 0.025, 0.104, y + 0.35), P(t + o - 0.025, 0.104, y1 - 0.12), P(t + o + 0.025, 0.104, y1 - 0.12), pale, 0.62);
     for (const s of [-1, 1]) for (const [r, o, k] of [[0.17, 0.13, 1], [0.1, 0.17, 0.72]]) for (let j = 0; j < 8; j++) { const g = i => P(t + s * 0.14 + Math.cos(i * 0.7854) * r, o, y1 + 0.18 + Math.sin(i * 0.7854) * r); S.tri(g(j + 1), g(j), P(t + s * 0.14, o + 0.03, y1 + 0.18), pale, k); }
   }
-  if (own.quoins) for (const e of [0, 1]) for (let y = base + 0.4, k = 0; y < top - 0.7; y += 0.36, k++) { const w = k % 2 ? 0.24 : 0.42; slab(e ? l - w : 0, e ? l : w, y, 0.31, 0.045, color); }
+  if (own.quoins) for (const e of [0, 1]) for (let y = base + 0.4, k = 0; y < top - 0.7; y += 0.36, k++) { const w = k % 2 ? 0.24 : 0.42; slab(e ? l - w : 0, e ? l : w, y, 0.31, 0.045, paintOf(own.quoin ?? own.color)); }
   // a small balcony at one window
   for (const [f, s, w, o = 0.62, i = 0] of own.rails || []) {
     const t = Math.max(w / 2 + 0.05, Math.min(l - w / 2 - 0.05, f * l)), y = Y(s) + 0.18, q = o > 1 && !i ? [[-w / 2, 0], [-w * 0.36, o * 0.7], [0, o], [w * 0.36, o * 0.7], [w / 2, 0]] : [[-w / 2, i], [-w / 2, o], [w / 2, o], [w / 2, i]];
@@ -309,6 +310,37 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
     const w = own.pediment / 2, h = w * 0.42, m = l / 2, o = 0.3, T = [P(m + w, o, top), P(m - w, o, top), P(m, o, top + h)];
     S.tri(...T, color), slab(m - w - 0.15, m + w + 0.15, top - 0.14, 0.2, o + 0.12, TRIM);
     for (const [u, v] of [[T[1], T[2]], [T[2], T[0]]]) { const back = v => [v[0] - n[0] * 3, v[1], v[2] - n[1] * 3], up = v => [v[0] + n[0] * 0.15, v[1] + 0.14, v[2] + n[1] * 0.15]; S.quad(up(v), up(u), back(up(u)), back(up(v)), LEAD), S.quad(up(v), v, u, up(u), TRIM), S.quad(up(u), u, v, up(v), TRIM); }
+  }
+  if (own.timber) {
+    // black timber on white plaster, with gables that lean out over the street
+    const beam = (t0, y0, t1, y1, w, o) => { const L = Math.hypot(t1 - t0, y1 - y0) || 1, x = ((y1 - y0) / L) * w * 0.5, y = ((t1 - t0) / L) * w * 0.5, q = [P(t1 + x, o, y1 - y), P(t0 + x, o, y0 - y), P(t0 - x, o, y0 + y), P(t1 - x, o, y1 + y)]; S.quad(...(t1 - t0 >= 0 ? q : q.reverse()), OAK); }, y0 = Y(1);
+    const lattice = (t, w, y, h, o) => { slab(t - w / 2 - 0.1, t + w / 2 + 0.1, y - 0.1, h + 0.2, o + 0.05, OAK); for (let k = 0, m = Math.max(2, Math.round(w / 0.55)); k < m; k++) S.quad(P(t - w / 2 + (w * (k + 0.92)) / m, o + 0.06, y), P(t - w / 2 + (w * (k + 0.08)) / m, o + 0.06, y), P(t - w / 2 + (w * (k + 0.08)) / m, o + 0.06, y + h), P(t - w / 2 + (w * (k + 0.92)) / m, o + 0.06, y + h), PANE, 0.8 + mix(k + b, 3) * 0.3); };
+    const rows = floors > 2 ? [1, 2] : [1], wall = (t0, t1, o) => { for (const s of [...rows, floors]) beam(t0, Y(s) + 0.1, t1, Y(s) + 0.1, 0.24, o); for (let k = 0, m = Math.max(2, Math.round((t1 - t0) / 0.75)); k <= m; k++) beam(t0 + ((t1 - t0) * k) / m, y0, t0 + ((t1 - t0) * k) / m, top, 0.15, o); };
+    wall(0.1, l - 0.1, 0.03);
+    for (const [f, w, rise] of own.timber) {
+      const m = Math.max(w / 2, Math.min(l - w / 2, f * l)), o = 0.55, t0 = m - w / 2, t1 = m + w / 2, tip = P(m, o, top + rise), tiles = paintOf(own.roof), e = 0.4;
+      slab(t0, t1, y0, top - y0, o - 0.02, color), (W.tag = [...CELL.blank, seed, PAINTED]), face(W, ...at(t0, o), ...at(t1, o), y0, top, 0, 1, 0, 1, color, 1), [P(t1, o, top), P(t0, o, top), tip].forEach((v, j) => W.v(...v, n[0], 0, n[1], color, 1, [0, 1, 0.5][j], [0, 0, 1][j])), wall(t0 + 0.08, t1 - 0.08, o + 0.02);
+      for (let k = 1, q = Math.round(w / 0.8); k < q; k++) { const t = t0 + (w * k) / q; beam(t, top, t, top + rise * (1 - Math.abs(t - m) / (w / 2)), 0.14, o + 0.02); }
+      for (const s of rows) lattice(m, Math.min(w * 0.6, 3.6), Y(s) + high * 0.3, high * 0.5, o);
+      if (rise > 2.7) lattice(m, 1.2, top + rise * 0.14, rise * 0.34, o);
+      for (const s of [-1, 1]) {
+        const low = (o, y = 0) => P(m + s * (w / 2 + e), o, top - (rise * e) / (w / 2) + y), high = (o, y = 0) => P(m, o, top + rise + 0.06 + y), q = [low(-6), low(o + e), high(o + e), high(-6)];
+        tiled(W, seed, tiles, s > 0 ? q : q.reverse());
+        const g = [low(o + e, -0.3), high(o + e, -0.3), high(o + e), low(o + e)];
+        S.quad(...(s > 0 ? g : g.reverse()), OAK), S.quad(...(s > 0 ? [low(o + e), low(-6), high(-6), high(o + e)] : [high(o + e), high(-6), low(-6), low(o + e)]), OAK, 0.6);
+      }
+    }
+    // the ground floor: small windows between posts of oak
+    for (let k = 0, m = Math.max(2, Math.round(l / 3.2)); k < m; k++) { const t = (l * (k + 0.5)) / m; if (!(own.doors || []).some(q => Math.abs(q[0] * l - t) < 1)) lattice(t, 1.7, base + 1, 1.35, 0.02); beam((l * k) / m + 0.1, base, (l * k) / m + 0.1, y0, 0.22, 0.04); }
+  }
+  if (own.chapel) {
+    // red brick with stripes of stone, a gable, and one wide pointed window
+    const h = 4.2, g = [P(l, 0, top), P(0, 0, top), P(l / 2, 0, top + h)], m = l / 2, stone = paintOf('#e2d9c4'), arch = (t, y, w, s, o, c, k) => { const q = [[-w / 2, 0], [-w / 2, s], [-w * 0.36, s + w * 0.45], [0, s + w * 0.95], [w * 0.36, s + w * 0.45], [w / 2, s], [w / 2, 0]].map(v => P(t + v[0], o, y + v[1])); for (let j = 0; j + 1 < q.length; j++) S.tri(q[j], q[j + 1], P(t, o, y + s * 0.5), c, k); S.tri(q.at(-1), q[0], P(t, o, y + s * 0.5), c, k); };
+    W.tag = [...CELL.brickwork, seed, SINGLE];
+    g.forEach((v, j) => W.v(...v, n[0], 0, n[1], color, 1, [0, 3, 1.5][j], [0, 0, 1][j]));
+    for (const [t, y, w, s] of [[m, base + 4.2, 5.2, 3.4], [m - 4.4, base + 4.4, 1.3, 2.4], [m + 4.4, base + 4.4, 1.3, 2.4]]) { arch(t, y - 0.3, w + 0.7, s + 0.3, 0.04, stone, 1), arch(t, y, w, s, 0.07, PANE, 0.8); for (let k = 1, q = Math.round(w / 0.95); k < q; k++) { const x = t - w / 2 + (w * k) / q; S.quad(P(x + 0.07, 0.1, y), P(x - 0.07, 0.1, y), P(x - 0.07, 0.1, y + s + w * 0.95 * (1 - Math.abs(x - t) / (w / 2)) * 0.92), P(x + 0.07, 0.1, y + s + w * 0.95 * (1 - Math.abs(x - t) / (w / 2)) * 0.92), stone); } }
+    for (const y of [3.5, 6.2, top - base - 0.2]) slab(0, l, base + y, 0.22, 0.05, stone);
+    for (const s of [0, 1]) { const u = P(s * l, 0.2, top), v = P(m, 0.2, top + h), back = q => [q[0] - n[0] * 9, q[1], q[2] - n[1] * 9], up = q => [q[0], q[1] + 0.3, q[2]], f = [u, v, up(v), up(u)], r = [up(u), up(v), back(up(v)), back(up(u))]; S.quad(...(s ? f : f.reverse()), stone), S.quad(...(s ? r : r.reverse()), SLATE[0]); }
   }
   // parts that stand forward: a tower that goes on up, and the bays beside it
   for (const [f, w, rise = 0.5] of [...(own.wings || []), ...(own.tower ? [own.tower] : [])]) {
@@ -368,7 +400,7 @@ function hipped(W, S, { p, L, main, top, seed, own, color }) {
 function lid(S, q, y) {
   for (const t of THREE.ShapeUtils.triangulateShape(q.map(v => new THREE.Vector2(...v)), [])) { const [u, v, w] = t.map(k => q[k]), f = (v[0] - u[0]) * (w[1] - u[1]) - (w[0] - u[0]) * (v[1] - u[1]) > 0; for (const c of f ? [u, w, v] : [u, v, w]) S.v(c[0], y, c[1], 0, 1, 0, LEAD); }
 }
-const CLAY = col('#c4603a');
+const CLAY = col('#c4603a'), OAK = col('#2a2322');
 const PANE = col('#526472'), PANELS = cols('#d9b45a', '#cf9aa0', '#9fb9c6', '#c9c06a');
 // a slate storey that leans back from the street, with windows that stand out of it
 function attic(W, S, { p, L, main, top, color, seed, high, roof }) {
