@@ -118,6 +118,25 @@ class Pen {
     this.quad([a, y, e], [a, y, f], [a, t, f], [a, t, e], color, k);
     this.quad([a, t, f], [b, t, f], [b, t, e], [a, t, e], color, k);
   }
+  // Puts the triangles in order of how narrow they are: first those of at least 20 cm, then those of at least 10, then the finest. Returns
+  // how many points the first one, two and three kinds have, so that far away only the first can be drawn
+  sift() {
+    const N = this.n / 3, p = this.p, kind = new Uint8Array(N), many = [0, 0, 0];
+    for (let t = 0, i = 0; t < N; t++, i += 9) {
+      const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2], wx = vx - ux, wy = vy - uy, wz = vz - uz;
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, h = (x * x + y * y + z * z) / Math.max(1e-9, ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, wx * wx + wy * wy + wz * wz);
+      many[(kind[t] = h >= 0.04 ? 0 : h >= 0.01 ? 1 : 2)]++;
+    }
+    const at = [0, many[0], many[0] + many[1]], to = Uint32Array.from(kind, k => at[k]++);
+    for (const [name, k] of [['p', 9], ['m', 9], ['c', 9], ['t', 6], ['a', 12]]) {
+      const old = this[name];
+      if (!old?.length) continue;
+      const now = new old.constructor(old.length);
+      for (let t = 0; t < N; t++) { const a = t * k, b = to[t] * k; for (let i = 0; i < k; i++) now[b + i] = old[a + i]; }
+      this[name] = now;
+    }
+    return at.map(v => v * 3);
+  }
   mesh(mat, index) {
     if (!this.n) return null;
     const g = new THREE.BufferGeometry(), n = this.n, a = (k, d, s, u) => g.setAttribute(k, new THREE.BufferAttribute(d.slice(0, n * s), s, u));
@@ -135,6 +154,7 @@ class Pen {
 }
 
 const BLOCKS = col('#a3947c'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
+export const FAR = [260, 420]; // metres from which parts under 10 cm, and those under 20 cm, are left out
 export class World {
   constructor(city, scene) {
     this.city = city;
@@ -212,6 +232,15 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     }
     if (changed) this.farHoles();
     return !!this.job || !!best || changed; // one that has just been finished may not be the last
+  }
+  // Fine parts of houses, such as the bars of windows and balconies, are narrower than half a dot of the screen when they are far away: they are not drawn there
+  sizes(x, z) {
+    for (const g of this.live.values()) {
+      const f = g.userData.fine;
+      if (!f) continue;
+      const d = Math.hypot(Math.max(0, Math.abs(x - g.position.x - CHUNK / 2) - CHUNK / 2), Math.max(0, Math.abs(z - g.position.z - CHUNK / 2) - CHUNK / 2));
+      f[0].setDrawRange(0, f[1][d > FAR[1] ? 0 : d > FAR[0] ? 1 : 2]);
+    }
   }
   *make(ci, cj) {
     const C = this.city, u = 1 / C.unit, x0 = C.x0 + ci * CHUNK, z0 = C.z0 + cj * CHUNK, k = this.key(ci, cj), cell = C.cell, n = CHUNK / cell,
@@ -307,10 +336,11 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         for (let i = 0, m = Math.ceil(l / 2); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, Math.max(parts, Math.min(6, Math.ceil(w / 1.8))), kind, mid, false);
         return;
       }
-      const n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l;
+      const n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l, wall = z0 > 400 && C.shore.near((ax + bx) / 2, (az + bz) / 2);
       for (let i = 0; i < parts; i++) {
         const q = [i, i + 1].map(t => off - w / 2 + (w * t) / parts);
         const at = [[ax, az, q[0], 0], [bx, bz, q[0], n], [bx, bz, q[1], n], [ax, az, q[1], 0]].map(([x, z, o, t]) => { const tag = [kind, 128 + o * 8, mid * 8, t]; x += px * o; z += pz * o; return [x - x0, C.base(x, z) + lift + (kind === CYCLE || kind === RING || kind === SHARED ? up(x, z) : 0), z - z0, x / 6, z / 6, tag]; });
+        if (wall && Math.max(...at.map(v => v[1])) - Math.min(...at.map(v => v[1])) > 1 + l * 0.35) continue; // it would hang down the sea wall
         for (const v of [0, 2, 1, 0, 3, 2].map(i => at[i])) (R.tag = v[5]), R.v(v[0], v[1], v[2], 0, 1, 0, color, ka, v[3], v[4]);
       }
     };
@@ -318,6 +348,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       R.tag = [kind, 128, mid, 0];
       for (let i = 0; i < 10; i++) {
         const q = [0, i + 1, i].map((a, j) => { const X = x + (j ? Math.cos((a * Math.PI) / 5) * r : 0), Z = z + (j ? Math.sin((a * Math.PI) / 5) * r : 0); return [X, C.base(X, Z) + lift + (kind === BIKE || kind === SHARED ? up(X, Z) : 0), Z]; });
+        if (z0 > 400 && Math.max(...q.map(v => v[1])) - Math.min(...q.map(v => v[1])) > 0.5 + r) continue; // it would hang down the sea wall
         for (const v of q) R.v(v[0] - x0, v[1], v[2] - z0, 0, 1, 0, color, 1, v[0] / 6, v[2] / 6);
       }
     };
@@ -559,7 +590,11 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     add(W, this.mats.wall, null, true);
     add(R, this.mats.road);
     add(F, this.mats.leaf, null, true);
+    yield;
+    const sizes = S.sift();
+    yield;
     add(S, this.mats.solid, null, true);
+    if (S.n) group.userData.fine = [group.children.at(-1).geometry, sizes];
     add(T, this.letters.material);
     group.traverse(o => o.updateMatrix());
     return group;

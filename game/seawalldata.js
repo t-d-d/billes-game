@@ -68,7 +68,7 @@ export function pieces(line) {
 
 class Wall {
   constructor(name, def) {
-    Object.assign(this, { name, ...def, pts: pieces(def.line), fronts: [] });
+    Object.assign(this, { name, ...def, def, pts: pieces(def.line), fronts: [] });
     const p = this.pts, L = LEVELS[name];
     this.long = p.at(-1)[2];
     [this.up, this.low, this.du, this.dl, this.edge] = L.map(q => q.map(v => v / 100));

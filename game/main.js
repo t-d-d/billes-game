@@ -20,6 +20,7 @@ import { level as park } from './level.js';
 import { pavGarden } from './pavgarden.js';
 import { drawStation } from './station.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
+import { hide } from './behind.js';
 import { clamp } from './tilt.js';
 import { set, save, askTilt, tiltWorks, tilt, rest, read, landscape } from './input.js';
 import { scr, fit, place } from './screen.js';
@@ -543,6 +544,8 @@ function frame(now) {
       $('level').classList.toggle('mid', Math.abs(r) < 2.2);
     }
   }
+  world.sizes(cam.position.x, cam.position.z);
+  if (city.shore) hide(city.shore, world.live.values(), cam.position); // what the sea wall hides is not drawn
   R.render(scene, cam);
 }
 export const game = (window.game = { car, city, world, traffic, people, crowd, trains, railView, eye, go, cam, R, hands: null, get level() { return level; }, get parkDone() { return green === true; }, get shed() { return shed; }, get lawns() { return lawns; } });

@@ -81,6 +81,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/carmodel.js` | The shape of every car |
 | `game/roof.js` | The camera fixed to the vehicle: where it sits, how wide it sees, and where the mirrors end |
 | `game/main.js` | The menu, the cameras and the picture loop |
+| `game/behind.js`, `game/hidden.js` | What the sea wall hides from the lower promenade is not drawn. Fine parts of houses that are far away are not drawn either: `sift` and `sizes` in `game/chunks.js` |
 | `tools/seawall.py`, `tools/seawall.mjs` | Measure how high the ground is above and below the sea wall, into `game/seawalllevels.js`. Run both after every `build.py` |
 | `tools/fetch.py`, `tools/build.py` | Download the map and pack it into `data/city.bin` |
 | `tools/lanes.py`, `tools/paths.py` | Download what the map says about cycle lanes, and lay the cycle paths. After `fetch.py` and `lanes.py`, `python tools/build.py paths` changes only the paths and lanes in `data/city.bin`, in about ten seconds |
