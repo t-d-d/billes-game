@@ -18,7 +18,13 @@ const BOX = [1269.7, 777.4, 0.93, 0.36];
 // where the words stand, and which way the driver goes who has to read them
 const SHUT = [[1199, 433, 1], [1340, 466, 1]];
 
+// from Trafalgar Street to North Street and from Queen's Road to the gardens of the Steine there is hardly any grass: what the map does not know is
+// yards and paving. Corners in turn
+const TOWN = [[1070, 250], [1190, 272], [1340, 300], [1514, 340], [1522, 465], [1498, 545], [1462, 640], [1430, 685], [1397, 800], [1400, 838], [1262, 790], [1240, 840], [1225, 885], [1190, 908], [1100, 866], [1010, 838], [950, 815], [995, 662], [1030, 545], [1066, 437], [1072, 300]];
+export const inTown = (x, z) => TOWN.reduce((s, a, i) => { const b = TOWN[(i + 1) % TOWN.length]; return a[1] > z !== b[1] > z && x < a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) ? !s : s; }, false);
+
 export function northLaineStreet(C) {
+  for (let z = Math.ceil((250 - C.z0) / C.cell); z <= (910 - C.z0) / C.cell; z++) for (let x = Math.ceil((950 - C.x0) / C.cell); x <= (1524 - C.x0) / C.cell; x++) if (!C.cover[z * C.nx + x] && inTown(C.x0 + x * C.cell, C.z0 + z * C.cell)) C.cover[z * C.nx + x] = 1;
   const u = 1 / C.unit, S = (C.laine = { at: [], red: new Set(), brick: new Set() }), roads = [], put = (sort, q, more) => S.at.push({ sort, ...q, ...more });
   const near = (x, z) => x > OURS.x0 && x < OURS.x1 && z > OURS.z0 && z < OURS.z1;
   for (let r = 0; r < C.roadLen.length; r++) {

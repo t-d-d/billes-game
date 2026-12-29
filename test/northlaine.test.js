@@ -55,3 +55,8 @@ test('what stands in the North Laine streets stands beside the way, not in it', 
   // red brick from wall to wall in Kensington Gardens
   assert.ok([...C.laine.brick].some(r => C.names[C.roadName[r]] === 'Kensington Gardens'));
 });
+
+test('no stray grass in the North Laine: its streets and yards are paved, and Pelham Square is still green', () => {
+  for (const { x, z, what } of [{ x: 1279, z: 757, what: 'the Waggon and Horses' }, { x: 1256, z: 765, what: 'Church Street' }, { x: 1290, z: 712, what: 'Jubilee Street' }, { x: 1196, z: 712, what: 'Orange Row' }, { x: 1305, z: 700, what: 'the square by the library' }, { x: 1240, z: 655, what: 'Gardner Street' }]) assert.equal(C.kindAt(x, z), 1, what);
+  assert.equal(C.kindAt(1425, 350), 2);
+});
