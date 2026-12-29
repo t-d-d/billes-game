@@ -6,6 +6,7 @@ import { SORTS } from './traffic.js';
 import { GRIT } from './ground.js';
 import { glass, plates, rolling } from './cabin.js';
 import { worn, plate } from './worn.js';
+import { MIRROR } from './roof.js';
 
 // a smooth curve through [place, value] pairs
 export const curve = pts => z => {
@@ -41,6 +42,39 @@ export function skin(zs, rib, part, parts) {
 }
 export const range = (a, b, d) => Array.from({ length: Math.round((b - a) / d) + 1 }, (_, i) => a + ((b - a) * i) / Math.round((b - a) / d));
 
+// many small parts of one material become one, so that a phone draws a vehicle in about twenty goes and not hundreds
+export function pack(o) {
+  const by = new Map();
+  for (const c of [...o.children]) {
+    if (c.userData.keep) continue;
+    if (!c.isMesh) { pack(c); continue; }
+    c.updateMatrix();
+    const g = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry).applyMatrix4(c.matrix), mats = [c.material].flat();
+    (c.geometry.groups.length && mats.length > 1 ? c.geometry.groups : [{ start: 0, count: Infinity, materialIndex: 0 }]).forEach(({ start, count, materialIndex }) => {
+      const m = mats[materialIndex], l = by.get(m) || by.set(m, { p: [], n: [] }).get(m);
+      l.p.push(g.attributes.position.array.slice(start * 3, (start + count) * 3));
+      l.n.push(g.attributes.normal.array.slice(start * 3, (start + count) * 3));
+    });
+    o.remove(c);
+  }
+  const flat = l => { const a = new Float32Array(l.reduce((n, q) => n + q.length, 0)); let i = 0; for (const q of l) a.set(q, i), (i += q.length); return new THREE.BufferAttribute(a, 3); };
+  for (const [m, l] of by) {
+    const g = new THREE.BufferGeometry(), k = new THREE.Mesh(g, m);
+    g.setAttribute('position', flat(l.p));
+    g.setAttribute('normal', flat(l.n));
+    k.castShadow = true;
+    o.add(k);
+  }
+}
+
+// Mirror glass. It shows the sky's picture; its surface is told that it leans back, so that it shows the horizon behind to a
+// camera that looks down on it, and not the ground
+export const SILVER = new THREE.MeshStandardMaterial({ color: '#c9d2d8', roughness: 0.04, metalness: 1, envMapIntensity: 1.1, side: THREE.DoubleSide });
+export function skyward(g, side) {
+  const n = g.attributes.normal, p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < n.count; i++) v.set(-side * 0.35 + p.getX(i) * 1.2, 0.42 + p.getY(i) * 1.6, 1).normalize(), n.setXYZ(i, v.x, v.y, v.z);
+}
+
 // The player's: a rear-engined track car with wide hips, a sloping back and a very large wing
 export function carModel() {
   const root = new THREE.Group(), body = new THREE.Group();
@@ -58,6 +92,7 @@ if(vIn.z>.7)line=max(line,.75*step(.5,fract(vIn.z*14.))*step(abs(vIn.x),.46));
     disc = S({ color: '#777b80', roughness: 0.4, metalness: 0.9 }),
     lamp = S({ color: '#eef4f8', roughness: 0.1, emissive: '#cfe3ff', emissiveIntensity: 0.9 }),
     lens = S({ color: '#39424a', roughness: 0.03, metalness: 0.55 }),
+    silver = SILVER, dark = S({ color: '#050505', roughness: 0.9 }),
     rear = S({ color: '#5a0808', roughness: 0.3, emissive: '#ff1808', emissiveIntensity: 0.5 });
   const put = (g, m, x = 0, y = 0, z = 0, to = body) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; to.add(o); return o; };
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -103,26 +138,51 @@ c=mix(c,vec3(.02),in_(at.y,.31,.345)*out_*in_(at.z,-.6,.44));
   // front: splitter, wide dark mouth, vents in the bonnet, round lamps
   put(box(1.56, 0.025, 0.3), carbon, 0, 0.15, -2.14);
   put(box(1.12, 0.2, 0.1), carbon, 0, 0.3, -2.25);
-  for (const x of [-0.27, 0.27]) put(box(0.36, 0.012, 0.42), carbon, x, 0.735, -1.33).rotation.x = -0.17;
-  for (const x of [-0.79, 0.79]) for (let i = 0; i < 4; i++) put(box(0.2, 0.014, 0.035), carbon, x, 0.829 - Math.abs(i - 1.5) * 0.002, FW - 0.13 + i * 0.085);
+  for (const x of [-0.27, 0.27]) {
+    // each an opening with a painted edge and slats across it
+    const v = new THREE.Group();
+    v.position.set(x, 0.735, -1.33);
+    v.rotation.x = -0.17;
+    body.add(v);
+    put(box(0.36, 0.012, 0.42), dark, 0, 0, 0, v);
+    for (const s of [-1, 1]) put(box(0.018, 0.022, 0.45), paint, s * 0.187, 0, 0, v), put(box(0.39, 0.022, 0.018), paint, 0, 0, s * 0.217, v);
+    for (let i = 0; i < 6; i++) put(box(0.355, 0.007, 0.05), carbon, 0, 0.011, -0.17 + i * 0.068, v).rotation.x = 0.42;
+  }
+  for (const x of [-0.79, 0.79]) for (let i = 0; i < 4; i++) put(box(0.17, 0.014, 0.035), carbon, x * 0.965, 0.822 - Math.abs(i - 1.5) * 0.002, FW - 0.13 + i * 0.085).rotation.z = Math.sign(x) * 0.12;
   for (const x of [-0.66, 0.66]) {
     const l = put(new THREE.SphereGeometry(0.135, 18, 12).scale(1, 1.02, 0.55), lens, x, 0.645, -1.93);
     l.rotation.x = 0.55;
+    // the painted back of the lamp runs into the wing
+    put(new THREE.SphereGeometry(0.143, 18, 12, 0, Math.PI).scale(1, 1, 2.1), paint, x, 0.643, -1.935).rotation.x = 0.4;
     for (const [a, b] of [[-0.042, 0.036], [0.042, 0.036], [-0.042, -0.03], [0.042, -0.03]]) put(new THREE.SphereGeometry(0.022, 10, 8), lamp, x + a, 0.685 + b * 0.8, -1.975 + b * 0.75);
     const ring = put(new THREE.TorusGeometry(0.133, 0.009, 6, 26), carbon, x, 0.645, -1.938); ring.rotation.x = 0.55;
   }
+  // A door mirror: a painted shell, rounded in front and cut flat behind, where the glass sits in a dark frame. Its outer end is
+  // the width that the player steers by
+  const door = s => {
+    const w = (MIRROR.x - MIRROR.in) / 2, x = s * (MIRROR.x - w), { y, z } = MIRROR, round = (a, k) => Math.sign(a) * Math.abs(a) ** k;
+    // a rounded box seen from behind; q says how far forward, 0 at the glass
+    const shell = new THREE.SphereGeometry(1, 28, 20), p = shell.attributes.position;
+    for (let i = 0; i < p.count; i++) { const a = p.getZ(i), front = a < 0 ? -a : 0, out = p.getX(i) * s; p.setXYZ(i, round(p.getX(i), 0.7) * w, round(p.getY(i), 0.72) * 0.062 * (1 - 0.12 * out), a < 0 ? -front * (0.105 - 0.025 * out) : a * 0.012); }
+    shell.computeVertexNormals();
+    put(shell, paint, x, y, z);
+    const flat = (k, m, back) => { const o = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const a = (i * Math.PI) / 20, c = Math.cos(a), h = Math.sin(a); o[i ? 'lineTo' : 'moveTo'](round(c, 0.55) * (w - k), round(h, 0.55) * (0.06 - k)); } const g = put(new THREE.ShapeGeometry(o), m, x, y, z + back); g.castShadow = false; if (m === silver) skyward(g.geometry, s); };
+    flat(0.004, carbon, 0.0135);
+    flat(0.011, silver, 0.0155);
+    // two thin arms to the door
+    for (const a of [-0.018, 0.022]) { const arm = put(box(0.17, 0.014, 0.04), carbon, s * 0.735, y - 0.052, z - 0.03 + a * 1.6); arm.rotation.set(0, s * a * 3, s * 0.28); }
+  };
   // sides: air intakes and mirrors
   for (const s of [-1, 1]) {
     put(box(0.05, 0.2, 0.3), carbon, s * 0.915, 0.62, 0.72).rotation.y = s * 0.12;
     put(box(0.05, 0.09, 1.6), carbon, s * 0.93, 0.17, 0);
-    put(new THREE.SphereGeometry(0.1, 10, 8).scale(1.1, 0.7, 0.7), paint, s * 0.93, 0.97, -0.5);
-    put(box(0.18, 0.02, 0.05), carbon, s * 0.82, 0.93, -0.5);
+    door(s);
   }
   // back: engine vents, a bar of light, pipes, and the wing on its two bent posts
   for (let i = 0; i < 5; i++) put(box(0.8, 0.012, 0.045), carbon, 0, 0.945 - i * 0.012, 1.6 + i * 0.07);
   put(box(1.44, 0.045, 0.018), rear, 0, 0.665, 2.2775);
   put(box(1.42, 0.2, 0.12), carbon, 0, 0.39, 2.25);
-  { const p = put(new THREE.PlaneGeometry(0.52, 0.11), plate(true), 0, 0.53, 2.312); put(box(0.535, 0.125, 0.02), carbon, 0, 0.53, 2.3); p.castShadow = false; const q = put(new THREE.PlaneGeometry(0.52, 0.11), plate(false), 0, 0.33, -2.312); q.rotation.y = Math.PI; put(box(0.535, 0.125, 0.03), carbon, 0, 0.33, -2.29); }
+  { const p = put(new THREE.PlaneGeometry(0.52, 0.11), plate(true), 0, 0.53, 2.312); put(box(0.535, 0.125, 0.02), carbon, 0, 0.53, 2.3); p.castShadow = false; p.userData.keep = true; const q = put(new THREE.PlaneGeometry(0.52, 0.11), plate(false), 0, 0.33, -2.312); q.rotation.y = Math.PI; q.userData.keep = true; put(box(0.535, 0.125, 0.03), carbon, 0, 0.33, -2.29); }
   for (const x of [-0.6, 0.6]) for (const y of [0.625, 0.705]) put(box(0.3, 0.014, 0.014), rear, x, y, 2.2775);
   for (let i = -3; i <= 3; i++) put(box(0.015, 0.1, 0.2), carbon, i * 0.2, 0.27, 2.24);
   for (const x of [-0.09, 0.09]) put(new THREE.CylinderGeometry(0.055, 0.055, 0.16, 14).rotateX(Math.PI / 2), rim, x, 0.42, 2.3);
@@ -154,6 +214,7 @@ c=mix(c,vec3(.02),in_(at.y,.31,.345)*out_*in_(at.z,-.6,.44));
     return { turn, spin, r, front: z < 0 };
   });
   put(box(1.36, 0.44, 3.3), carbon, 0, 0.42, 0); // dark inside the wheel arches
+  pack(root);
   return { root, body, wheels, paint, rear, r: 0.35 };
 }
 

@@ -29,22 +29,24 @@ const frame = (d, n, out) => { x.copy(d).normalize(); z.crossVectors(x, n).norma
 // at: hip, tip (how far it leans forward), grip and peg for the right side, bars: the group that turns with the front wheel
 export function rider(at, bars) {
   const root = new THREE.Group();
-  const now = { lean: 0, steer: 0, lift: 0, dive: 0, fast: 0, bump: 0 };
+  const now = { lean: 0, steer: 0, lift: 0, dive: 0, fast: 0, bump: 0, film: false };
   let R = null;
   const pose = (s = now) => {
     Object.assign(now, s);
     if (!R) return;
-    const { bones, J, id } = R, side = now.lean, back = now.lift, tuck = now.fast;
+    const { bones, J, id } = R, calm = now.film ? 0.15 : 1, side = now.lean * calm, back = now.lift * calm, tuck = now.film ? 0 : now.fast; // with the camera on the chest it sits up and moves little, so that nothing is in the way
     const set = (n, p, q) => { const b = bones[id[n]]; b.position.copy(p); if (q) b.quaternion.copy(q); return b; };
     const away = (from, to, q) => V().subVectors(J[id[to]], J[id[from]]).applyQuaternion(q);
     // hips slide to the inside of the bend and back in a wheelie; the back bends a little at each joint
     const hip = at.hip.clone().add(V(side * at.slide, now.bump * 0.02 - Math.abs(side) * 0.012, back * 0.07 + now.dive * 0.1 + tuck * 0.03));
     const turn = (pitch, roll, yaw) => Q().setFromEuler(new THREE.Euler(-pitch, -yaw, -roll, 'YXZ'));
-    const tip = at.tip + tuck * at.tuck - back * 0.42 - now.dive * 0.5, roll = side * 0.34, yaw = side * 0.16 + now.steer * 0.1;
+    const tip = at.tip - (now.film ? at.up ?? 0 : 0) + tuck * at.tuck - back * 0.42 - now.dive * 0.5, roll = side * 0.34, yaw = side * 0.16 + now.steer * 0.1;
     const q0 = turn(tip * 0.45 - 0.12, roll * 0.4, yaw * 0.2), q1 = turn(tip * 0.85, roll * 0.8, yaw * 0.6), q2 = turn(tip * 1.15 + 0.05, roll, yaw), qn = turn(tip * 0.75, roll * 0.4, yaw), qh = turn(tip * 0.12 - back * 0.35 - 0.02, -side * 0.62, side * 0.3 + now.steer * 0.22);
     set('hips', hip, q0);
     const spine = hip.clone().add(away('hips', 'spine', q0)), chest = spine.clone().add(away('spine', 'chest', q1)), neck = chest.clone().add(away('chest', 'neck', q2)), top = neck.clone().add(away('neck', 'head', qn));
-    set('spine', spine, q1); set('chest', chest, q2); set('neck', neck, qn); set('head', top, qh);
+    set('spine', spine, q1); set('chest', chest, q2); // with the camera on the chest the head goes back out of the picture; its shadow stays on the road
+    const out = V(0, 0, now.film ? 0.3 : 0);
+    set('neck', neck.addScaledVector(out, 0.6), qn); set('head', top.add(out), qh);
     for (const [k, s] of [['R', 1], ['L', -1]]) {
       const S = v => V(v.x * s, v.y, v.z), n = b => b + k, rest = (a, b) => V().subVectors(J[id[n(b)]], J[id[n(a)]]);
       // two bones that reach for a place, with the joint between them pointing towards `pole`

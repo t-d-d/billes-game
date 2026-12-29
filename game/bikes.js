@@ -1,34 +1,10 @@
 // The two bikes and the person on them, made from numbers like the car. They point north, along -z. No maker's name or logo.
 import * as THREE from 'three';
-import { curve, skin, range } from './carmodel.js';
+import { curve, skin, range, pack, SILVER, skyward } from './carmodel.js';
 import { worn, plate as numberPlate } from './worn.js';
 import { rider as person } from './rider.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-// many small parts of one material become one, so that a phone draws a bike in about twenty goes and not five hundred
-function pack(o) {
-  const by = new Map();
-  for (const c of [...o.children]) {
-    if (c.userData.keep) continue;
-    if (!c.isMesh) { pack(c); continue; }
-    c.updateMatrix();
-    const g = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry).applyMatrix4(c.matrix), mats = [c.material].flat();
-    (c.geometry.groups.length && mats.length > 1 ? c.geometry.groups : [{ start: 0, count: Infinity, materialIndex: 0 }]).forEach(({ start, count, materialIndex }) => {
-      const m = mats[materialIndex], l = by.get(m) || by.set(m, { p: [], n: [] }).get(m);
-      l.p.push(g.attributes.position.array.slice(start * 3, (start + count) * 3));
-      l.n.push(g.attributes.normal.array.slice(start * 3, (start + count) * 3));
-    });
-    o.remove(c);
-  }
-  const flat = l => { const a = new Float32Array(l.reduce((n, q) => n + q.length, 0)); let i = 0; for (const q of l) a.set(q, i), (i += q.length); return new THREE.BufferAttribute(a, 3); };
-  for (const [m, l] of by) {
-    const g = new THREE.BufferGeometry(), k = new THREE.Mesh(g, m);
-    g.setAttribute('position', flat(l.p));
-    g.setAttribute('normal', flat(l.n));
-    k.castShadow = true;
-    o.add(k);
-  }
-}
 const S = o => new THREE.MeshStandardMaterial(o);
 function kit({ paint = '', dark = '', seat = '', dirt = 0.4 } = {}) {
   const m = {
@@ -119,6 +95,7 @@ c=mix(c,vec3(.02),(1.-smoothstep(1.,1.06,length(vec2(ax-.135-(at.y-.8)*.35,at.y-
     l.rotation.set(0.5, s * -0.45, s * 0.32);
     rod(V(s * 0.2, 1.02, -0.62), V(s * 0.36, 1.24, -0.6), 0.009, m.dark, body);
     put(new THREE.SphereGeometry(0.075, 12, 8).scale(1.1, 0.72, 0.35), m.dark, body, s * 0.4, 1.26, -0.6);
+    { const g = put(new THREE.CircleGeometry(1, 28).scale(0.063, 0.038, 1), SILVER, body, s * 0.4, 1.26, -0.5725); g.castShadow = false; skyward(g.geometry, s); }
     rod(V(s * 0.17, 0.93, 0.62), V(s * 0.15, 0.97, 1.02), 0.014, m.dark, body); // grab rail
     rod(V(s * 0.13, 0.29, 0.75), V(s * 0.16, 0.7, 0.62), 0.028, m.metal, body);  // two shocks
   }
@@ -147,9 +124,9 @@ c=mix(c,vec3(.02),(1.-smoothstep(1.,1.06,length(vec2(ax-.135-(at.y-.8)*.35,at.y-
   put(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 20, 1, true, Math.PI * 0.45, Math.PI * 0.85).rotateZ(Math.PI / 2), m.paint, f.turn).rotation.x = 1.45;
   rod(V(-0.36, 0.79, 0.25), V(0.36, 0.79, 0.25), 0.016, m.dark, f.turn);
   for (const s of [-1, 1]) rod(V(s * 0.25, 0.79, 0.25), V(s * 0.38, 0.79, 0.28), 0.02, m.rubber, f.turn);
-  const ride = rider({ hip: V(0, 0.935, 0.12), tip: 0.24, tuck: 0.4, slide: 0.07, grip: V(0.32, 0.79, 0.265), peg: V(0.24, 0.288, -0.24), knees: 0.35, elbows: 0.55, toe: 0, sweep: 0.15 }, f.turn);
+  const ride = rider({ hip: V(0, 0.935, 0.12), tip: 0.24, up: 0.14, tuck: 0.4, slide: 0.07, grip: V(0.32, 0.79, 0.265), peg: V(0.24, 0.288, -0.24), knees: 0.35, elbows: 0.55, toe: 0, sweep: 0.15 }, f.turn);
   pack(root);
-  return { root, body, wheels: [f, b], paint: m.paint, rear: m.rear, r: 0.276, bike: true, ride };
+  return { root, body, wheels: [f, b], paint: m.paint, rear: m.rear, glass: m.glass, r: 0.276, bike: true, ride };
 }
 
 // carbon fibre: the weave is worked out from the place on the bike
@@ -242,7 +219,7 @@ export function dirtModel() {
   for (const y of [0.045, -0.045]) rod(V(0.075, 0.36 + y, 0.12), V(0.075, 0.335 + y * 1.6, 0.69), 0.007, m.dark, body);
   put(new THREE.CylinderGeometry(0.085, 0.085, 0.006, 24).rotateZ(Math.PI / 2), m.dark, B.spin, 0.075);
   for (const [to, x, y, z] of [[f, -0.085, 0.02, 0.12], [body, -0.09, 0.42, 0.62]]) { box(0.035, 0.06, 0.05, m.dark, to, x, y, z); for (const d of [-0.012, 0.014]) put(new THREE.SphereGeometry(0.011, 8, 6), lime, to, x - 0.018, y + d, z); }
-  const ride = rider({ hip: V(0, 0.985, 0.34), tip: 0.52, tuck: 0.4, slide: 0.16, grip: L(0.35, 1.203, -0.272), peg: V(0.215, 0.342, 0.22), knees: 0.42, elbows: 0.75, toe: 0.12, sweep: 0.35 }, f);
+  const ride = rider({ hip: V(0, 0.985, 0.34), tip: 0.52, up: 0.24, tuck: 0.4, slide: 0.16, grip: L(0.35, 1.203, -0.272), peg: V(0.215, 0.342, 0.22), knees: 0.42, elbows: 0.75, toe: 0.12, sweep: 0.35 }, f);
   pack(root);
   return { root, body, wheels: [F, B], paint: m.paint, rear: m.rear, r: 0.342, bike: true, plain: true, ride };
 }

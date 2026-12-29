@@ -11,6 +11,7 @@ import { Parked } from './parked.js';
 import { People } from './people.js';
 import { PeopleView } from './peopleview.js';
 import { Blots } from './shade.js';
+import { MOUNT, fov } from './roof.js';
 import { landmarks } from './landmarks.js';
 import { level as park } from './level.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
@@ -251,8 +252,10 @@ $('f-sound').checked = store('bg-sound') !== 'off';
 mute(!$('f-sound').checked);
 $('f-sound').onchange = e => (mute(!e.target.checked), store('bg-sound', e.target.checked ? 'on' : 'off'));
 // another vehicle, where the last one stood. Each is made the first time that it is wanted
+let riding = 'car';
 const mount = k => {
   if (!RIDES[k]) k = 'car';
+  riding = k;
   car.become(k);
   const paint = show?.paint.color;
   if (show) show.root.visible = false;
@@ -385,12 +388,29 @@ function pose(dt) {
   }
   spin += (car.along / show.r) * dt;
   for (const w of show.wheels) { w.spin.rotation.x = -spin; if (w.front) w.turn.rotation.y = -car.steer * (0.5 - 0.34 * clamp(car.along / 40)); }
-  show.ride?.({ lean: eye.lean, steer: car.steer, lift: car.lift, dive: eye.dive * -8, fast: (rush = damp(rush, clamp(car.along / 40) * clamp(car.gas + 0.4), 2.5, dt)), bump: clamp(car.bob * 14, -2, 3) });
+  show.ride?.({ film: eye.mode === 2 && at() === 'drive', lean: eye.lean, steer: car.steer, lift: car.lift, dive: eye.dive * -8, fast: (rush = damp(rush, clamp(car.along / 40) * clamp(car.gas + 0.4), 2.5, dt)), bump: clamp(car.bob * 14, -2, 3) });
   show.rear.emissiveIntensity = car.braking > 0.1 ? 3 : 0.5;
 }
+// the camera that is fixed to the vehicle
+const tip = new THREE.Quaternion(), turnBy = new THREE.Euler(0, 0, 0, 'YXZ');
+function aboard(dt, k) {
+  const m = MOUNT[riding], j = () => (Math.random() - 0.5) * (Math.min(eye.shake, 0.3) * 0.12 + k * k * 0.006);
+  eye.h = car.h;
+  eye.shake = damp(eye.shake, 0, 5, dt);
+  show.root.updateMatrixWorld(true);
+  cam.position.set(...m.at).applyMatrix4(show.body.matrixWorld);
+  // on a bike the rider looks ahead whatever the bike does, and leans only partly with it
+  if (show.bike) cam.quaternion.setFromEuler(turnBy.set(eye.nose + car.lift * 0.3 + car.tip * 0.3 - m.down, -car.h, -eye.lean * 0.7));
+  else cam.quaternion.setFromRotationMatrix(show.body.matrixWorld).multiply(tip.setFromEuler(turnBy.set(-m.down, 0, 0)));
+  cam.quaternion.multiply(tip.setFromEuler(turnBy.set(j(), j(), j())));
+  cam.fov = fov(m, cam.aspect) + 6 * k;
+  cam.updateProjectionMatrix();
+}
 function look(dt) {
+  const on = eye.mode === 2 && at() === 'drive', from = !on ? 0.4 : show.bike ? 0.12 : 0.25;
+  if (cam.near !== from) (cam.near = from), cam.updateProjectionMatrix();
+  if (show.glass) show.glass.opacity = on ? 0.2 : 0.55; // the scooter's screen is looked through
   const v = Math.max(0, car.along), k = clamp(v / 82) + (show.bike ? clamp(v / car.ride.top) * 0.3 : 0), near = show.bike ? 0.72 : 1, m = eye.mode;
-  show.root.visible = m !== 2;
   if (at() === 'menu' || at() === 'load') {
     const a = car.h + 2.5 + Math.sin(t * 0.12) * 0.5, side = scr.w > scr.h ? -1.6 : 0, d = (scr.w > scr.h ? 6 : 8) * (show.bike ? (scr.w > scr.h ? 0.72 : 0.95) : 1);
     cam.fov = 45;
@@ -400,16 +420,16 @@ function look(dt) {
     eye.h = car.h;
     return;
   }
+  if (m === 2) return void aboard(dt, k);
   const going = v > 4 ? Math.atan2(car.vx, -car.vz) : car.h;
-  eye.h = m === 2 ? car.h : damp(eye.h, roundTo(eye.h, going * 0.4 + roundTo(going, car.h) * 0.6), 5.5 + 3 * k, dt);
+  eye.h = damp(eye.h, roundTo(eye.h, going * 0.4 + roundTo(going, car.h) * 0.6), 5.5 + 3 * k, dt);
   eye.shake = damp(eye.shake, 0, 5, dt);
-  const s = Math.sin(eye.h), c = -Math.cos(eye.h), [back, high, aim] = [[(5.6 + k * 1.1) * near, show.bike ? 2.05 : 1.85, 1.05], [(9.5 + k * 1.5) * near, 3.6, 1], [show.bike ? 0.1 : -0.75, show.bike ? 1.62 : 1.12, show.bike ? 1.45 : 1]][m], j = () => (Math.random() - 0.5) * (eye.shake + k * k * 0.035);
-  const x = car.x - s * back, z = car.z - c * back, y = m === 2 ? car.y + high : Math.max(car.y + high - Math.sin(eye.nose) * back * 0.75, city.surface(x, z, car.y + 3) + 0.9);
-  eye.y = m === 2 || Math.abs(eye.y - y) > 8 ? y : damp(eye.y, y, 12, dt);
-  const hop = car.bob * (m === 2 ? 0.9 : 0.55);
+  const s = Math.sin(eye.h), c = -Math.cos(eye.h), [back, high, aim] = [[(5.6 + k * 1.1) * near, show.bike ? 2.05 : 1.85, 1.05], [(9.5 + k * 1.5) * near, 3.6, 1]][m], j = () => (Math.random() - 0.5) * (eye.shake + k * k * 0.035);
+  const x = car.x - s * back, z = car.z - c * back, y = Math.max(car.y + high - Math.sin(eye.nose) * back * 0.75, city.surface(x, z, car.y + 3) + 0.9);
+  eye.y = Math.abs(eye.y - y) > 8 ? y : damp(eye.y, y, 12, dt);
+  const hop = car.bob * 0.55;
   cam.position.set(x + j(), eye.y + hop + j(), z + j());
-  cam.lookAt(car.x + s * 14, car.y + aim + (m === 2 ? hop + car.tip * 4 : 0) + Math.sin(eye.nose) * 14 * 0.8, car.z + c * 14);
-  if (m === 2) cam.rotateZ(show.bike ? -eye.lean * 0.55 : eye.lean * 0.6);
+  cam.lookAt(car.x + s * 14, car.y + aim + Math.sin(eye.nose) * 14 * 0.8, car.z + c * 14);
   cam.fov = (scr.w < scr.h ? 76 : 56) + 26 * k;
   cam.updateProjectionMatrix();
 }
