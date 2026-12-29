@@ -8,6 +8,7 @@ import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
 import { pub, byPub, onForecourt } from './pubdata.js';
 import { OVAL, PARK, PIT, PLAY, HUTS, SKATE } from './leveldata.js';
 import { Pit } from './pit.js';
+import { Rail } from './rail.js';
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
 export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
@@ -16,7 +17,9 @@ export const PAVED = [2.2, 2.95]; // how wide the pavement is, and where the slo
 const STEM = [0.35, 0.12, 0.2, 0.35, 0.45, 0.5]; // how thick a tree is for a car, for each of the council's five heights
 const BIN = 32; // metres: the squares in which walls and roads are looked up
 
-export async function fetchCity(url, progress = () => {}) {
+export async function fetchCity(url, progress = () => {}, railway) {
+  const more = railway && fetch(railway).then(r => { if (!r.ok) throw new Error('The railway did not download (' + r.status + ')'); return r.blob(); });
+  more?.catch(() => {}); // told below, when it is its turn
   const r = await fetch(url);
   if (!r.ok) throw new Error('The map did not download (' + r.status + ')');
   const all = +r.headers.get('content-length') || 0,
@@ -28,7 +31,7 @@ export async function fetchCity(url, progress = () => {}) {
     parts.push(value);
     progress(all ? Math.min(1, (got += value.length) / all) : 0.5);
   }
-  return new City(await unpack(new Blob(parts)));
+  return new City(await unpack(new Blob(parts)), more && (await unpack(await more)));
 }
 export async function unpack(blob) {
   const two = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
@@ -117,7 +120,8 @@ export const CLEARED = [[1664.6, 56.4], [1667.4, 57.6], [1667.8, 53], [1671.2, 5
 export const roadside = (b, a) => [1757.2855 + 0.9886 * b - 0.1507 * a, -93.48025 + 0.1507 * b + 0.9886 * a], WALLED = [-91.1, -77.75, 92.75], GATEWAY = 2.75;
 export const LOOKOUT = toXZ(39.6, -91.9); // the wooden tower in the playground
 export class City {
-  constructor(buf) {
+  // railway: data/railway.bin. Without it there are no trains, and the ground is as the map has it
+  constructor(buf, railway) {
     const n = new DataView(buf).getUint32(0, true),
       h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
     for (const [k, t, off, size] of h.arrays) this[k] = new TYPES[t](buf, 4 + n + off, size);
@@ -132,6 +136,7 @@ export class City {
     this.roadAt = starts(this.roadLen);
     this.buildAt = starts(this.buildLen);
     this.pit = new Pit();
+    this.rail = railway ? new Rail(railway, this) : null;
     // fences that are metal (tools/rails.py): 7 crash barriers, 8 railings. For everything but drawing they are fences
     this.metal = new Map();
     this.lineKind = this.lineKind.map((k, l) => (k === 7 || k === 8 ? (this.metal.set(l, k), 2) : k));
@@ -217,6 +222,7 @@ export class City {
     for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
     // Bille: these young trees on the lawn beside the flag are not there in real life. Moved off the map, so that every other tree stays the same
     for (let i = 0; i < this.bigTrees; i += 2) if (CLEARED.some(([x, z]) => Math.hypot(this.trees[i] * u - x, this.trees[i + 1] * u - z) < 1)) this.trees[i] = this.trees[i + 1] = -32000;
+    if (this.rail) for (let i = 0; i < this.trees.length; i += 2) if (this.rail.near(this.trees[i] * u, this.trees[i + 1] * u, 3.4)) this.trees[i] = this.trees[i + 1] = -32000;
     this.treeChunks = bins(CHUNK);
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;
@@ -249,8 +255,9 @@ export class City {
       if (this.lineKind[l] < 5) continue;
       const a = this.lineAt[l], e = this.lineAt[l + 1] - 1, at = i => [L[i * 2] * u, L[i * 2 + 1] * u], wall = (i, [ax, az], [bx, bz], half) => {
         const [x, z] = at(i), n = Math.hypot(bx - ax, bz - az), m = Math.ceil(half / 0.85);
-        for (let q = -m; q <= m; q++) { const o = (q / m) * (half - 0.9); this.post(x - ((bz - az) / n) * o, z + ((bx - ax) / n) * o, 0.9); }
+        for (let q = -m; q <= m; q++) { const o = (q / m) * (half - 0.9); this.post(x - ((bz - az) / n) * o, z + ((bx - ax) / n) * o, 0.9, this.high5[l] - 1); }
       };
+      if (this.lineKind[l] === 6 && this.rail) continue; // rail.js has all the bridges
       if (this.lineKind[l] === 6) {
         const half = Math.hypot(at(e)[0] - at(a + 1)[0], at(e)[1] - at(a + 1)[1]);
         wall(a, at(a), at(a + 1), half), wall(a + 1, at(a), at(a + 1), half);
@@ -258,8 +265,10 @@ export class City {
       }
       this.high5[l] = Math.max(this.floor(...at(a)), this.floor(...at(e))) + 4;
       for (let i = a; i < e; i++) this.high5[l] = Math.max(this.high5[l], this.floor(...at(i)) + Math.hypot(at(i + 1)[0] - at(i)[0], at(i + 1)[1] - at(i)[1]) / 2 + 2);
+      if (this.rail) this.high5[l] = Math.min(...this.rail.arches[Object.keys(this.high5).length - 1]);
       for (let i = a + 1; i < e; i++) wall(i, at(i - 1), at(i + 1), 4.4);
     }
+    this.rail?.join();
     this.skate = new Skatepark(this);
     // the pier is a deck above the sea
     const p = this.pier;
@@ -404,15 +413,16 @@ export class City {
   car(r) {
     return (this.roadKind[r] & 31) < this.drive;
   }
-  post(x, z, r) {
+  // top: how high it is. Whoever is above that goes over it
+  post(x, z, r, top = 1e9) {
     const k = this.roadBins.cell(x, z),
       l = this.postBins.get(k);
-    this.posts.push([x, z, r]);
+    this.posts.push([x, z, r, top]);
     l ? l.push(this.posts.length - 1) : this.postBins.set(k, [this.posts.length - 1]);
   }
   // the ground as it is drawn: two flat triangles in each square
-  floor(x, z) { return this.ground0(x, z) - this.pit.depth(x, z); }
-  // the same without the hollow in the middle of The Level
+  floor(x, z) { const y = this.ground0(x, z) - this.pit.depth(x, z); return this.rail ? y + this.rail.delta(x, z) : y; }
+  // the same without the hollow in the middle of The Level, and without cuttings and banks for the railway
   ground0(x, z) {
     const a = Math.min(this.nx - 1.001, Math.max(0, (x - this.x0) / this.cell)),
       b = Math.min(this.nz - 1.001, Math.max(0, (z - this.z0) / this.cell)),
@@ -436,7 +446,8 @@ export class City {
       const y = this.skate.y(x, z);
       if (y !== null) return y;
     }
-    const f = this.floor(x, z) + this.bridge(x, z);
+    let f = this.floor(x, z) + this.bridge(x, z);
+    if (this.rail) f = this.rail.stand(x, z, f, from);
     return from > this.pierHigh - 1.5 && this.onPier(x, z) ? Math.max(f, this.pierHigh) : f;
   }
   // how high the way over an arch bridge stands above the ground
@@ -468,12 +479,13 @@ export class City {
     return best;
   }
   // everything solid within r of a spot: calls hit(nx, nz, depth), pointing away from the thing
-  solid(x, z, r, hit) {
+  // y: how high it is, for what can be passed over or under
+  solid(x, z, r, hit, y = null) {
     const u = 1 / this.unit,
       Q = this.buildPts,
       seen = new Set();
-    for (const [ax, az, bx, bz, w] of this.barriers) {
-      if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || z < Math.min(az, bz) - 3 || z > Math.max(az, bz) + 3) continue;
+    for (const [ax, az, bx, bz, w, from = -1e9, to = 1e9] of this.barriers) {
+      if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || z < Math.min(az, bz) - 3 || z > Math.max(az, bz) + 3 || (y ?? from) < from || (y ?? to) > to) continue;
       const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), nx = x - ax - dx * t, nz = z - az - dz * t, d = Math.hypot(nx, nz);
       if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);
     }
@@ -493,9 +505,9 @@ export class City {
         }
       }
       for (const p of this.postBins.get(k) || []) {
-        const [px, pz, pr] = this.posts[p],
+        const [px, pz, pr, top] = this.posts[p],
           d = Math.hypot(x - px, z - pz);
-        if (d < r + pr && d > 1e-6) hit((x - px) / d, (z - pz) / d, r + pr - d);
+        if (d < r + pr && d > 1e-6 && !(y > top)) hit((x - px) / d, (z - pz) / d, r + pr - d);
       }
     }
   }
