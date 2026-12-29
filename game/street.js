@@ -110,12 +110,18 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
     const x = T[i * 2] * u, z = T[i * 2 + 1] * u, h = y(x, z), kind = C.thingKind[i], X = x - x0, Z = z - z0;
     if (kind === 0) {
       // the seafront's own: a fat foot, a tall post, two lanterns, and a string of lights to the next one
+      if (x < -20) {
+        // Hove has its own: silver, with a bent arm on each side, and no string of lights
+        S.box(X, h - 0.2, Z, 0.46, 1.3, 0.46, STEEL), S.box(X, h + 1.1, Z, 0.17, 6.9, 0.17, STEEL), S.box(X, h + 7.5, Z, 1.8, 0.1, 0.1, STEEL), S.box(X, h + 8, Z, 0.26, 0.4, 0.26, STEEL);
+        for (const a of [0.85, -0.85]) S.box(X + a, h + 6.8, Z, 0.36, 0.7, 0.36, BULB);
+        continue;
+      }
       S.box(X, h - 0.2, Z, 0.55, 1.4, 0.55, SEA);
       S.box(X, h + 1.2, Z, 0.2, 7, 0.2, SEA);
       S.box(X, h + 7.6, Z, 1.7, 0.12, 0.12, SEA), S.box(X, h + 7.6, Z, 0.12, 0.12, 1.7, SEA);
       for (const [a, b] of [[0.8, 0], [-0.8, 0]]) S.box(X + a, h + 6.85, Z + b, 0.42, 0.75, 0.42, BULB);
       S.box(X, h + 8.2, Z, 0.3, 0.5, 0.3, CREAM);
-      if (i + 1 < C.thingKind.length && C.thingKind[i + 1] === 0) {
+      if (i + 1 < C.thingKind.length && C.thingKind[i + 1] === 0 && T[i * 2 + 2] * u > -20) {
         const bx = T[i * 2 + 2] * u, bz = T[i * 2 + 3] * u, l = Math.hypot(bx - x, bz - z), hb = y(bx, bz);
         if (l < 60) for (let q = 1; q < 14; q++) { const t = q / 14, d = h + 8.1 + (hb - h) * t - 1.7 * 4 * t * (1 - t); S.box(X + (bx - x) * t, d, Z + (bz - z) * t, 0.16, 0.2, 0.16, BULB); }
         if (l < 60) for (let q = 0; q < 7; q++) { const s = t => [X + (bx - x) * t, h + 8.2 + (hb - h) * t - 1.7 * 4 * t * (1 - t), Z + (bz - z) * t], a = s(q / 7), b = s((q + 1) / 7), up = v => [v[0], v[1] + 0.05, v[2]]; S.quad(a, b, up(b), up(a), DARK), S.quad(b, a, up(a), up(b), DARK); }

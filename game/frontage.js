@@ -5,7 +5,7 @@ import { col, mix } from './paint.js';
 import { CELL, SINGLE } from './walls.js';
 
 const kept = new Map(), C = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h));
-export function extras({ W, S, T, letters }, { O, a, d, n, l, base, top, seed, color }) {
+export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top, seed, color }) {
   const P = (t, o, y) => [a[0] + d[0] * t + n[0] * o, y, a[1] + d[1] * t + n[1] * o];
   const flat = (t0, t1, y0, y1, o, c, k = 1) => S.quad(P(t1, o, y0), P(t0, o, y0), P(t0, o, y1), P(t1, o, y1), c, k);
   // any flat shape with no dents, its corners given as [metres along, height]
@@ -30,6 +30,30 @@ export function extras({ W, S, T, letters }, { O, a, d, n, l, base, top, seed, c
   };
   (O.slabs || []).forEach(([f0, f1, y0, y1, o, c]) => block(f0 * l, f1 * l, base + y0, base + y1, o, c ? C(c) : color));
   (O.glass || []).forEach(([f0, f1, y0, y1, nx = 1, ny = 1, frame = '#e9e7e0', o = 0.03], i) => { if (o > 0.1) block(f0 * l - 0.12, f1 * l + 0.12, base + y0 - 0.15, base + y1 + 0.15, o - 0.01, C(frame)); glass(f0 * l, f1 * l, base + y0, base + y1, nx, ny, frame, o, i); });
+  // columns that stand half out of the wall, with a foot and a wider top: [along, from, to, how thick]
+  for (const [f, y0, y1, r, c] of O.columns || []) {
+    const t = f * l, k = c ? C(c) : color, p = [[-1, 0.02], [-0.62, 0.8], [0, 1.1], [0.62, 0.8], [1, 0.02]];
+    for (let i = 0; i < 4; i++) { const [u, v] = [p[i], p[i + 1]]; S.quad(P(t + v[0] * r, v[1] * r, base + y0), P(t + u[0] * r, u[1] * r, base + y0), P(t + u[0] * r, u[1] * r, base + y1), P(t + v[0] * r, v[1] * r, base + y1), k); }
+    block(t - r * 1.25, t + r * 1.25, base + y0, base + y0 + 0.35, r * 1.3, k), block(t - r * 1.3, t + r * 1.3, base + y1 - r * 1.3, base + y1, r * 1.4, k);
+  }
+  // a low wall of small stone posts under a rail: [from, to, height, how high, how far out, colour]
+  for (const [f0, f1, y0, h, o, c] of O.balus || []) {
+    const t0 = f0 * l, t1 = f1 * l, k = c ? C(c) : color, n = Math.max(2, Math.round((t1 - t0) / 0.42)), y = base + y0;
+    block(t0, t1, y, y + 0.16, o, k), block(t0, t1, y + h - 0.16, y + h, o + 0.04, k);
+    for (let i = 0; i <= n; i++) { const t = t0 + ((t1 - t0) * i) / n, w = i % 6 ? 0.075 : 0.2; flat(Math.max(t0, t - w), Math.min(t1, t + w), y + 0.15, y + h - 0.15, o - (i % 6 ? 0.06 : 0), k, i % 6 ? 0.9 : 1); }
+  }
+  // balconies of any length: [from, to, height, how far out, 'iron', 'glass' or the colour of a solid front, colour of a hood over it, how high the hood]
+  for (const [f0, f1, y0, o, kind, hood, up = 2.7] of O.decks || []) {
+    const t0 = f0 * l, t1 = f1 * l, y = base + y0, solid = kind[0] === '#', q = [[t0, 0], [t0, o], [t1, o], [t1, 0]].map(([t, e]) => { const v = P(t, e, y); return [v[0], v[2]]; });
+    block(t0, t1, y - 0.16, solid ? y + 0.95 : y, o, C(solid ? kind : O.deck ?? '#ecebe5'));
+    if (kind === 'iron') for (let i = 0; i < 3; i++) rail(F, ...q[i], ...q[i + 1], y, y, 1.02, C('#22262a'), 0.012, 0.245, 3.2);
+    if (kind === 'glass') flat(t0, t1, y + 0.05, y + 1, o, C('#9db6bd')), flat(t0, t1, y + 1, y + 1.06, o, C('#e4e6e6'));
+    if (hood) {
+      const h = C(hood), f = [P(t1, o + 0.12, y + up - 0.35), P(t0, o + 0.12, y + up - 0.35), P(t0, 0, y + up + 0.2), P(t1, 0, y + up + 0.2)], n = Math.max(1, Math.round((t1 - t0) / 2.6));
+      S.quad(...f, h), S.quad(...[...f].reverse(), h, 0.6);
+      for (let i = 0; i <= n; i++) { const v = P(t0 + 0.05 + ((t1 - t0 - 0.1) * i) / n, o - 0.05, y); S.box(...v, 0.06, up - 0.33, 0.06, C(O.iron ?? '#22262a')); }
+    }
+  }
   // half-round: glass under a stone ring, or with 0 at the end only the ring on the wall
   for (const [f, y0, r, frame = '#e9e7e0', open = 1] of O.arches || []) {
     const t = f * l, y = base + y0, at = (k, r) => [t + Math.cos((k * Math.PI) / 8) * r, y + Math.sin((k * Math.PI) / 8) * r], c = C(frame);
@@ -97,6 +121,13 @@ const ART = {
     p.flat(0, p.l, p.base + y0, p.base + y0 + 0.2, 0.05, k), p.flat(0, p.l, p.base + y1 - 0.2, p.base + y1, 0.05, k);
     for (let i = 0; i <= m; i++) { const t = Math.min(p.l - 0.08, Math.max(0.08, (i * p.l) / m)); p.flat(t - 0.08, t + 0.08, p.base + y0, p.base + y1, 0.045, k); }
   },
+  // a stone bay with glass on every storey: from, to, how many storeys, how high each, how far out it stands
+  glazed(p, f0, f1, m, h, o = 0.9) {
+    const t0 = f0 * p.l + 0.2, t1 = f1 * p.l - 0.2, n = Math.max(2, Math.round((t1 - t0) / 1)), g = C('#3b4852'), w = C('#ecebe5');
+    for (let s = 0; s < m; s++) { const y = p.base + h * (s + (m > 5 ? 0.12 : 0.06)) + 0.75, y1 = p.base + h * (s + 1) - 0.45; p.flat(t0, t1, y, y1, o + 0.02, g, 0.8 + mix(p.seed + s, 4) * 0.2); for (let i = 0; i <= n; i++) { const t = t0 + ((t1 - t0) * i) / n; p.flat(t - 0.04, t + 0.04, y, y1, o + 0.03, w); } p.flat(t0, t1, y1 - 0.55, y1 - 0.48, o + 0.03, w); }
+  },
+  // the glass front of a restaurant that is built out
+  lounge(p, o) { const n = Math.round(p.l / 1.5); for (let i = 0; i < n; i++) p.flat(p.l * 0.03 + ((p.l * 0.94) * (i + 0.05)) / n, p.l * 0.03 + ((p.l * 0.94) * (i + 0.95)) / n, p.base + 0.5, p.base + 2.6, o, C('#55707c'), 0.85 + (i % 3) * 0.12); },
   // long legs in striped stockings, kicking on the roof of the cinema
   legs(p) {
     const B = p.top + 0.5, x = p.l * 0.5;

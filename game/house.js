@@ -97,9 +97,9 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       if (lo < base) face(W, ...a, ...q, lo - 0.2, base, 0, 1, 0, 0.3, color, 0.7);
     }
     if (single) {
-      W.tag = [...(look === 'hut' && i !== longest(L, 1) ? CELL.blank : single), seed, SINGLE];
+      W.tag = [...(look === 'hut' && i !== (own?.face ?? longest(L, 1)) ? CELL.blank : single), seed, SINGLE];
       const u = look === 'church' ? Math.max(1, Math.round(l / 4)) : 1;
-      face(W, ...a, ...q, base, top, 0, l < 1.4 && look !== 'hut' ? 0.02 : u, 0, look === 'church' ? Math.max(1, Math.round(tall / 9)) : 1, color);
+      face(W, ...a, ...q, base, top, 0, l < 1.4 && look !== 'hut' ? 0.02 : u, 0, look === 'church' ? Math.max(1, Math.round(tall / 9)) : 1, own?.leaf && i === own.face ? paintOf(own.leaf) : color);
       continue;
     }
     // On a hill the shops go up in steps, each with its floor at the pavement. from, to, floor, and where its upstairs begins
@@ -203,7 +203,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       else if (id === 3) at(0.6, 0.5, 1.05, 0.5, IRON), at(0.6, 0.56, 0.1, 0.56, COPPER, 1.05);
       else if (id === 4 && D.kind === SORT.gifts) at(0.5, 1, 0.35, 0.5, CRATE), at(0.5, 0.9, 0.12, 0.42, FRUIT[mix(b + k, 5)], 0.33);
     }
-    if (own) { const first = store && steps.length ? Math.max(...steps.map(s => s[3])) : own.low ? base + own.low : 0; ownFront({ W, S, F }, { b, a, q, l, d, n, own: O ?? own, base, top, high, floors, color, front, seed, main: !!O, level, first }); if (O) extras({ W, S, T, letters }, { O, a, d, n, l, base, top, seed, color }); continue; }
+    if (own) { const first = store && steps.length ? Math.max(...steps.map(s => s[3])) : own.low ? base + own.low : 0; ownFront({ W, S, F }, { b, a, q, l, d, n, own: O ?? own, base, top, high, floors, color, front, seed, main: !!O, level, first }); if (O) extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top, seed, color }); continue; }
     const from = shop ? 1 : 0;
     if (look === 'regency' || look === 'crescent' || look === 'metropole') {
       shelf(S, a, d, n, 0, l, top - 0.75, 0.32, 0.5, look === 'crescent' ? TRIM : color === undefined ? TRIM : color);
