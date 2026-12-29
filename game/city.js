@@ -5,10 +5,12 @@ import { steine } from './steinedata.js';
 import { steineFronts } from './steinefronts.js';
 import { londonRoad } from './londonroad.js';
 import { marineParade } from './marineparade.js';
+import { kingsRoad } from './kingsroad.js';
 import { londonStreet } from './londonstreet.js';
 import { byHand, crescent, fences } from './crescentdata.js';
 import { garden, gate, isPavilion } from './paviliondata.js';
 import { estate, estateWalls } from './estatedata.js';
+import { hotels } from './hoteldata.js';
 import { pavGarden, pavGardenWalls } from './pavgardendata.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
@@ -159,6 +161,7 @@ export class City {
     this.level();
     crescent(this);
     estate(this);
+    hotels(this);
     pavGarden(this);
     station(this);
     pierMap(this);
@@ -239,6 +242,7 @@ export class City {
     steineFronts(this);
     londonRoad(this);
     marineParade(this);
+    this.kingsLeft = kingsRoad(this);
     fences(this);
     estateWalls(this);
     pavGardenWalls(this);
