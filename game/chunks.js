@@ -22,7 +22,6 @@ import { tree } from './trees.js';
 import { SUN } from './sky.js';
 import { within } from './skate.js';
 import { inCorner } from './cornerdata.js';
-import { inTown } from './northlainestreet.js';
 import { roadMaterial, groundMaterial, solidMaterial, GRIT, TAR, LANES, DRAIN, COVER, EDGED, PAINT, SLABS, APRON, PLAIN, PATH as TRACK, BIKE, APART, CYCLE, RING, SHARED, BRICKS } from './ground.js';
 import { BROWNS, REDS, UNDER, bricked, layBricks } from './lanesground.js';
 // how a path for bicycles is drawn, by City.path
@@ -30,7 +29,7 @@ const LOOKS = [0, CYCLE, SHARED, RING];
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
 // the grass of The Level is a fresher green, and its old trees are darker than those in the streets
-const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), onVerge = (x, z) => x > 1572 && x < 1846 && z > -95 && z < 215 && within(PARK, x, z) > -24, turf = (C, kind, x, z) => bricked(x, z) ? UNDER : (onVerge(x, z) ? LAWN : C.crescent.lawn(x, z) || C.pavGarden.lawn(x, z) || C.parkland.lawn(x, z) || C.queens.lawn(x, z) ? LAWN : kind === 1 && inTown(x, z) ? PAVE : GROUND[kind]);
+const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), onVerge = (x, z) => x > 1572 && x < 1846 && z > -95 && z < 215 && within(PARK, x, z) > -24, turf = (C, kind, x, z) => bricked(x, z) ? UNDER : (onVerge(x, z) ? LAWN : C.crescent.lawn(x, z) || C.pavGarden.lawn(x, z) || C.parkland.lawn(x, z) || C.queens.lawn(x, z) ? LAWN : kind === 1 && C.slabbed(x, z) ? PAVE : GROUND[kind]);
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030'), GRITTY = col('#c4ab95'), PRESTON = { tar: col('#86868a'), path: col('#a09a92'), buff: col('#c2ab88'), stone: col('#aaa598') };
 // what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
 const leaves = () => paint(1024, 1024, (g, w, h) => {
