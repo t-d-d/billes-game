@@ -287,6 +287,8 @@ vec4 fine = texture2D(detail, on * .42);
 if (bricks > 0.) {
   vec3 b = texture2D(brick, on * vec2(.8, .86)).rgb; float lots = texture2D(grit, on * .09 + q.z * .17).g;
   diffuseColor.rgb = mix(diffuseColor.rgb, b * mix(vec3(.62, .55, .56), vec3(1.12, .98, .84), luck(q.z, 9.)) * (.72 + .6 * lots), bricks);
+  // yellow bricks, and very dark ones, take the colour of the wall: the photograph is of red ones
+  if ((vColor.g > vColor.r * .6 && vColor.b < vColor.r * .376) || vColor.r < .1) diffuseColor.rgb = mix(diffuseColor.rgb, vColor * (vColor.r < .1 ? 1.7 : 1.) * min(1.5, .45 + .55 * dot(b, vec3(.4, .4, .2)) / .16) * (.6 + .5 * lots), bricks);
   bump = texture2D(detail, on * vec2(.8, .86)).b * .012 * bricks;
 }
 diffuseColor.rgb *= mix(1., .42 + fine.r, tint * (.35 + .65 * close));

@@ -3,6 +3,8 @@ import { SCREEN, behind, facing, flint } from './facing.js';
 import { fronts } from './fronts.js';
 import { steine } from './steinedata.js';
 import { steineFronts } from './steinefronts.js';
+import { hove } from './hovedata.js';
+import { hoveFronts } from './hovefronts.js';
 import { londonRoad } from './londonroad.js';
 import { marineParade } from './marineparade.js';
 import { kingsRoad } from './kingsroad.js';
@@ -247,6 +249,8 @@ export class City {
     londonRoad(this);
     marineParade(this);
     this.kingsLeft = kingsRoad(this);
+    hove(this);
+    hoveFronts(this);
     fences(this);
     estateWalls(this);
     pavGardenWalls(this);
