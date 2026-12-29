@@ -5,6 +5,7 @@ import { col, mix } from './paint.js';
 import { CELL, SINGLE } from './walls.js';
 import { gaps } from './prestonroad.js';
 import { KEMPART } from './kemptownart.js';
+import { NORTHART } from './northlaineart.js';
 
 const kept = new Map(), C = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h));
 export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top, seed, color }) {
@@ -144,6 +145,7 @@ const dot = (p, x, y, r, o, c, n = 6) => p.shape(Array.from({ length: n }, (_, i
 // The real walls have paintings by local artists. These are not copies of them: only our own simple pictures in the same colours
 const ART = {
   ...KEMPART,
+  ...NORTHART,
   // squares cut in two, each half another colour
   cubes(p, y0, y1, f0 = 0, f1 = 1) {
     const X = ['#d8508c', '#3f7fc4', '#f0a03c', '#26262c', '#7a58a8', '#e8e2da', '#e2564a', '#58b4c8', '#26262c'], w = 0.95;

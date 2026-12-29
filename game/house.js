@@ -115,7 +115,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       const ends = list ? [0, ...list.map(s => (s.to ?? 1) * l)] : [0, ...boards.slice(1).map((s, k) => ((s[2] + boards[k][2]) / 200) * l), l];
       for (let k = 1; k < ends.length - 1; k++) ends[k] = Math.max(ends[k - 1] + 2.4, Math.min(ends[k], l - 2.4 * (ends.length - 1 - k)));
       for (let k = 0; k + 1 < ends.length; k++) {
-        const [e, f] = [ends[k], ends[k + 1]], name = boards[k]?.[4], H = list?.[k] ?? own?.shop, D = H ? { ...dress(name, boards[k]?.[5], b * 3 + k), blade: false, lamps: false, ...H, paint: paintOf(H.paint), ink: paintOf(H.ink ?? '#f4f3ee'), awning: Array.isArray(H.awning) ? H.awning : H.awning ? paintOf(H.awning) : null } : dress(name, boards[k]?.[5], b * 3 + k), units = Math.max(1, Math.round((f - e) / 6)), P = t => [a[0] + d[0] * t, a[1] + d[1] * t], parts = Math.max(1, Math.min(Math.floor((f - e) / 4), Math.ceil(Math.abs(level(f) - level(e)) / 0.45)));
+        const [e, f] = [ends[k], ends[k + 1]], name = boards[k]?.[4], H = list?.[k] ?? own?.shop, D = H ? { ...dress(name, boards[k]?.[5], b * 3 + k), blade: false, lamps: false, ...H, paint: paintOf(H.paint), ...(H.board && { board: paintOf(H.board) }), ink: paintOf(H.ink ?? '#f4f3ee'), awning: Array.isArray(H.awning) ? H.awning : H.awning ? paintOf(H.awning) : null } : dress(name, boards[k]?.[5], b * 3 + k), units = Math.max(1, Math.round((f - e) / 6)), P = t => [a[0] + d[0] * t, a[1] + d[1] * t], parts = Math.max(1, Math.min(Math.floor((f - e) / 4), Math.ceil(Math.abs(level(f) - level(e)) / 0.45)));
         let sign = null;
         for (let j = 0; j < parts; j++) {
           const g = e + ((f - e) * j) / parts, h = e + ((f - e) * (j + 1)) / parts, y = Math.max(level(g), level(h)) - 0.12, up = floors > 1 ? y + ground0 : top, wide = Math.max(1, Math.round(units / parts));
@@ -169,7 +169,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
         const P = (t, o, y) => [a[0] + d[0] * t + n[0] * o, y, a[1] + d[1] * t + n[1] * o];
         S.quad(P(l, 0.14, top - 0.1), P(0, 0.14, top - 0.1), P(0, 0.14, top + 0.02), P(l, 0.14, top + 0.02), c), S.quad(P(l, 0, top - 0.12), P(0, 0, top - 0.12), P(0, 0.14, top - 0.1), P(l, 0.14, top - 0.1), c, 0.6);
       }
-      if (mix(b * 11 + i, 7) === 0 && !flat) { // a dish that looks up to the south
+      if (mix(b * 11 + i, 7) === 0 && !flat && !(own?.swept === 21 && floors === 1)) { // a dish that looks up to the south
         const t = at < 1 ? 0.75 : l - 0.75, y = top - 0.75, m = [a[0] + d[0] * t + n[0] * 0.32, y, a[1] + d[1] * t + n[1] * 0.32], R = 0.3, A = [n[0] * 0.8 + d[0] * 0.5, n[1] * 0.8 + d[1] * 0.5], ring = q => { const u = Math.cos(q * 0.7854) * R, v = Math.sin(q * 0.7854) * R; return [m[0] - A[1] * u - A[0] * v * 0.35, m[1] + v, m[2] + A[0] * u - A[1] * v * 0.35]; };
         for (let q = 0; q < 8; q++) S.tri(ring(q + 1), ring(q), m, DISH), S.tri(ring(q), ring(q + 1), m, DISH, 0.6);
         strip(S, [m[0] - n[0] * 0.32, y - 0.1, m[2] - n[1] * 0.32], m, [0, 0.05, 0], STEEL);
@@ -259,7 +259,7 @@ function setBack(pens, o) {
   const { shop, shops, slabs, tidy, swept } = own, moved = p.slice(), y = Math.min(ground[i], ground[j]);
   (moved[i] = back(a)), (moved[j] = back(q));
   house(pens, { ...o, p: [a, q, back(q), back(a)], side: [1, 0, 2, 0], ground: [ground[i], ground[j], y, y], lo: Math.min(o.lo, y), look: 'terrace', signs: signs.filter(s => s[1] === i).map(s => [s[0], 0, ...s.slice(2)]), own: { shop, shops, tidy, swept, slabs, color: own.color, high: own.low, low: own.low, floors: 1, cols: 0, flat: 1, main: 0, party: [2] } });
-  house(pens, { ...o, p: moved, shop: false, signs: signs.filter(s => s[1] !== i), own: { ...own, back: 0, slabs: own.upper, shop: null, shops: null, cols: own.cols ?? 0 } });
+  house(pens, { ...o, p: moved, shop: false, signs: signs.filter(s => s[1] !== i), own: { ...own, back: 0, low: own.step ?? own.low, slabs: own.upper, shop: null, shops: null, cols: own.cols ?? 0 } });
 }
 // one outline on the map that is really a few buildings of different heights: each has its own corners, in metres on the map, and its own words
 function parted(pens, o) {
@@ -476,7 +476,7 @@ const BOARD_OUT = 0.13;
 function shopfront(W, S, a, d, n, g, h, y, up, D, first, last, named) {
   const H = up - y, lo = y + H * 0.745, post = D.chain ? 0.1 : 0.2, c = D.front === 0 || D.front === 3 ? D.paint : TRIM, P = (t, o, y) => [a[0] + d[0] * t + n[0] * o, y, a[1] + d[1] * t + n[1] * o];
   if (h - g < 1.5) return;
-  shelf(S, a, d, n, g + 0.02, h - 0.02, lo, H * 0.235, BOARD_OUT, D.paint);
+  shelf(S, a, d, n, g + 0.02, h - 0.02, lo, H * 0.235, BOARD_OUT, D.board ?? D.paint);
   // the paint itself comes from the plain part of the shop's own picture: other things that are green are drawn as leaves
   const skin = (t0, t1, y0, y1, o) => { W.tag = [D.kind, D.front, D.seed, SHOP]; face(W, ...[t0, t1].flatMap(t => [a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o]), y0, y1, 0, 1, 0.82, 0.95, D.paint, 1); };
   skin(g + 0.02, h - 0.02, lo, lo + H * 0.235, BOARD_OUT + 0.004);

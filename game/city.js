@@ -9,6 +9,7 @@ import { londonRoad } from './londonroad.js';
 import { marineParade } from './marineparade.js';
 import { parkRoads } from './parkroads.js';
 import { kemptown } from './kemptown.js';
+import { northLaine } from './northlaine.js';
 import { kempStreet } from './kempstreet.js';
 import { parkEdge } from './parkedge.js';
 import { queensRoads } from './queensroads.js';
@@ -274,6 +275,7 @@ export class City {
     this.parkLeft = parkRoads(this);
     this.queensLeft = queensRoads(this);
     this.kempLeft = kemptown(this);
+    this.laineLeft = northLaine(this);
     this.freshLeft = freshfield(this);
     this.kingsLeft = kingsRoad(this);
     hove(this);
