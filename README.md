@@ -69,7 +69,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/londonstreet.js`, `game/londondraw.js` | What stands on London Road and is painted on it: where the lamps, shelters, cycle stands and crossings are, and how they are drawn |
 | `game/prestonroad.js` | The fronts of Preston Road from Preston Circus to the park, one by one: 100 buildings, their shops, garden walls and steps, and the tall flats behind the circus |
 | `game/prestonstreet.js`, `game/prestondraw.js` | What stands on Preston Road and is painted on it: red and yellow lines, parking bays with cars, lamps, bollards, planters and hire bicycles, and how they are drawn |
-| `game/northroad.js`, `game/northart.js`, `game/northstreet.js` | The fronts of North Road from Queen's Road to the Steine and of Trafalgar Street from the station down, one by one, the few shapes no other street has, and where its lamps, cycle stands and 20 rings are |
+| `game/northroad.js`, `game/northart.js`, `game/northstreet.js` | The fronts of North Road from Queen's Road to the Steine, of Trafalgar Street from the station down and of Queen's Road, one by one, the few shapes no other street has, and where its lamps, cycle stands and 20 rings are |
 | `game/passages.js`, `game/waycut.js`, `game/passagedraw.js` | The ten ways under a house, six in Kemptown and four by the North Laine, that are open in real life: where they are, how they are cut out of the house, and what one sees inside |
 | `game/fronts.js` | The fronts that were read quickly, a whole street at a time: turns a few numbers a house into the same kind of list as `facing.js`, which wins where both have one |
 | `game/crescent.js`, `game/crescentdata.js` | Hanover Crescent: its wall, gates, lodges, parking bays and front gardens; where they stand and what stops a vehicle |
@@ -131,7 +131,7 @@ St Peter's Church has its real size and shape, measured from photographs of 2020
 
 The side streets of Kemptown and of the Queen's Park neighbourhood were read the same quick way: 4,120 houses, with their iron balconies and gables. On a sample of 60 that was read twice, about 55 had nothing wrong. Some 350 that were blurred, behind scaffolding or behind trees, and about as many that no road passes, keep the usual look.
 
-North Road and Trafalgar Street were done one building at a time from photographs, most of August 2024: 117 buildings with their shops, colours, windows and signs in plain letters. Heights are good to about a metre. One house on North Road and the front of the Prince Albert were behind scaffolding and are guesses, and so are the backs of the corner buildings and the exact places of lamps and cycle stands. The archway to Barrack Yard is open.
+North Road, Trafalgar Street and Queen's Road were done one building at a time from photographs, most of August 2024: 204 buildings with their shops, colours, windows and signs in plain letters. Heights are good to about a metre. One house on North Road and the front of the Prince Albert were behind scaffolding, as was the corner shop by the Clock Tower, and are guesses, and so are the backs of the corner buildings and the exact places of lamps and cycle stands. The archway to Barrack Yard is open.
 
 The housing streets between North Road and London Road, and in front of the station, were read the same way: 656 houses, from Kemp Street, Over Street and Tidy Street to Clifton Street and New England Street. On a sample of 40 looked at again, one was wrong and was put right. The doorway of Gloucester Passage is made wider than the real one, so that the car fits too.
 
