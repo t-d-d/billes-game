@@ -67,6 +67,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/londonstreet.js`, `game/londondraw.js` | What stands on London Road and is painted on it: where the lamps, shelters, cycle stands and crossings are, and how they are drawn |
 | `game/prestonroad.js` | The fronts of Preston Road from Preston Circus to the park, one by one: 100 buildings, their shops, garden walls and steps, and the tall flats behind the circus |
 | `game/prestonstreet.js`, `game/prestondraw.js` | What stands on Preston Road and is painted on it: red and yellow lines, parking bays with cars, lamps, bollards, planters and hire bicycles, and how they are drawn |
+| `game/passages.js`, `game/waycut.js`, `game/passagedraw.js` | The six ways under a house in Kemptown that are open in real life: where they are, how they are cut out of the house, and what one sees inside |
 | `game/fronts.js` | The fronts that were read quickly, a whole street at a time: turns a few numbers a house into the same kind of list as `facing.js`, which wins where both have one |
 | `game/crescent.js`, `game/crescentdata.js` | Hanover Crescent: its wall, gates, lodges, parking bays and front gardens; where they stand and what stops a vehicle |
 | `game/station.js`, `game/stationdata.js` | Brighton station, inside and out: its floor, walls, roof, platforms and ways in; where they stand and what stops a vehicle |

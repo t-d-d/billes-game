@@ -28,6 +28,7 @@ import { hotels } from './hoteldata.js';
 import { arches } from './archesdata.js';
 import { pavGarden, pavGardenWalls } from './pavgardendata.js';
 import { preston, prestonWalls } from './prestondata.js';
+import { buried, onWay, passages } from './passages.js';
 import { queens, queensWalls } from './queensdata.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
@@ -179,6 +180,7 @@ export class City {
     this.treeKind ??= new Uint8Array(this.trees.length / 2);
     this.mapTrees ??= this.treeKind.length;
     this.level();
+    buried(this);
     prestonWide(this);
     crescent(this);
     estate(this);
@@ -282,6 +284,7 @@ export class City {
     prestonWalls(this);
     queensWalls(this);
     fronts(this);
+    passages(this);
     pierWalls(this);
     if (this.shore) shoreLines(this), arches(this);
     for (const l of this.terrace?.fences ?? []) this.goneLines.add(l);
@@ -597,6 +600,7 @@ export class City {
       for (const b of this.wallBins.in(k)) {
         if (seen.has(b)) continue;
         seen.add(b);
+        if (this.waysOn?.has(b) && onWay(this, b, x, z, 1.4)) continue;
         const s = this.buildAt[b],
           e = this.buildAt[b + 1];
         for (let i = s; i < e; i++) {
@@ -634,7 +638,7 @@ export class City {
         const a = Q[i * 2 + 1], d = Q[j * 2 + 1];
         if (a > z * u !== d > z * u && x * u < ((Q[j * 2] - Q[i * 2]) * (z * u - a)) / (d - a) + Q[i * 2]) c = !c;
       }
-      if (c) return true;
+      if (c) return !(this.waysOn?.has(b) && onWay(this, b, x, z, 0.2));
     }
     return false;
   }
