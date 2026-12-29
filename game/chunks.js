@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CHUNK, KERB, PAVED } from './city.js';
 import { col, cols, mix, paint } from './paint.js';
 import { wallMaterial, DETAIL } from './walls.js';
+import { lean } from './lean.js';
 import { house } from './house.js';
 import { cutWays } from './waycut.js';
 import { drawWay } from './passagedraw.js';
@@ -143,16 +144,42 @@ class Pen {
     }
     return at.map(v => v * 3);
   }
-  mesh(mat, index) {
+  // Two triangles side by side share two corners. Each corner is kept once, and a list says which three make each triangle
+  share() {
+    const { p, m, c, t, a, n } = this, ix = new Uint32Array(n), same = (i, j) => p[i * 3] === p[j * 3] && p[i * 3 + 1] === p[j * 3 + 1] && p[i * 3 + 2] === p[j * 3 + 2] && m[i * 3] === m[j * 3] && m[i * 3 + 1] === m[j * 3 + 1] && m[i * 3 + 2] === m[j * 3 + 2] && c[i * 3] === c[j * 3] && c[i * 3 + 1] === c[j * 3 + 1] && c[i * 3 + 2] === c[j * 3 + 2] && (!t || (t[i * 2] === t[j * 2] && t[i * 2 + 1] === t[j * 2 + 1])) && (!a || (a[i * 4] === a[j * 4] && a[i * 4 + 1] === a[j * 4 + 1] && a[i * 4 + 2] === a[j * 4 + 2] && a[i * 4 + 3] === a[j * 4 + 3]));
+    let k = 0, before = [-1, -1, -1];
+    for (let i = 0; i < n; i += 3) {
+      const now = [0, 0, 0];
+      for (let q = 0; q < 3; q++) {
+        const v = i + q, to = before.find(o => o >= 0 && same(v, o));
+        if (to !== undefined) { now[q] = ix[v] = to; continue; }
+        if (k !== v) { // moved up to the next free place, which is never after its own
+          for (let j = 0; j < 3; j++) (p[k * 3 + j] = p[v * 3 + j]), (m[k * 3 + j] = m[v * 3 + j]), (c[k * 3 + j] = c[v * 3 + j]);
+          if (t) (t[k * 2] = t[v * 2]), (t[k * 2 + 1] = t[v * 2 + 1]);
+          if (a) for (let j = 0; j < 4; j++) a[k * 4 + j] = a[v * 4 + j];
+        }
+        now[q] = ix[v] = k++;
+      }
+      before = now;
+    }
+    this.n = k;
+    return k < 65536 ? Uint16Array.from(ix) : ix;
+  }
+  // keep: the numbers stay as they are, for what is changed or read again later
+  mesh(mat, index, keep) {
     if (!this.n) return null;
-    const g = new THREE.BufferGeometry(), n = this.n, a = (k, d, s, u) => g.setAttribute(k, new THREE.BufferAttribute(d.slice(0, n * s), s, u));
+    const list = index || keep ? null : this.share(), g = new THREE.BufferGeometry(), n = this.n, a = (k, d, s, u) => g.setAttribute(k, new THREE.BufferAttribute(d.slice(0, n * s), s, u));
     a('position', this.p, 3);
-    a('normal', this.m, 3, true);
-    a('color', this.c, 3, true);
+    // three numbers and an empty one: an iPhone would make a second copy of anything that is not in fours
+    const four = (k, d) => { const o = new d.constructor(n * 4); for (let i = 0, j = 0; i < n * 4; i += 4, j += 3) (o[i] = d[j]), (o[i + 1] = d[j + 1]), (o[i + 2] = d[j + 2]); g.setAttribute(k, new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(o, 4), 3, 0, true)); };
+    four('normal', this.m);
+    four('color', this.c);
     if (this.uvs) a('uv', this.t, 2);
     if (this.tag) a('cell', this.a, 4);
-    if (index) g.setIndex(index);
+    if (index || list) g.setIndex(index || new THREE.BufferAttribute(list, 1));
+    g.computeBoundingBox();
     g.computeBoundingSphere();
+    if (!keep) lean(g);
     const m = new THREE.Mesh(g, mat);
     m.matrixAutoUpdate = false;
     return m;
@@ -325,6 +352,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const p = G.p, stony = new Uint8Array(G.n);
       for (let i = 0; i < G.n; i++) stony[i] = C.kindAt(p[i * 3] + x0, p[i * 3 + 2] + z0) === 4 ? 255 : 0;
       group.children[0].geometry.setAttribute('stony', new THREE.BufferAttribute(stony, 1, true));
+      lean(group.children[0].geometry);
     }
     yield;
     // roads: flat strips just above the ground, cut into lengths of up to 8 m to follow it
@@ -631,7 +659,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         P.v(C.x0 + a * C.cell, h < 0.5 ? -8 : h - 3 - C.pit.depth(C.x0 + a * C.cell, C.z0 + b * C.cell), C.z0 + b * C.cell, dx / l, 128 / l, dz / l, kind < 2 ? town : kind === 4 ? sand : kind === 5 ? field : GROUND[kind], 0.94);
       }
     this.farN = [nx, nz];
-    this.far = P.mesh(this.mats.solid, [0, 1, 2]);
+    this.far = P.mesh(this.mats.solid, [0, 1, 2], true);
     this.scene.add(this.far);
     this.farHoles();
   }

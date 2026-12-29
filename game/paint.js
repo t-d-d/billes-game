@@ -1,5 +1,6 @@
 // Small helpers for colour, chance and pictures painted by the game.
 import * as THREE from 'three';
+import { thin } from './lean.js';
 
 export const col = h => { const c = new THREE.Color(h); return [c.r * 255, c.g * 255, c.b * 255]; };
 export const cols = (...a) => a.map(col);
@@ -13,5 +14,5 @@ export function paint(w, h, f, repeat = true) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  return thin(t);
 }

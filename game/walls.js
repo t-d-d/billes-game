@@ -1,6 +1,7 @@
 // Every wall in the city is made of squares, one window wide and one floor high, from one sheet of 8 by 8 pictures.
 // Close to, photographs of brick and plaster lie over it, and behind the glass there is a room, worked out for each dot.
 // Which picture goes where is worked out for each dot on the screen, so a wall is only two triangles however many windows it has.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { GRIT } from './ground.js';
 
@@ -168,7 +169,7 @@ function sheets() {
   cell(7, 7, t => (t.bricks(), t.path('#15181b', g => (g.moveTo(30, N), g.lineTo(30, 130), g.arc(128, 130, 98, Math.PI, 0), g.lineTo(226, N)), 100)));
   const a = A.getImageData(0, 0, N * 8, N * 8), b = B.getImageData(0, 0, N * 8, N * 8);
   for (let i = 3; i < a.data.length; i += 4) a.data[i] = b.data[i - 1];
-  const t = new THREE.DataTexture(new Uint8Array(a.data.buffer), N * 8, N * 8);
+  const t = thin(new THREE.DataTexture(new Uint8Array(a.data.buffer), N * 8, N * 8));
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

@@ -22,6 +22,7 @@ import { prestonPark } from './prestonpark.js';
 import { queensPark } from './queenspark.js';
 import { drawStation } from './station.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
+import { held } from './lean.js';
 import { hide } from './behind.js';
 import { clamp } from './tilt.js';
 import { set, save, askTilt, tiltWorks, tilt, rest, read, landscape } from './input.js';
@@ -30,6 +31,7 @@ import { scr, fit, place } from './screen.js';
 import { startSound, engine, rumble, thump, splash, beep, mute, quiet } from './sound.js';
 
 const $ = id => document.getElementById(id), body = document.body, state = s => (body.dataset.state = s), at = () => body.dataset.state;
+const touchy = matchMedia('(pointer: coarse)').matches;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 const PAINTS = ['#1668b8', '#d6d8d8', '#3f9b2f', '#c21a17', '#e8b90c', '#17181a'];
@@ -86,7 +88,8 @@ function simpler() {
   if (people) (people.want = CROWD()), (crowd.shadows = level < 3);
   const dots = level >= 3 ? 1024 : 2048;
   if (sun.shadow.mapSize.x !== dots) { sun.shadow.mapSize.set(dots, dots); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-  world.reach = level >= 5 ? 2.5 : 3.4;
+  // a phone has far less room for the town than a computer has, and closes the game when it is full
+  world.reach = level >= (touchy ? 3 : 5) ? 2.5 : touchy ? 2.9 : 3.4;
   world.simple = level >= 4;
   PLAINER.value = level >= 4 ? 1 : 0;
   if (crowd) crowd.close = level >= 5 ? 8 : 17;
@@ -299,7 +302,6 @@ function gap(g, now) {
 
 // ---- menus
 const press = (box, v) => { for (const b of $(box).children) b.setAttribute('aria-pressed', b.dataset.v === v); };
-const touchy = matchMedia('(pointer: coarse)').matches;
 function how() {
   body.dataset.way = set.way;
   press('ways', set.way);
@@ -393,7 +395,7 @@ $('drive').onclick = async () => {
 };
 // how the ride stands, kept on the phone every two seconds
 let secs = 0, noteAt = 0, begun = !!before.from, left = Date.now(), gone = false;
-const keep = how => { if (begun && !gone) note(store, { x: car.x, z: car.z, h: car.h, v: window.VERSION, secs, how, at: Date.now(), said: $('last').textContent }); };
+const keep = how => { if (begun && !gone) note(store, { x: car.x, z: car.z, h: car.h, v: window.VERSION, secs, how, mb: Math.round((held.shapes + held.pictures) / 1048576), at: Date.now(), said: $('last').textContent }); };
 if (before.from) $('drive').textContent = 'Drive on';
 if (before.cut) ($('last').textContent = before.cut), ($('last').hidden = false), before.from && keep('away'); // said again if a new version opens the page once more
 addEventListener('pagehide', () => keep('away'));

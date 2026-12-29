@@ -1,5 +1,6 @@
 // The names on shops, pubs, hotels and other buildings: real ones, from the map. Every letter is a small flat square with a
 // picture of that letter, all from one sheet, so that a street full of names is one thing to draw.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { col } from './paint.js';
 
@@ -32,7 +33,7 @@ export class Letters {
     g.fillStyle = '#fff';
     g.textBaseline = 'alphabetic';
     FACES.forEach((f, i) => { g.font = f; for (const [ch, [x, y]] of this.at[i]) if (ch !== ' ') g.fillText(ch, x, y + 47); });
-    const t = new THREE.CanvasTexture(c);
+    const t = thin(new THREE.CanvasTexture(c));
     t.anisotropy = 4;
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, alphaMap: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     // letters are easier to read than their light would make them, on the shady side of a street

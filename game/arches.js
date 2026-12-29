@@ -1,5 +1,6 @@
 // Draws what archesdata.js lists: the shops, bars and doors in the sea wall between the i360 and the pier, the boats and parasols in front of
 // them, and Shelter Hall. Made by looking at photographs, which are not used here: every door and window is painted below. No logos.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { Pen } from './chunks.js';
 import { col } from './paint.js';
@@ -45,7 +46,7 @@ function picture() {
   words.forEach(t => { const [s, b, ink] = t.split('|'); at(t, (w, h) => { box(b, 0, 0, w, h), dim(0, h - 4, w, 4, 0.35), (A.fillStyle = ink), (A.font = '600 38px Georgia, serif'), (A.textAlign = 'center'), (A.textBaseline = 'middle'), A.fillText(s, w / 2, h / 2 + 1, w - 22); }); });
   const a = A.getImageData(0, 0, WIDE, TALL).data, m = M.getImageData(0, 0, WIDE, TALL).data;
   for (let i = 3; i < a.length; i += 4) a[i] = m[i - 1];
-  const t = new THREE.DataTexture(new Uint8Array(a.buffer), WIDE, TALL);
+  const t = thin(new THREE.DataTexture(new Uint8Array(a.buffer), WIDE, TALL));
   t.colorSpace = THREE.SRGBColorSpace, (t.magFilter = THREE.LinearFilter), (t.minFilter = THREE.LinearMipmapLinearFilter), (t.generateMipmaps = true), (t.anisotropy = 8), (t.needsUpdate = true);
   return t;
 }

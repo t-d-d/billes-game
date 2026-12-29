@@ -1,5 +1,6 @@
 // The stone wall that holds up the edge of the hollow in The Level: rough stones of all sizes, painted here, and flat pale slabs on
 // top, level with the grass behind. Its line and height come from pit.js.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { cols, mix } from './paint.js';
 import { within } from './skate.js';
@@ -37,7 +38,7 @@ function stones() {
     const x = any(W), y = i % 3 ? T - any(70) : any(T), r = 30 + any(90);
     for (const o of [-W, 0, W]) { const f = g.createRadialGradient(x + o, y, 0, x + o, y, r), k = i % 2 ? '52 60 30' : '34 30 24'; f.addColorStop(0, `rgb(${k} / .3)`), f.addColorStop(1, `rgb(${k} / 0)`), (g.fillStyle = f), g.fillRect(x + o - r, y - r, r * 2, r * 2); }
   }
-  const t = new THREE.CanvasTexture(c);
+  const t = thin(new THREE.CanvasTexture(c));
   t.wrapS = THREE.RepeatWrapping, t.colorSpace = THREE.SRGBColorSpace, t.anisotropy = 8;
   return t;
 }

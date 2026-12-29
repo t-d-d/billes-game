@@ -1,4 +1,5 @@
 // Graffiti for the skatepark, painted on one sheet when the game starts. All of it is our own: plain cheerful words, faces and lines.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 
 // letters as strokes on a grid 4 wide and 6 high
@@ -89,7 +90,7 @@ export function graffiti() {
   // worn by weather and wheels
   g.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < 9000; i++) { g.globalAlpha = rnd(0.6, 0.15); g.fillRect(rnd(c.width), rnd(c.height), rnd(7, 1), rnd(3, 1)); }
-  const t = new THREE.CanvasTexture(c);
+  const t = thin(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;

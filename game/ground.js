@@ -1,5 +1,6 @@
 // What is underfoot: asphalt, paint, kerbs, paving and grass. All worked out for each dot on the screen from one small
 // picture of grit, so it stays sharp close up and costs nothing to download.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { col, paint } from './paint.js';
 
@@ -42,7 +43,7 @@ function grit(n = 512) {
     d[i * 4 + 2] = crack[i] * 255;
     d[i * 4 + 3] = rnd() * 255;
   }
-  const t = new THREE.DataTexture(d, n, n);
+  const t = thin(new THREE.DataTexture(d, n, n));
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

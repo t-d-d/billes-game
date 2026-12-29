@@ -2,6 +2,7 @@
 // lattice between the columns, and the towers and the porch on the garden side. Made by looking at photographs, which are not used as
 // pictures here: windows, ribs and lattice are painted below. Where things stand was measured from those photographs, to about a metre.
 // Everything is in metres from the middle of the building: a along it, towards the south, b towards the lawn in the east, h above its floor.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { Pen } from './chunks.js';
 import { col } from './paint.js';
@@ -107,7 +108,7 @@ function picture() {
   at('rings', (w, h) => { box(DARK + '.55)', 0, 0, w, h); for (let i = 0; i < 4; i++) shape(A, '#fffaf0', ring(i * 64 + 32, h / 2, 31)), shape(A, '#8b8a7c', ring(i * 64 + 32, h / 2, 17)), line(A, '#fffaf0', 4, g => (g.moveTo(i * 64 + 14, h / 2), g.lineTo(i * 64 + 50, h / 2), g.moveTo(i * 64 + 32, h / 2 - 18), g.lineTo(i * 64 + 32, h / 2 + 18))); });
   const a = A.getImageData(0, 0, SIZE, SIZE).data, m = M.getImageData(0, 0, SIZE, SIZE).data;
   for (let i = 3; i < a.length; i += 4) a[i] = m[i - 1];
-  const t = new THREE.DataTexture(new Uint8Array(a.buffer), SIZE, SIZE);
+  const t = thin(new THREE.DataTexture(new Uint8Array(a.buffer), SIZE, SIZE));
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

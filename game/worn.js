@@ -1,5 +1,6 @@
 // Things that have been used: dust near the ground, small marks, and the gaps between panels, worked out for every point
 // from its place on the model. Pictures would do the same, but these need no download.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { GRIT } from './ground.js';
 
@@ -51,7 +52,7 @@ export function plate(back) {
   if (back === 'square') { x.font = 'bold 92px Arial, sans-serif'; x.fillText('BR44', 128, 54); x.fillText('HTN', 128, 142); }
   else { x.font = 'bold 50px Arial, sans-serif'; x.fillText('BR44 HTN', 128, 31, 236); }
   x.strokeStyle = '#4a3f1c'; x.lineWidth = 4; x.strokeRect(1, 1, 254, c.height - 2);
-  const t = new THREE.CanvasTexture(c);
+  const t = thin(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return (plates[back] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45 }));
 }

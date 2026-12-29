@@ -1,5 +1,6 @@
 // Late afternoon light: the sky with its clouds is painted once into a box, which is also what shiny things reflect.
 import * as THREE from 'three';
+import { thin } from './lean.js';
 
 export const SUN = new THREE.Vector3(-0.62, 0.52, 0.6).normalize(); // south-west, over the sea
 export const HAZE = new THREE.Color('#b4d6f0').multiplyScalar(1.55); // brighter than white paper, as a real sky is
@@ -57,7 +58,7 @@ export function sea(scene) {
     const a = (H(x - 1, y) - H(x + 1, y)) * 2.2, b = (H(x, y - 1) - H(x, y + 1)) * 2.2, l = Math.hypot(a, b, 1);
     d.set([128 + (127 * a) / l, 128 + (127 * b) / l, 128 + 127 / l, 255], (y * n + x) * 4);
   }
-  const t = new THREE.DataTexture(d, n, n);
+  const t = thin(new THREE.DataTexture(d, n, n));
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

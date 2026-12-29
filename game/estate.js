@@ -1,6 +1,7 @@
 // The North Gate with its green dome, the house beside it, and the long yellow brick walls of the Museum, the Dome, the Corn Exchange and
 // the theatre. Made by looking at photographs, which are not used as pictures here: bricks, arches and windows are painted below.
 // Heights were measured from those photographs, to about half a metre. The frame of a and b is explained in estatedata.js.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { Pen } from './chunks.js';
 import { col } from './paint.js';
@@ -94,7 +95,7 @@ function picture() {
 
   const a = A.getImageData(0, 0, SIZE, SIZE).data, m = M.getImageData(0, 0, SIZE, SIZE).data;
   for (let i = 3; i < a.length; i += 4) a[i] = m[i - 1];
-  const t = new THREE.DataTexture(new Uint8Array(a.buffer), SIZE, SIZE);
+  const t = thin(new THREE.DataTexture(new Uint8Array(a.buffer), SIZE, SIZE));
   t.colorSpace = THREE.SRGBColorSpace, (t.magFilter = THREE.LinearFilter), (t.minFilter = THREE.LinearMipmapLinearFilter), (t.generateMipmaps = true), (t.anisotropy = 8), (t.needsUpdate = true);
   return t;
 }

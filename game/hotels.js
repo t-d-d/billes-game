@@ -2,6 +2,7 @@
 // its balconies, the concrete Brighton Centre, the Odeon under its folded crown and the green glass bays of the Leonardo. The photographs are
 // not used here: windows, bricks and balconies are painted below, and there are no logos. Heights were measured from them, to about a metre.
 // Each is drawn in its own frame (hoteldata.js): s along the front from the west, h up, d out towards the sea.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { Pen } from './chunks.js';
 import { col } from './paint.js';
@@ -83,7 +84,7 @@ function picture() {
 
   const a = A.getImageData(0, 0, SIZE, SIZE).data, m = M.getImageData(0, 0, SIZE, SIZE).data;
   for (let i = 3; i < a.length; i += 4) a[i] = m[i - 1];
-  const t = new THREE.DataTexture(new Uint8Array(a.buffer), SIZE, SIZE);
+  const t = thin(new THREE.DataTexture(new Uint8Array(a.buffer), SIZE, SIZE));
   t.colorSpace = THREE.SRGBColorSpace, (t.magFilter = THREE.LinearFilter), (t.minFilter = THREE.LinearMipmapLinearFilter), (t.generateMipmaps = true), (t.anisotropy = 8), (t.needsUpdate = true);
   return t;
 }

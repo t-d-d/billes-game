@@ -1,6 +1,7 @@
 // The old wall along Union Road, across from The Level, with the white gateway in its middle. Made by looking at photographs, which
 // are not used as pictures here: the bricks are painted below. b runs along the wall from the gateway, east first; a comes out of it
 // towards the road.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 import { col, cols, mix } from './paint.js';
 import { toST } from './skate.js';
@@ -31,7 +32,7 @@ function bricks() {
     for (const o of [-W, 0, W]) { const f = g.createRadialGradient(x + o, y, 0, x + o, y, r), k = pale ? '214 204 186' : i % 3 === 1 ? '38 30 26' : '58 62 38'; f.addColorStop(0, `rgb(${k} / ${pale ? 0.2 : 0.22})`), f.addColorStop(1, `rgb(${k} / 0)`), (g.fillStyle = f), g.fillRect(x + o - r, y - r, r * 2, r * 2); }
   }
   for (let i = 0; i < 9000; i++) (g.fillStyle = i % 2 ? 'rgb(255 240 220 / .07)' : 'rgb(20 10 5 / .1)'), g.fillRect(any(W), any(T), 2, 2);
-  const t = new THREE.CanvasTexture(c);
+  const t = thin(new THREE.CanvasTexture(c));
   t.wrapS = THREE.RepeatWrapping, t.colorSpace = THREE.SRGBColorSpace, t.anisotropy = 8;
   return t;
 }

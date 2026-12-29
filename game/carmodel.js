@@ -487,7 +487,7 @@ export class TrafficView {
       if (!bus) P.box(-W * 0.28, 0.26, b - 0.06, 0.07, 0.05, 0.14, alloy), P.box(0, H + 0.005, b - (van ? 0.6 : 1.15), 0.05, 0.07, 0.16, dark);
       if (suv) for (const s of [-1, 1]) P.box(s * W * 0.33, H - 0.01, f + 3.0, 0.035, 0.045, 1.5, dark);
       const withHubs = (o, l) => { const p = o.geometry.attributes.position, a = new Float32Array(p.count * 4); let i = 0; for (const [end, y, z, r, x] of l) for (; i < end; i++) { const deep = Math.abs(x) - Math.abs(p.getX(i)); a.set([y, z, r, Math.hypot(p.getY(i) - y, p.getZ(i) - z) > r * 0.99 ? 2 + deep * 9 : 0], i * 4); } o.geometry.setAttribute('hub', new THREE.BufferAttribute(a, 4)); return o; };
-      const extra = withHubs(P.mesh(rolling(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))), hubs), make = (g, m, n = max) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.castShadow = true; o.count = 0; scene.add(o); return o; };
+      const extra = withHubs(P.mesh(rolling(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), null, true), hubs), make = (g, m, n = max) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.castShadow = true; o.count = 0; scene.add(o); return o; };
       const looks = [bus ? busPaint(f, b) : carPaint(L, W, hood, van), bus ? new THREE.MeshStandardMaterial() : glass({
         half: W / 2 - 0.16, roof: H - 0.06, floor: 0.3, front: f + (van ? 1.0 : 1.2), back: van ? f + 2.5 : b - 0.35, belt: hood + 0.02, pillar: f + L * 0.55, dash: f + (van ? 1.45 : 1.85), rows: van ? [f + 2.3] : [f + L * 0.52, f + L * 0.74], seat: W * 0.215, tint: 0.5,
         // wipers at the foot of the windscreen, fine wires in the back window, a black edge
@@ -509,7 +509,7 @@ if(zb<.62&&zb>.06)line=max(line,.35*(1.-smoothstep(.003,.009,abs(fract(zb*17.)-.
           near.push([Q.n, wr, z, wr, s * (W / 2 - 0.03)]);
         }
         Q.box(0, 0.12, 0, W * 0.84, 0.5, L * 0.86, dark);
-        const o = withHubs(Q.mesh(extra.material), near), v = [fw, rw].flatMap(w => [w - wr * 0.6, w, w + wr * 0.6]);
+        const o = withHubs(Q.mesh(extra.material, null, true), near), v = [fw, rw].flatMap(w => [w - wr * 0.6, w, w + wr * 0.6]);
         far = { body: make(shape([f, f + 0.1, f + 0.4, f + 0.8, f + 1.2, f + 1.55, f + 2.1, f + 2.75, b - 1, b - 0.62, b - 0.42, b - 0.19, b - 0.05, b, ...v]), looks, 160), extra: make(o.geometry, o.material, 160) };
         for (const m of [far.body, far.extra]) m.geometry.setAttribute('who', new THREE.InstancedBufferAttribute(new Float32Array(160), 1));
         far.extra.geometry.setAttribute('turn', new THREE.InstancedBufferAttribute(new Float32Array(160), 1));

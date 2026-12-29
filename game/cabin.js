@@ -1,5 +1,6 @@
 // What is behind the glass of a car. No seat is really there: for every point of a window the shader follows the line of
 // sight into the car and finds the seat, the wheel, the person or the window on the other side that it meets first.
+import { thin } from './lean.js';
 import * as THREE from 'three';
 
 const F = x => x.toFixed(3);
@@ -81,7 +82,7 @@ export function plates() {
       x.fillStyle = '#141518'; x.fillText(t, k * 256 + 128, i * 64 + 35, 236);
     }
   }
-  const t = new THREE.CanvasTexture(c);
+  const t = thin(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return (sheet = t);
 }
