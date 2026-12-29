@@ -118,10 +118,10 @@ export function squareEdge(C) {
   for (const s of [-1, 1]) C.barriers.push([ARCH.x + ARCH.dx * s * (ARCH.half - 0.9), ARCH.z + ARCH.dz * s * (ARCH.half - 0.9), ARCH.x + ARCH.dx * s * ARCH.half, ARCH.z + ARCH.dz * s * ARCH.half, 0.4]);
 }
 
-// Whether the ground between the ends of a flat strip, w wide and off to one side of the line, stands higher than the strip. Only looked at inside the estate
-export function bulges(C, ax, az, bx, bz, w, parts, off, lift) {
+// Whether the ground between the ends of a flat strip, w wide and off to one side of the line, stands higher than the strip. Only looked at inside the estate, or anywhere if asked
+export function bulges(C, ax, az, bx, bz, w, parts, off, lift, anywhere = false) {
   const mx = (ax + bx) / 2, mz = (az + bz) / 2;
-  if (mx < 2980 || mx > 3460 || mz < 1440 || mz > 1830) return false;
+  if (!anywhere && (mx < 2980 || mx > 3460 || mz < 1440 || mz > 1830)) return false;
   const l = Math.hypot(bx - ax, bz - az) || 1, px = -(bz - az) / l, pz = (bx - ax) / l, y = (t, o) => C.base(ax + (bx - ax) * t + px * o, az + (bz - az) * t + pz * o);
   for (let i = 0; i < parts; i++) {
     const p = off - w / 2 + (w * i) / parts, q = p + w / parts, [a, b, c, d] = [y(0, p), y(1, p), y(0, q), y(1, q)];

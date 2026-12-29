@@ -339,14 +339,10 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         for (let i = 0, m = Math.ceil(l / 2); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, Math.max(parts, Math.min(6, Math.ceil(w / 1.8))), kind, mid, false);
         return;
       }
-      // and in the Kemp Town estate, where the ground between two ends of a length can stand higher than a flat strip
-      if (whole && l > 2.5 && bulges(C, ax, az, bx, bz, w, parts, off, lift)) {
-        for (let i = 0, m = Math.ceil(l / 2); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, Math.max(parts, Math.min(6, Math.ceil(w / 1.5))), kind, mid, false);
-        return;
-      }
-      // and on the slopes of Queen's Park, where grass would lie over the path wherever the ground bends
-      if (whole && kind === TRACK && l > 1.3 && C.queens.lawn((ax + bx) / 2, (az + bz) / 2)) {
-        for (let i = 0, m = Math.ceil(l / 1.3); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, 4, kind, mid, false);
+      // and anywhere else where the ground between two ends of a length stands higher than a flat strip: grass would lie over it
+      const foot = kind === TRACK || kind === CYCLE || kind === SHARED || kind === RING || C.parkland.lawn((ax + bx) / 2, (az + bz) / 2);
+      if (whole && l > (foot ? 1.3 : 2.5) && bulges(C, ax, az, bx, bz, w, parts, off, lift, true)) {
+        for (let i = 0, m = Math.ceil(l / (foot ? 1.3 : 2)); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, Math.max(foot ? 4 : parts, Math.min(6, Math.ceil(w / (foot ? 1 : 1.5)))), kind, mid, false);
         return;
       }
       const n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l, wall = z0 > 400 && C.shore.near((ax + bx) / 2, (az + bz) / 2);
@@ -431,7 +427,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const n = Math.max(1, Math.round(l / 1.35)), w = l / 0.75;
       const at = (i, d) => { const t = i / n, x = ax + (bx - ax) * t - dz * s * (e + d), z = az + (bz - az) * t + dx * s * (e + d); let f = 9; for (const k of near) f = Math.min(f, C.beside(k, x, z)); f = Math.min(f, C.added(x, z)); return [x, z, d, t * w, f]; };
       const lay = (i, j, rows, flat) => { const A = rows.map(d => at(i, d)), B = rows.map(d => at(j, d)); for (let r = 0; r + 1 < rows.length; r++) cell4([A[r], B[r], B[r + 1], A[r + 1]], 0, flat); };
-      if (bulges(C, ax, az, bx, bz, PAVED[1], 1, s * (e + PAVED[1] / 2), 0.1)) { for (let i = 0; i < n; i++) lay(i, i + 1, TOP, !near.length); return; }
+      if (bulges(C, ax, az, bx, bz, PAVED[1], 1, s * (e + PAVED[1] / 2), 0.1, true)) { for (let i = 0; i < n; i++) lay(i, i + 1, TOP, !near.length); return; }
       if (!near.length && !hold.cuts.length && !beside(mx, mz)) return lay(0, n, FEW, true);
       // small cells only where another road or a crossing changes it, one long one for the rest
       const busy = [];

@@ -74,7 +74,7 @@ export function drawParkEdge(C, k, x0, z0, pens, R, light, E = C.edge) {
   for (const o of E.lines) for (let i = 0; i + 1 < o.p.length; i++) {
     const [a, b] = [o.p[i], o.p[i + 1]];
     if (!mine((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (-(b[1] - a[1]) / l) * o.wide * 0.5, z = ((b[0] - a[0]) / l) * o.wide * 0.5, n = o.dash ? Math.max(1, Math.round(l / o.dash / 2)) : 1, V = (t, s) => [a[0] + (b[0] - a[0]) * t + x * s, a[1] + (b[1] - a[1]) * t + z * s];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (-(b[1] - a[1]) / l) * o.wide * 0.5, z = ((b[0] - a[0]) / l) * o.wide * 0.5, n = o.dash ? Math.max(1, Math.round(l / o.dash / 2)) : Math.max(1, Math.ceil(l / 1.3)), V = (t, s) => [a[0] + (b[0] - a[0]) * t + x * s, a[1] + (b[1] - a[1]) * t + z * s];
     for (let q = 0; q < n; q++) { const [t, v] = [q / n, (q + (o.dash ? 0.5 : 1)) / n]; flat([V(t, 1), V(v, 1), V(v, -1), V(t, -1)], o.bus ? BUS : o.red ? RED : WHITE, o.bus ? 0.14 : 0.168); }
   }
   // red paving with small bumps where people cross
