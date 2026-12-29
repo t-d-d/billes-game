@@ -216,7 +216,7 @@ export function* level(city, scene, mats) {
       if (g.every(v => v <= 0)) continue;
       if (g.some(v => v <= 0)) q = clip(q, g);
       R.tag = [kind, 128, 0, 0];
-      for (let i = 1; i + 1 < q.length; i++) for (const j of [0, i, i + 1]) R.v(q[j][0], C.floor(...q[j]) + lift, q[j][1], 0, 1, 0, color, 1, q[j][0] / 6, q[j][1] / 6);
+      for (let i = 1; i + 1 < q.length; i++) for (const j of [0, i, i + 1]) R.v(q[j][0], C.floor(...q[j]) + (lift.call ? lift(...q[j]) : lift), q[j][1], 0, 1, 0, color, 1, q[j][0] / 6, q[j][1] / 6);
     }
   };
   const around = (q, m = 0) => [Math.min(...q.map(v => v[0])) - m, Math.min(...q.map(v => v[1])) - m, Math.max(...q.map(v => v[0])) + m, Math.max(...q.map(v => v[1])) + m];
@@ -237,7 +237,7 @@ export function* level(city, scene, mats) {
   disc(1692, 74.6, 9.4, 0.12, BUFF, PLAIN, 1.5), disc(1692, 74.6, 8.2, 0.13, GRAVEL, PLAIN, 1.5);
   // the wide slab from the skatepark down to the water
   const slab = (s0, s1, t0, t1) => (x, z) => { const [s, t] = toST(x, z); return Math.min(s - s0, s1 - s, t - t0, t1 - t); };
-  fill([1630, 20, 1690, 90], slab(30.6, 37.4, -42, -1.3), 0.17, SETTS, PLAIN, 1.5);
+  fill([1630, 20, 1690, 90], slab(30.6, 37.4, -42, -1.3), (x, z) => 0.17 - 0.1 * Math.min(1, Math.max(0, (toST(x, z)[1] + 5) / 3.4)), SETTS, PLAIN, 1.5);
   fill([1610, 20, 1690, 90], slab(37, 68.4, -34.6, -16.6), 0.16, FLAGS, PLAIN, 1.5);
   const rim = (x, z) => { const k = Math.min(1, Math.max(0, (Math.abs(toST(x, z)[0] - 32.3) - 19.5) / 4)); return 1.5 + 1.3 * k * k * (3 - 2 * k); };
   // the fountain's floor is in plaza.js

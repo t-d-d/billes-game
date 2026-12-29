@@ -119,6 +119,7 @@ export function height(s, t) {
   return h;
 }
 
+const WAY = toXZ(34, -4.5);
 export class Skatepark {
   constructor(city) {
     // it lies on one flat, slightly sloping plane: the one that fits the ground round its edge best
@@ -143,9 +144,16 @@ export class Skatepark {
   }
   flat(s, t) { return this.plane[0] * s + this.plane[1] * t + this.plane[2]; }
   inside(x, z) { return x > this.box[0] && x < this.box[2] && z > this.box[1] && z < this.box[3] && within(SKATE, x, z) > 0; }
+  // The ground sags a little along the hedges, so the wide path between them comes up to meet the concrete. How much higher the ground
+  // is for that, where it would be y: all of it as far as the path is wide, and less and less for three metres beside it
+  rise(x, z, y) {
+    if (Math.abs(x - WAY[0]) > 11 || Math.abs(z - WAY[1]) > 11) return 0;
+    const [s, t] = toST(x, z), k = clamp((t + 9) / 7.2), e = clamp(Math.min(s - 27.4, 40.6 - s) / 3.2), k2 = k * k * (3 - 2 * k) * e * e * (3 - 2 * e);
+    return k2 > 0 && t < 1 ? k2 * (this.flat(s, t) - 0.02 - y) : 0;
+  }
   edge(x, z) { return within(RIM, ...toST(x, z)); }
   // whether a square of the ground lies under it, all or in part
-  cuts(x, z, w) { return x + w > this.box[0] && x < this.box[2] && z + w > this.box[1] && z < this.box[3] && this.edge(x + w / 2, z + w / 2) > -w * 0.75; }
+  cuts(x, z, w) { return x + w > this.box[0] && x < this.box[2] && z + w > this.box[1] && z < this.box[3] && (this.edge(x + w / 2, z + w / 2) > -w * 0.75 || Math.hypot(x + w / 2 - WAY[0], z + w / 2 - WAY[1]) < 8 + w * 0.7); }
   // how high the concrete is, or null away from it
   y(x, z) {
     if (!this.inside(x, z)) return null;

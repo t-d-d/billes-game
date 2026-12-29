@@ -244,3 +244,18 @@ test('the grass round the skatepark lies as low as the paths there, not over the
   // the drawing must take its heights from there: the squares cut along the skatepark once left the hollow out
   assert.match(readFileSync(new URL('../game/chunks.js', import.meta.url), 'utf8'), /holes\)[\s\S]{0,900}C\.earth\(/);
 });
+
+test('the wide path between the hedges runs level onto the skatepark', () => {
+  let last = null;
+  for (let t = -12; t <= -0.6; t += 0.2) {
+    const [x, z] = toXZ(34, t), y = city.surface(x, z);
+    if (last !== null) assert.ok(Math.abs(y - last) < 0.05, `a step of ${(y - last).toFixed(2)} at ${t}`);
+    last = y;
+  }
+  for (const what of ['car', 'scooter', 'dirt']) {
+    const car = new Car(city), [x, z] = toXZ(34, -9), [X, Z] = toXZ(34, 6);
+    car.become(what), car.put(x, z, Math.atan2(X - x, z - Z));
+    for (let i = 0; i < 400 && toST(car.x, car.z)[1] < 3; i++) car.update(1 / 60, { steer: 0, gas: 0.4, brake: 0 }), assert.ok(!(car.air > 0.05), 'nothing jumps there');
+    assert.ok(toST(car.x, car.z)[1] >= 3, what);
+  }
+});
