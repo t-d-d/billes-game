@@ -17,7 +17,7 @@ const height0 = (s, t) => (within(STEPS, s, t) > 0 ? -0.9 : ground(s, t, true));
 const across = [0.817, 0.577], tread = (a, b, top) => ({ q: [[0, a], [1, a], [1, b], [0, b]].map(([k, d]) => [STEPS[k][0] + across[0] * d, STEPS[k][1] + across[1] * d]), top, step: 1 });
 const STAIRS = [tread(-0.35, 0, 0.004), tread(0, 0.6, -0.3), tread(0.6, 1.2, -0.6)];
 const LIFT = 0.13; // wheels stand this much above what the car drives on
-const CONCRETE = col('#c2b8aa'), STEEL = col('#8a939a'), LIP = col('#8d8c86'), BUFF = col('#a99b90'), CROSS = col('#8d857e'), RINGS = col('#e6d8b8'), PAVED = col('#a8a29a'), PALE = col('#d8d2c4'), POOLS = col('#8d8468'), MULCH = col('#6f573c'), SOOT = col('#3d342c'), GRAVEL = col('#a39a94'), RUBBER = col('#7fa65a'), SAND = col('#e0cfa4');
+const CONCRETE = col('#c2b8aa'), STEEL = col('#8a939a'), LIP = col('#8d8c86'), BUFF = col('#a99b90'), FLAGS = col('#bbb2a5'), CROSS = col('#8d857e'), PALE = col('#d8d2c4'), SETTS = col('#9b9188'), POOLS = col('#8d8468'), MULCH = col('#6f573c'), SOOT = col('#3d342c'), GRAVEL = col('#a39a94'), RUBBER = col('#7fa65a'), SAND = col('#e0cfa4');
 const DARK = col('#3a3e42');
 const TIMBER = cols('#8a6a48', '#7b5d3f', '#94744f'), SHINGLE = cols('#6b5446', '#5f4a3e', '#75604f'), RENDER = col('#e9e2d0'), STRAW = cols('#c9a868', '#b8935a', '#d6bb80', '#a98a50'), BUSH = cols('#5f7a3a', '#6d8a42', '#55703a'), LILAC = cols('#8f7cc0', '#a48fd0'), FOX = cols('#b08a62', '#a3795a', '#c09c70', '#94704e'), WILD = cols('#6f8a44', '#5f7a3c', '#7f964e', '#8a9a58');
 
@@ -98,6 +98,8 @@ export function* level(city, scene, mats) {
       for (const x of back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) D.v(...c[x][0], ...c[x][1], WHITE, k, ...c[x][2]);
     }
   };
+  // the same on an upright wall anywhere in the park: from p to q as somebody in front of it reads it, between two heights
+  const mural = (id, p, q, y0, y1, k = 1) => { const [a, b] = [p, q].map(v => toXZ(...v)), l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = [-(b[1] - a[1]) / l, 0, (b[0] - a[0]) / l], c = [[a, y0, 0, 0], [b, y0, 1, 0], [b, y1, 1, 1], [a, y1, 0, 1]].map(([v, y, u, w]) => [[v[0] + m[0] * 0.02, y, v[1] + m[2] * 0.02], uv(id, u, w)]); for (const i of [0, 1, 2, 0, 2, 3]) D.v(...c[i][0], ...m, WHITE, k, ...c[i][1]); };
   // the side of something, from p to q as somebody in front of it reads it
   const wall = (p, q, top, foot, n, pic) => {
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]), h = top(0.5) - foot(0.5), m = Math.max(1, Math.round(l / Math.max(0.9, h * 2.7))), at = u => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
@@ -234,11 +236,10 @@ export function* level(city, scene, mats) {
   disc(1692, 74.6, 9.4, 0.12, BUFF, PLAIN, 1.5), disc(1692, 74.6, 8.2, 0.13, GRAVEL, PLAIN, 1.5);
   // the wide slab from the skatepark down to the water
   const slab = (s0, s1, t0, t1) => (x, z) => { const [s, t] = toST(x, z); return Math.min(s - s0, s1 - s, t - t0, t1 - t); };
-  fill([1630, 20, 1690, 90], slab(30.6, 37.4, -42, -1.3), 0.17, PALE, PLAIN, 1.5);
-  fill([1610, 20, 1690, 90], slab(37, 68.4, -34.6, -16.6), 0.16, PALE, PLAIN, 1.5);
-  const oval = (x, z) => within(OVAL, x, z), rim = (x, z) => { const k = Math.min(1, Math.max(0, (Math.abs(toST(x, z)[0] - 32.3) - 19.5) / 4)); return 1.5 + 1.3 * k * k * (3 - 2 * k); };
-  // the fountain's floor: pinkish outside, one pale ring, grey inside. The water comes from gardens.js
-  fill(around(OVAL, 3.4), (x, z) => oval(x, z) + 3.2, 0.165, BUFF, PLAIN, 1.2), fill(around(OVAL), (x, z) => oval(x, z) - rim(x, z), 0.175, RINGS, PLAIN, 1.2), fill(around(OVAL), (x, z) => oval(x, z) - rim(x, z) - 0.7, 0.185, PAVED, PLAIN, 1.2);
+  fill([1630, 20, 1690, 90], slab(30.6, 37.4, -42, -1.3), 0.17, SETTS, PLAIN, 1.5);
+  fill([1610, 20, 1690, 90], slab(37, 68.4, -34.6, -16.6), 0.16, FLAGS, PLAIN, 1.5);
+  const rim = (x, z) => { const k = Math.min(1, Math.max(0, (Math.abs(toST(x, z)[0] - 32.3) - 19.5) / 4)); return 1.5 + 1.3 * k * k * (3 - 2 * k); };
+  // the fountain's floor is in plaza.js
   yield;
   // beds: grasses and shrubs along two sides of the skatepark, dark earth along the third
   const bed = (x, z) => { const d = -within(SKATE, x, z), [s, t] = toST(x, z); return Math.min(d, 3.7 - d, t + 1.2); };
@@ -275,7 +276,7 @@ export function* level(city, scene, mats) {
 
   yield* corner({ C, mats, scene, piece, leafy, tuft });
   yield* pub({ C, mats, scene, piece, leafy });
-  const wet = yield* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group });
+  const wet = yield* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group, around, rim, mural });
   const paper = new THREE.MeshLambertMaterial({ vertexColors: true, map: graffiti(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   yield;
   for (const [pen, mat, cast] of [[K, concrete(), true], [R, mats.road, false], [S, mats.solid, true], [F, mats.leaf, true], [D, paper, false]]) {

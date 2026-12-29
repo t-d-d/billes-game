@@ -2,7 +2,7 @@
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
 import { pub, byPub, onForecourt } from './pubdata.js';
-import { PARK, PIT, PLAY, HUTS, SKATE } from './leveldata.js';
+import { OVAL, PARK, PIT, PLAY, HUTS, SKATE } from './leveldata.js';
 import { Pit } from './pit.js';
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
@@ -82,6 +82,10 @@ const AVENUE = [[-4.6, 7], [4.3, 5.6], [-4.4, 13], [4.3, 14.5], [-4.3, 19.5], [4
 // the round path behind the arch, measured from it in the same way: the middle of its bed and how far out that goes; and the railings
 // by the playground behind it, starting at the gate (see circle.js)
 export const BED = [-1.3, 37.2, 3.5], RAILS = [[[-2.75, 46.2], [-8, 46], [-17, 43.2]], [[0.85, 46.2], [7, 46], [14.5, 44.3]]];
+// the long benches by the fountain, at the playground end: s, t, how long and which way they lie. The way to the gate stays open
+export const BENCHES = [[24.2, -74.6, 2.6, -1.35], [25.9, -77.9, 2.6, -0.85], [28.4, -80.3, 2.5, -0.4], [35.7, -80.5, 2.5, 0.38], [38.2, -78.1, 2.6, 0.85], [39.9, -74.8, 2.6, 1.35]];
+// green boards stand round the closed end of the café, corner by corner in the same measures
+export const BOARDED = [[42.4, -17.35], [36.9, -17.35], [36.9, -31.3], [68, -31.3], [68, -27.2]];
 // the round seats where the paths over the grass meet, in twos and threes between the paths: x, z, how wide and how high
 export function seats(C) {
   const o = [];
@@ -196,6 +200,8 @@ export class City {
     // the railings behind the round path, on both sides of the second gate into the playground
     for (const q of RAILS) for (let i = 0; i + 1 < q.length; i++) this.barriers.push([...doorway(...q[i]), ...doorway(...q[i + 1]), 0.05]);
     pub(this);
+    for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);
+    for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
     this.treeChunks = bins(CHUNK);
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;
@@ -302,7 +308,7 @@ export class City {
       else if (this.roadWide[r] === 60) this.roadWide[r] = 42;
     }
     // the park has its own lamps, and the skatepark no seats
-    for (const l of [this.lamps, this.things]) for (let i = 0; i < l.length; i += 2) if (near(l[i] * u, l[i + 1] * u) && (l === this.lamps ? within(PARK, l[i] * u, l[i + 1] * u) > 2 : within(SKATE, l[i] * u, l[i + 1] * u) > -1.5)) l[i] = l[i + 1] = -32000;
+    for (const l of [this.lamps, this.things]) for (let i = 0; i < l.length; i += 2) if (near(l[i] * u, l[i + 1] * u) && (l === this.lamps ? within(PARK, l[i] * u, l[i + 1] * u) > 2 : within(SKATE, l[i] * u, l[i + 1] * u) > -1.5 || within(OVAL, l[i] * u, l[i + 1] * u) > -1.5)) l[i] = l[i + 1] = -32000;
     // these are drawn by hand
     this.byHand = new Set();
     for (let b = 0; b < this.buildLen.length; b++) { const i = this.buildAt?.[b]; if (i !== undefined && HUTS.slice(0, 3).some(h => h.some(q => Math.hypot(q[0] - this.buildPts[i * 2] * u, q[1] - this.buildPts[i * 2 + 1] * u) < 0.4)) || (i !== undefined && Math.hypot(this.buildPts[i * 2] * u - LOOKOUT[0], this.buildPts[i * 2 + 1] * u - LOOKOUT[1]) < 3) || (i !== undefined && [[-10.3, 7], [10.1, 10.4]].some(q => { const [x, z] = doorway(...q); return Math.hypot(this.buildPts[i * 2] * u - x, this.buildPts[i * 2 + 1] * u - z) < 9; }))) this.byHand.add(b); }

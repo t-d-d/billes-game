@@ -171,7 +171,7 @@ export function solidMaterial(detail) {
     Object.assign(s.uniforms, { grit: { value: GRIT }, detail: { value: detail }, barkIs: { value: new THREE.Vector3(...BARK).divideScalar(255) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; varying vec3 vIs, vWay;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIs = (modelMatrix * vec4(position, 1.)).xyz; vWay = normal;\nvec3 at = (modelMatrix * vec4(position, 1.)).xyz; vOn = abs(normal.y) > .6 ? at.xz : vec2(dot(at.xz, normalize(vec2(-normal.z, normal.x) + 1e-4)), at.y);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOn; varying vec3 vIs, vWay; uniform sampler2D grit, detail; uniform vec3 barkIs;').replace('#include <color_fragment>', `#include <color_fragment>
-float leafy = smoothstep(.0, .05, vColor.g - max(vColor.r, vColor.b) * 1.04) * step(vColor.g, .3);
+float leafy = smoothstep(.0, .05, vColor.g - max(vColor.r, vColor.b) * 1.04) * step(vColor.g, .3) * (1. - smoothstep(.42, .5, vColor.b / (vColor.g + 1e-4))); // bluer greens are paint
 vec4 g1 = texture2D(grit, vOn * mix(.55, .8, leafy)), g2 = texture2D(grit, vOn * .07);
 diffuseColor.rgb *= mix(.78 + .44 * g1.r, .08 + 3.4 * g1.r * g1.r * g1.r * 1.7, leafy) * (.8 + .4 * g2.g);
 if (distance(vColor, barkIs) < .008) { float b = texture2D(detail, vec2(abs(vWay.x) > abs(vWay.z) ? vIs.z : vIs.x, vIs.y * .6) * 1.1).g; diffuseColor.rgb = mix(vec3(.05, .036, .024), vec3(.32, .26, .19), smoothstep(.2, .85, b)) * (.7 + .6 * g2.g); }`);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ARM, BED, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, RAILS, WALLED, doorway, hedgerow, seats, roadside, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
-import { DEEP, POOL, RIM, height, pipeAt, toXZ, within } from '../game/skate.js';
+import { DEEP, POOL, RIM, height, pipeAt, toST, toXZ, within } from '../game/skate.js';
 import { PARK, PIT, PLAY, RAMPS } from '../game/leveldata.js';
 
 const bytes = await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))])), city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.bin', import.meta.url))]))), S = city.skate, u = 1 / city.unit;
@@ -199,4 +199,11 @@ test('the round seats where the paths meet leave every path open for the car', (
     for (let t = 0; t < 2; t += 1 / 60) car.update(1 / 60, { steer: 0, gas: 0.6, brake: 0 });
     assert.ok(Number.isFinite(car.x) && Math.hypot(car.x - x, car.z - z) > 3);
   }
+});
+
+test('the long benches and the boards round the café stop the car, and the way to the playground gate stays open', () => {
+  const go = (from, to, time = 3) => { const car = new Car(city), [x, z] = toXZ(...from), [X, Z] = toXZ(...to); car.put(x, z, Math.atan2(X - x, z - Z)); for (let t = 0; t < time; t += 1 / 60) car.update(1 / 60, { steer: 0, gas: 0.5, brake: 0 }); return toST(car.x, car.z); };
+  assert.ok(go([32.1, -72], [32.1, -90])[1] < -86, 'through the middle, out of the fountain and in at the gate');
+  assert.ok(go([28.4, -72], [28.4, -90])[1] > -80, 'a bench is solid');
+  assert.ok(go([31, -24], [45, -24])[0] < 37, 'the boards are solid');
 });

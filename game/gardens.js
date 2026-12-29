@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { col, cols, mix } from './paint.js';
 import { HUTS, OVAL, PLAY, PARK } from './leveldata.js';
 import { toST, toXZ, within } from './skate.js';
-import { BRIDGES, MIDDLE } from './city.js';
+import { BOARDED, BRIDGES, MIDDLE } from './city.js';
+import { jets as places, plaza } from './plaza.js';
 import { entrance } from './entrance.js';
 import { unionRoad } from './unionroad.js';
 import { circle } from './circle.js';
@@ -13,9 +14,9 @@ import { pitWall } from './pitwall.js';
 
 const GRANITE = cols('#dccbc0', '#d0bfb5', '#e6d6cb'), BEAM = cols('#7a6654', '#85705d', '#6e5c4d'), CREAM = col('#f3ecd9'), CREAM2 = col('#ddd4bf'), VINE = cols('#a9c04a', '#8fb040', '#c0cf5e'), SOIL = col('#57432f'),
   MINT = cols('#958cd2', '#a79fe0', '#857bc6', '#b4a9e4'), UNDER = cols('#8a86b8', '#7d8a86', '#918cc4', '#7a8578'), GREEN = cols('#5d8a35', '#4f7a30', '#72983f', '#86a34a'), HAY = cols('#c9a66e', '#b98f62', '#c7a48a', '#8fa256'), RED = cols('#d2402a', '#e0562f'), BLACK = col('#1b1d1f'), MAST = col('#8a939a'), HEAD = col('#3a3e42'),
-  PAINT = cols('#587c5a', '#517453', '#608462'), MOSSY = cols('#4a6c4c', '#446546', '#507252', '#476949'), WOOD = cols('#a87f50', '#9b7347', '#b58b5a'), SHINGLES = cols('#a98256', '#9a744b', '#b48e60', '#8d6a45'), PANEL = col('#1c2c52'), FRAME = col('#b9c2cc'), GLASS = col('#566c78'), PALE = col('#dbd4c6'), STEPS = col('#b9ae98'), WALL = col('#ece9df'), DOOR = cols('#cfd1cb', '#c6c9c4'), TILES = cols('#7a6148', '#86704a', '#8f7d48', '#6f5a47', '#94864c'), LINE = col('#8f948f'), STONE = cols('#b5a68a', '#a3957b', '#c0b295', '#978b74'), SIGN = col('#2aa84a'), YELLOW = col('#eab52a'), RAIL = col('#7c8388'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee');
+  PAINT = cols('#587c5a', '#517453', '#608462'), MOSSY = cols('#6d9138', '#7a9c40', '#62862f', '#86a549'), HOARD = cols('#378a68', '#328061', '#3c926f'), DIM = col('#235643'), BRICKS = cols('#8b8f8c', '#7f8481', '#979a96'), WOOD = cols('#a87f50', '#9b7347', '#b58b5a'), SHINGLES = cols('#a98256', '#9a744b', '#b48e60', '#8d6a45'), PANEL = col('#1c2c52'), FRAME = col('#b9c2cc'), GLASS = col('#566c78'), PALE = col('#dbd4c6'), STEPS = col('#b9ae98'), WALL = col('#ece9df'), DOOR = cols('#cfd1cb', '#c6c9c4'), TILES = cols('#7a6148', '#86704a', '#8f7d48', '#6f5a47', '#94864c'), LINE = col('#8f948f'), STONE = cols('#b5a68a', '#a3957b', '#c0b295', '#978b74'), SIGN = col('#2aa84a'), YELLOW = col('#eab52a'), RAIL = col('#7c8388'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee');
 
-export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group }) {
+export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group, around, rim, mural }) {
   const G = (s, t, h = 0) => { const [x, z] = toXZ(s, t); return [x, C.floor(x, z) + h, z]; };
   // a block that stands square to the park, or turned by a; with foot it stands at a height of its own
   const brick = (s, t, h, w, tall, d, color, k = 1, a = 0, foot) => {
@@ -39,6 +40,7 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
     round(x, y - 0.2, z, 6.4, 0.075, 0.05, MAST, 6), brick(s + 0.3, t, 6.2, 0.4, 0.07, 0.1, MAST), brick(s + 0.55, t, 6.22, 0.62, 0.08, 0.46, HEAD), C.post(x, z, 0.14);
   };
 
+  yield* plaza({ C, S, piece, fill, around, rim, brick });
   // ---- the fountain. Stone columns in two rows follow its edge, with dark beams across them and leaves over the top
   const at = [];
   OVAL.forEach((p, i) => {
@@ -169,8 +171,8 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
   {
     const y = G(60, -22)[1], s0 = 40.2, s1 = 80, a = -17.6, b = -27.2, m = -22.4, low = 2.75, high = 4.9, V = (s, t, h) => { const [x, z] = toXZ(s, t); return [x, y + h, z]; }, N = (s, t) => { const n = turn(s, t); return [n[0], 0, n[1]]; };
     // boards on the far side and the back end
-    for (let s = s0; s < s1 - 0.01; s += 0.6) piece(S, [V(s, a, -0.4), V(s + 0.6, a, -0.4), V(s + 0.6, a, low), V(s, a, low)], N(0, 1), PAINT[mix(Math.round(s * 10), 3)]);
-    for (let t = b; t < a - 0.01; t += 0.6) { const h = q => low + (high - low) * (1 - Math.abs(q - m) / 4.8), e = Math.min(a, t + 0.6); piece(S, [V(s1, t, -0.4), V(s1, e, -0.4), V(s1, e, h(e)), V(s1, t, h(t))], N(1, 0), PAINT[mix(Math.round(t * -10), 3)]); piece(S, [V(s0, t, -0.4), V(s0, e, -0.4), V(s0, e, h(e)), V(s0, t, h(t))], N(-1, 0), GLASS, 1.1); }
+    for (let s = s0; s < s1 - 0.01; s += 0.6) piece(S, [V(s, a, -0.4), V(s + 0.6, a, -0.4), V(s + 0.6, a, low), V(s, a, low)], N(0, 1), BRICKS[mix(Math.round(s * 10), 3)]);
+    for (let t = b; t < a - 0.01; t += 0.6) { const h = q => low + (high - low) * (1 - Math.abs(q - m) / 4.8), e = Math.min(a, t + 0.6); piece(S, [V(s1, t, -0.4), V(s1, e, -0.4), V(s1, e, h(e)), V(s1, t, h(t))], N(1, 0), PAINT[mix(Math.round(t * -10), 3)]); piece(S, [V(s0, t, -0.4), V(s0, e, -0.4), V(s0, e, h(e)), V(s0, t, h(t))], N(-1, 0), BRICKS[mix(Math.round(t * -10), 3)]); }
     // posts and rails in front of the glass
     for (let i = 0; i <= 4; i++) { const t = b + ((a - b) * i) / 4, h = low + (high - low) * (1 - Math.abs(t - m) / 4.8); brick(s0 - 0.06, t, 0, 0.16, h, 0.2, PAINT[2], 1.05, 0, y); }
     brick(s0 - 0.06, m, 2.45, 0.18, 0.26, 9.7, PAINT[0], 1, 0, y);
@@ -183,6 +185,17 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
     for (const [e, n] of [[b - 0.55, -1], [a + 0.55, 1]]) piece(S, [V(s0 - 0.8, e, low - 0.23), V(s1 + 0.6, e, low - 0.23), V(s1 + 0.6, m, high + 0.07), V(s0 - 0.8, m, high + 0.07)], [0, -1, 0], PAINT[1], 0.75);
     // sun panels on the sunny side
     for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) { const P = (u, v) => { const f = 0.14 + v * 0.8, w = N(0, -1); return V(s0 + 1.2 + (i + u * 0.95) * 1.62, b - 0.55 + (m - b + 0.55) * f, low - 0.2 + (high + 0.3 - low) * f + 0.1); }, w = N(0, -0.42), q = [P(0, j / 2), P(1, j / 2), P(1, j / 2 + 0.48), P(0, j / 2 + 0.48)]; piece(S, q, [w[0], 0.9, w[2]], PANEL, 1 + ((i + j) % 2) * 0.12); piece(S, [q[0], q[1], ...[1, 0].map(k => q[k].map((c, z) => c + (q[k ? 2 : 3][z] - c) * 0.03 + (z === 1 ? 0.01 : 0)))], [w[0], 0.9, w[2]], FRAME); }
+    // closed: green boards all round this end, and paint on the wall along the walk and in the gable
+    for (let i = 0; i + 1 < BOARDED.length; i++) {
+      const [p, q] = [BOARDED[i], BOARDED[i + 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.round(l / 1.22), at = k => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n], o = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
+      for (const f of [1, -1]) for (let k = 0; k < n; k++) piece(S, [V(...at(k), -0.4), V(...at(k + 1), -0.4), V(...at(k + 1), 2.6), V(...at(k), 2.6)], N(o[0] * -f, o[1] * -f), HOARD[mix(k * 3 + i, 3)], f > 0 ? 1 : 0.8);
+      for (let k = 0; k <= n; k++) { const [s, t] = at(k); brick(s, t, 0, 0.05, 2.62, 0.05, DIM, 1, 0, y); }
+      brick((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 2.56, Math.abs(q[0] - p[0]) + 0.14, 0.09, Math.abs(q[1] - p[1]) + 0.14, DIM, 1.1, 0, y);
+    }
+    for (let i = 0; i < 12; i++) mural([0, 7, 14, 3, 11, 18, 5, 9, 16, 1, 12, 8][i], [s1 - 3.1 - i * 3.1, a + 0.01], [s1 - i * 3.1, a + 0.01], y + 0.1, y + 2.45);
+    mural(31, [36.85, -23.6], [36.85, -20.5], y + 0.7, y + 1.9, 0.9), mural(29, [36.85, -28.6], [36.85, -26], y + 0.8, y + 1.8, 0.9), mural(28, [47, -31.36], [44.4, -31.36], y + 0.8, y + 1.8, 0.9);
+    mural(4, [s0 - 0.12, m + 0.05], [s0 - 0.12, m + 2.3], y + 2.85, y + 3.85), mural(13, [s0 - 0.12, m - 2.3], [s0 - 0.12, m - 0.05], y + 2.85, y + 3.85);
+    brick(66, -20.2, 3.4, 0.22, 1.1, 0.22, WHITE, 1, 0, y), brick(66, -20.2, 4.5, 0.36, 0.1, 0.36, WHITE, 1, 0, y);
     // the canopy on thin posts, along the side and round the end
     const roof = (p, q, r, t) => { brick((p + q) / 2, (r + t) / 2, 2.62, q - p, 0.09, t - r, PAINT[1], 1.05, 0, y); };
     roof(37.3, 68, -31.2, b - 0.1), roof(37.3, s0 - 0.1, b - 0.1, a);
@@ -271,9 +284,7 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
 // ---- water: jets of drops that rise and fall in the graphics chip, and a wet shine on the paving
 const MID = [32.3, -62.6], HALF = [5.2, 16.2];
 function fountain(C, group) {
-  const jets = [], pos = [], jet = [], uv = [];
-  for (let i = 0; i < 11; i++) for (const s of [-3.9, 3.9]) jets.push([MID[0] + s + Math.sin(i * 1.7) * 0.15, MID[1] - 13.6 + i * 2.7]);
-  for (let i = 0; i < 4; i++) for (const s of [-1.4, 1.4]) jets.push([MID[0] + s, MID[1] - 11 + i * 7.3]);
+  const jets = places(), pos = [], jet = [], uv = [];
   const spots = jets.map(q => toXZ(...q)), DROPS = 26;
   spots.forEach(([x, z], n) => { const y = C.floor(x, z) + 0.16; for (let i = 0; i < DROPS; i++) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) pos.push(x, y, z), jet.push(n * 0.37, i / DROPS, (i * 0.618) % 1), uv.push(a, b); });
   const g = new THREE.BufferGeometry();
@@ -317,7 +328,7 @@ void main() {
   vec2 r = vec2(n(p.xz * 5. + t * 1.3), n(p.zx * 5. - t * 1.1)) - .5;
   float up = clamp(to.y + r.x * .12, 0., 1.), shine = pow(1. - up, 3.) * .75 + .04;
   vec3 sky = mix(vec3(.62, .72, .82), vec3(.24, .42, .68), clamp(up * 1.6 + r.y * .3, 0., 1.));
-  gl_FragColor = vec4(mix(vec3(.035, .034, .032), sky, shine), wet * .78);
+  gl_FragColor = vec4(mix(vec3(.035, .034, .032), sky, shine), wet * .5);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }));
