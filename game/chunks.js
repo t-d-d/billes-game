@@ -7,6 +7,7 @@ import { wallMaterial, DETAIL } from './walls.js';
 import { house } from './house.js';
 import { Letters } from './signs.js';
 import { street } from './street.js';
+import { drawLondon, RED as REDLINE } from './londondraw.js';
 import { span } from './bridge.js';
 import { railway, GRAVEL, BANK, CUT } from './railview.js';
 import { Marks } from './marks.js';
@@ -456,7 +457,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         // where a way for people on foot crosses a road it stops at the kerb
         const cut = (kind === 7 && Array.from({ length: Math.ceil(l / m / 0.5) }, (_, g, n = Math.ceil(l / m / 0.5)) => [g / n, (g + 1) / n, C.crossed(X0 + ((X1 - X0) * (g + 0.5)) / n, Z0 + ((Z1 - Z0) * (g + 0.5)) / n)])) || [];
         if (cut.some(g => g[2])) { for (const [a, b, gone] of cut) if (!gone) strip(X0 + (X1 - X0) * a, Z0 + (Z1 - Z0) * a, X0 + (X1 - X0) * b, Z0 + (Z1 - Z0) * b, w, lift, color, 1, 0, 2, sort, w / 2); }
-        else strip(X0, Z0, X1, Z1, w, lift, color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 && !(bike & 3) ? EDGED : LANES, w / 2);
+        else strip(X0, Z0, X1, Z1, w, lift, C.london.red.has(r) ? REDLINE : color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 && !(bike & 3) ? EDGED : LANES, w / 2);
         // drains at the kerb, and iron covers in the road
         if (car && kind < 6 && l / m > 3) {
           const id = mix(i * 16 + q, 12), dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
@@ -467,7 +468,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         if (car && kind < 6 && clear) {
           const mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2, f = 0.22;
           if (w > 6.4 && kind !== 4) strip(mx + (X0 - mx) * f * 2, mz + (Z0 - mz) * f * 2, mx + (X1 - mx) * f * 2, mz + (Z1 - mz) * f * 2, 0.16, 0.16, WHITE, 1, 0, 1);
-          if (kind < 2 && !one) for (const s of [-1, 1]) strip(mx + (X0 - mx) * 0.4, mz + (Z0 - mz) * 0.4, mx + (X1 - mx) * 0.4, mz + (Z1 - mz) * 0.4, 0.1, 0.16, WHITE, 1, (s * w) / 4, 1);
+          if (kind < 2 && !one && !C.london.red.has(r)) for (const s of [-1, 1]) strip(mx + (X0 - mx) * 0.4, mz + (Z0 - mz) * 0.4, mx + (X1 - mx) * 0.4, mz + (Z1 - mz) * 0.4, 0.1, 0.16, WHITE, 1, (s * w) / 4, 1);
         }
       }
       if (C.roadBike[r] > 31) {
@@ -517,6 +518,8 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const up = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) < 0;
       for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.floor(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
     });
+    drawLondon(C, k, x0, z0, S, R);
+    R.tag = [PAINT, 128, 0, 0];
     yield* street(C, k, x0, z0, pens, R, this.light);
     if (C.rail) yield* railway(C, k, x0, z0, pens, R, this.light, span);
     add(W, this.mats.wall, null, true);

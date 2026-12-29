@@ -10,7 +10,7 @@ const city = new City(await unpack(new Blob([readFileSync(new URL('../data/city.
 const wall = (x, z) => Math.min(...city.barriers.map(([a, b, c, d, w]) => { const l = (c - a) ** 2 + (d - b) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / l)); return Math.hypot(x - a - (c - a) * t, z - b - (d - b) * t) - w; }));
 
 test('every front along the gardens is found on the map, once, and looks at them', () => {
-  const own = [...city.own].filter(([, f]) => f.main !== undefined);
+  const own = [...city.own].filter(([, f]) => f.main !== undefined && f.swept === 1);
   assert.equal(own.length, STEINE.length);
   for (const [b, f] of own) {
     assert.ok(Math.abs(city.buildTall[b] / 2 - f.high) <= 0.25 && city.looks[city.buildLook[b] & 15] === f.look, `${b}`);

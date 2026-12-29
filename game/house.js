@@ -4,6 +4,7 @@ import { col, cols, mix } from './paint.js';
 import { STYLE, CELL, PLAIN, SHOP, SINGLE, PAINTED } from './walls.js';
 import { hash } from './signs.js';
 import { dress, SORT } from './shops.js';
+import { extras } from './frontage.js';
 
 const WALLS = {
   regency: cols('#efe6cf', '#f2ead6', '#eadfc3', '#f3eee0', '#f0e3c2', '#f1ece2'),
@@ -64,23 +65,25 @@ const DISH = col('#7b7f82'), STEEL = col('#8f9498'), PIPE = cols('#23272a', '#d9
 // signs: the names on it, each [building, wall, how far along in hundredths, 0 for a shop's board or 1 for letters on the wall, name,
 // what it sells: a number from shops.js]
 export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look, shop, tall, ground, signs = [], own = null, x = 0, z = 0 }) {
+  if (own?.back) return setBack(arguments[0], arguments[1]);
   const N = p.length, color = own ? paintOf(own.color) : WALLS[look][mix(b * 31 + 7, WALLS[look].length)], seed = mix(b, 251), ONE = own?.swept && look !== 'brick' ? PAINTED : SINGLE, BARE = look === 'brick' ? CELL.brickwork : CELL.blank;
   let area = 0;
   const L = p.map((a, i) => { const q = p[(i + 1) % N]; area += (a[0] * q[1] - q[0] * a[1]) / 2; return Math.hypot(q[0] - a[0], q[1] - a[1]); });
   // the longest wall on a street: the front. One from facing.js is the longest on the side of The Level
   const faced = i => { const q = p[(i + 1) % N], v = x > 1640 || z > 200 ? [-0.79, -0.61] : [0.99, -0.1]; return own.swept || ((q[1] - p[i][1]) * v[0] - (q[0] - p[i][0]) * v[1]) / (L[i] || 1) > 0.5; };
-  let main = -1;
-  for (let i = 0; i < N; i++) if (side[i] === 1 && (!own || faced(i)) && (main < 0 || L[i] > L[main])) main = i;
-  if (own?.main !== undefined) main = own.main;
+  let main = own?.main ?? -1;
+  if (main < 0) for (let i = 0; i < N; i++) if (side[i] === 1 && (!own || faced(i)) && (main < 0 || L[i] > L[main])) main = i;
   // a front that a sweep has read stands on its own bit of pavement, however far the ground falls away behind it
   const foot = own?.swept && main >= 0 ? Math.min(ground[main], ground[(main + 1) % N]) - 0.05 : null, base = foot ?? lo - 0.2, top = foot !== null ? base + own.high : Math.max(lo + tall, hi + (look === 'hut' ? 1.7 : shop ? 3.4 : 1.8));
-  const each = FLOOR[look] || 2.95, floors = own ? own.floors : Math.max(1, Math.round((top - base) / each)), high = (top - base) / floors;
+  const each = FLOOR[look] || 2.95, floors = own ? own.floors : Math.max(1, Math.round((top - base) / each)), high = own?.low && floors > 1 && !shop ? own.low : (top - base) / floors, ground0 = own?.low ?? high; // how high the ground floor is
   const front = STYLE[look === 'cream' ? 'terrace' : look === 'crescent' || look === 'metropole' ? 'regency' : look] ?? STYLE.back;
   const single = look === 'hut' ? CELL.hut : look === 'church' ? CELL.church : look === 'shed' ? CELL.blank : null, all = look === 'flats' || look === 'works' || look === 'pavilion' || look === 'metropole';
   for (let i = 0; i < N; i++) {
     if (side[i] === 2 && !own?.swept) continue; // next door's wall is right against it
     const a = p[i], q = p[(i + 1) % N], l = L[i], d = [(q[0] - a[0]) / l, (q[1] - a[1]) / l], n = [d[1], -d[0]], faces = side[i] === 1;
-    const mineToo = own && faces, bays = mineToo && i === main && !shop && own.cols !== undefined ? own.cols : l < 1.7 ? 0 : faces && shop && !single ? Math.max(1, Math.round(l / 6)) * 2 : Math.max(1, Math.round(l / (look === 'regency' ? 2.9 : look === 'flats' ? 4.2 : 3)));
+    // a building with more than one front on a street can have each of them written down
+    const O = own && (i === main ? own : own.walls?.[i] ? { ...own, ...BARER, ...own.walls[i] } : null), store = shop && O?.store !== 0;
+    const mineToo = own && faces, bays = mineToo && O && !store && O.cols !== undefined ? O.cols : l < 1.7 ? 0 : faces && store && !single ? Math.max(1, Math.round(l / 6)) * 2 : Math.max(1, Math.round(l / (look === 'regency' ? 2.9 : look === 'flats' ? 4.2 : 3)));
     if (own?.swept) {
       // down to the lowest ground, and the wall that stands against next door
       W.tag = [...BARE, seed, ONE];
@@ -94,25 +97,27 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       continue;
     }
     // On a hill the shops go up in steps, each with its floor at the pavement. from, to, floor, and where its upstairs begins
-    const level = t => ground[i] + ((ground[(i + 1) % N] - ground[i]) * t) / l, steps = [], upTo = (t, f) => { const s = steps.find(s => t <= s[1]) || steps.at(-1), u = s ? s[3] : base + high; return u + ((top - u) * (f - 1)) / Math.max(1, floors - 1); };
+    const level = t => ground[i] + ((ground[(i + 1) % N] - ground[i]) * t) / l, steps = [], upTo = (t, f) => { const s = steps.find(s => t <= s[1]) || steps.at(-1), u = s ? s[3] : base + ground0; return u + ((top - u) * (f - 1)) / Math.max(1, floors - 1); };
     const mine = signs.filter(s => s[1] === i), boards = mine.filter(s => s[3] === 0).sort((s, t) => s[2] - t[2]);
     W.tag = [faces || all ? front : STYLE.back, floors, seed, PLAIN];
     if (!bays || (own?.plain && !faces)) W.tag = own?.swept ? [...BARE, seed, ONE] : [...CELL.blank, seed, SINGLE];
-    if (bays && faces && shop) {
+    if (bays && faces && store) {
       // the ground floor is shops, one beside the other: each has its own colours, which go with its name
-      const ends = [0, ...boards.slice(1).map((s, k) => ((s[2] + boards[k][2]) / 200) * l), l];
+      const own = O ?? arguments[1].own, list = O?.shops;
+      if (list) list.forEach((s, k) => (boards[k] = [b, i, 50, 0, s.name, s.sort])), (boards.length = list.length);
+      const ends = list ? [0, ...list.map(s => (s.to ?? 1) * l)] : [0, ...boards.slice(1).map((s, k) => ((s[2] + boards[k][2]) / 200) * l), l];
       for (let k = 1; k < ends.length - 1; k++) ends[k] = Math.max(ends[k - 1] + 2.4, Math.min(ends[k], l - 2.4 * (ends.length - 1 - k)));
       for (let k = 0; k + 1 < ends.length; k++) {
-        const [e, f] = [ends[k], ends[k + 1]], name = boards[k]?.[4], D = own?.shop ? { ...dress(name, boards[k]?.[5], b * 3 + k), blade: false, lamps: false, ...own.shop, paint: paintOf(own.shop.paint), ink: paintOf(own.shop.ink) } : dress(name, boards[k]?.[5], b * 3 + k), units = Math.max(1, Math.round((f - e) / 6)), P = t => [a[0] + d[0] * t, a[1] + d[1] * t], parts = Math.max(1, Math.min(Math.floor((f - e) / 4), Math.ceil(Math.abs(level(f) - level(e)) / 0.45)));
+        const [e, f] = [ends[k], ends[k + 1]], name = boards[k]?.[4], H = list?.[k] ?? own?.shop, D = H ? { ...dress(name, boards[k]?.[5], b * 3 + k), blade: false, lamps: false, ...H, paint: paintOf(H.paint), ink: paintOf(H.ink ?? '#f4f3ee'), awning: Array.isArray(H.awning) ? H.awning : H.awning ? paintOf(H.awning) : null } : dress(name, boards[k]?.[5], b * 3 + k), units = Math.max(1, Math.round((f - e) / 6)), P = t => [a[0] + d[0] * t, a[1] + d[1] * t], parts = Math.max(1, Math.min(Math.floor((f - e) / 4), Math.ceil(Math.abs(level(f) - level(e)) / 0.45)));
         let sign = null;
         for (let j = 0; j < parts; j++) {
-          const g = e + ((f - e) * j) / parts, h = e + ((f - e) * (j + 1)) / parts, y = Math.max(level(g), level(h)) - 0.12, up = floors > 1 ? y + high : top, wide = Math.max(1, Math.round(units / parts));
+          const g = e + ((f - e) * j) / parts, h = e + ((f - e) * (j + 1)) / parts, y = Math.max(level(g), level(h)) - 0.12, up = floors > 1 ? y + ground0 : top, wide = Math.max(1, Math.round(units / parts));
           steps.push([g, h, y, up, D]);
           W.tag = [D.kind, D.front, D.seed, SHOP];
           face(W, ...P(g), ...P(h), y, up, 0, wide * 2, 0, 1, D.paint, 0.9);
           shopfront(W, S, a, d, n, g, h, y, up, D, j === 0, j === parts - 1, !!name);
-          W.tag = own?.cols === 0 && i === main ? [...(own.swept ? BARE : CELL.blank), seed, ONE] : [front, floors, seed, PLAIN];
-          if (floors > 1) face(W, ...P(g), ...P(h), up, top, 0, own?.cols ? Math.max(1, Math.round((own.cols * (h - g)) / l)) : Math.max(1, Math.round((h - g) / 3)), 1, floors, color, 0.9);
+          W.tag = O?.cols === 0 ? [...(own.swept ? BARE : CELL.blank), seed, ONE] : [front, floors, seed, PLAIN];
+          if (floors > 1) face(W, ...P(g), ...P(h), up, top, 0, O?.cols ? Math.max(1, Math.round((O.cols * (h - g)) / l)) : Math.max(1, Math.round((h - g) / 3)), 1, floors, color, 0.9);
           W.tag = [...CELL.blank, seed, SINGLE];
           if (y > base) face(W, ...P(g), ...P(h), base, y, 0, 0.3, 0, 0.1, color, 0.7);
           if (j === parts >> 1) sign = [(g + h) / 2, y + (up - y) * 0.845, h - g, Math.min(0.34, (up - y) * 0.105)];
@@ -133,12 +138,12 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       }
     } else {
       if (own?.slim && faced(i) && l > 0.5 && l < 3) W.tag = [...CELL.bay, seed, SINGLE]; // the bay is in the outline itself
-      const n1 = mineToo && own.lower ? own.lower[0] : 0, u0 = W.tag[3] >= SINGLE && l < 1.4 ? 0.2 : 0, u1 = u0 ? 0.8 : bays || 1;
+      const n1 = mineToo && (O ?? own).lower ? (O ?? own).lower[0] : 0, mid = base + (own?.low ?? high * n1), u0 = W.tag[3] >= SINGLE && l < 1.4 ? 0.2 : 0, u1 = u0 ? 0.8 : bays || 1;
       // where the doors have a place of their own the picture's ground floor, which has some too, is left out
       const up = mineToo && (own.doors || own.lower) && bays ? 1 : 0, over = n1 ? 0 : up, tag = W.tag;
-      if (n1) (W.tag = tag[3] === SINGLE ? tag : [STYLE.terrace, floors + up, seed, PLAIN]), face(W, ...a, ...q, base, base + high * n1, u0, u1, up, n1 + up, paintOf(own.lower[1])), (W.tag = tag);
+      if (n1) (W.tag = tag[3] === SINGLE ? tag : [STYLE.terrace, floors + up, seed, PLAIN]), face(W, ...a, ...q, base, mid, u0, u1, up, n1 + up, paintOf((O ?? own).lower[1])), (W.tag = tag);
       if (over) W.tag = [tag[0], floors + 1, seed, PLAIN];
-      face(W, ...a, ...q, base + high * n1, top, u0, u1, n1 + over, floors + over, color, n1 ? 1 : 0.8);
+      face(W, ...a, ...q, n1 ? mid : base, top, u0, u1, n1 + over, floors + over, color, n1 ? 1 : 0.8);
     }
     for (const s of mine) if (s[3] === 1 && bays) {
       // letters on a dark board, over the door
@@ -166,7 +171,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       if (faces && shop && mix(b * 17, 3) === 0) S.box(a[0] + d[0] * l * 0.8 + n[0] * 0.06, base + high * 1.32, a[1] + d[1] * l * 0.8 + n[1] * 0.06, 0.26, 0.34, 0.26, ALARM[mix(b, 4)]);
     }
     if (!faces || l < 3) continue;
-    if (shop) {
+    if (store) {
       for (const [g, h, y, up] of steps) shelf(S, a, d, n, g, h, y + (up - y) * 0.98, 0.18, 0.35, TRIM);
       for (const [g, h, y0, up, D] of steps) if (D.awning && h - g > 2.4) {
         // an awning, let down over the pavement: plain, or in stripes with a cut edge
@@ -177,7 +182,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
         }
       }
     }
-    if (shop && !light) for (let t = 1.1, k = 0; t < l - 0.8; t += 3.1, k++) {
+    if (store && !light && !own?.tidy) for (let t = 1.1, k = 0; t < l - 0.8; t += 3.1, k++) {
       // what shops put outside: boards, tubs with plants, bins, crates
       const D = (steps.find(s => t <= s[1]) || steps.at(-1))[4], id = mix(b * 13 + k * 5, 9), P = (o, s = 0) => [a[0] + d[0] * (t + s) + n[0] * o, level(t), a[1] + d[1] * (t + s) + n[1] * o], at = (o, w, h, z, c, up = 0, s = 0) => { const q = P(o, s); S.box(q[0], q[1] + up, q[2], w, h, z, c); };
       if ((D.kind === SORT.cafe || D.kind === SORT.pub) && id < 6 && t + 1 < l) {
@@ -192,7 +197,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
       else if (id === 3) at(0.6, 0.5, 1.05, 0.5, IRON), at(0.6, 0.56, 0.1, 0.56, COPPER, 1.05);
       else if (id === 4 && D.kind === SORT.gifts) at(0.5, 1, 0.35, 0.5, CRATE), at(0.5, 0.9, 0.12, 0.42, FRUIT[mix(b + k, 5)], 0.33);
     }
-    if (own) { ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors, color, front, seed, main: i === main, level, first: shop && steps.length ? Math.max(...steps.map(s => s[3])) : 0 }); continue; }
+    if (own) { const first = store && steps.length ? Math.max(...steps.map(s => s[3])) : own.low ? base + own.low : 0; ownFront({ W, S, F }, { b, a, q, l, d, n, own: O ?? own, base, top, high, floors, color, front, seed, main: !!O, level, first }); if (O) extras({ W, S, T, letters }, { O, a, d, n, l, base, top, seed, color }); continue; }
     const from = shop ? 1 : 0;
     if (look === 'regency' || look === 'crescent' || look === 'metropole') {
       shelf(S, a, d, n, 0, l, top - 0.75, 0.32, 0.5, look === 'crescent' ? TRIM : color === undefined ? TRIM : color);
@@ -236,7 +241,18 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
   if (own?.stack && main >= 0) stack(S, p[main], p[(main + 1) % N], L[main], top + (own.attic ? own.attic * 0.6 : own.hip || own.cone ? 0.9 : 0.2));
   if (own?.hip || own?.cone) return hipped(W, S, { p, L, main, top, seed, own, color });
   if (own?.attic) return attic(W, S, { p, L, main, top, color, seed, high: own.attic, roof: paintOf(own.roof ?? '#474b52') });
+  if (own?.noRoof) return;
   roofs({ W, S, light }, { b, p, L, area, look, top, color, main, seed, N, side, shop, own });
+}
+// what one front of a building has does not go for its other fronts
+const BARER = { bays: null, wins: null, doors: null, bands: null, cols: undefined, shops: null, glass: null, slabs: null, gables: null, arches: null, text: null, art: null, pilasters: null, lower: null, walls: null, main: null };
+// a shop built out in front of an older house: first the shop, with its flat roof, then the house that much further back
+function setBack(pens, o) {
+  const { own, p, ground, side, signs = [] } = o, N = p.length, i = own.main, j = (i + 1) % N, a = p[i], q = p[j], l = Math.hypot(q[0] - a[0], q[1] - a[1]), n = [(q[1] - a[1]) / l, -(q[0] - a[0]) / l], back = v => [v[0] - n[0] * own.back, v[1] - n[1] * own.back];
+  const { shop, shops, slabs, tidy, swept } = own, moved = p.slice(), y = Math.min(ground[i], ground[j]);
+  (moved[i] = back(a)), (moved[j] = back(q));
+  house(pens, { ...o, p: [a, q, back(q), back(a)], side: [1, 0, 2, 0], ground: [ground[i], ground[j], y, y], lo: Math.min(o.lo, y), look: 'terrace', signs: signs.filter(s => s[1] === i).map(s => [s[0], 0, ...s.slice(2)]), own: { shop, shops, tidy, swept, slabs, color: own.color, high: own.low, low: own.low, floors: 1, cols: 0, flat: 1, main: 0, party: [2] } });
+  house(pens, { ...o, p: moved, shop: false, signs: signs.filter(s => s[1] !== i), own: { ...own, back: 0, slabs: own.upper, shop: null, shops: null, cols: own.cols ?? 0 } });
 }
 const kept = new Map(), paintOf = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h));
 
@@ -261,7 +277,7 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
     const t = Math.max(0.6, Math.min(l - 0.6, f * l)), y = Math.max(base, level(t) - 0.15);
     slab(t - 0.54, t + 0.54, y, 2.5, 0.05, TRIM), slab(t - 0.43, t + 0.43, y, 2.1, 0.08, paintOf(c)), slab(t - 0.4, t + 0.4, y + 2.16, 0.24, 0.07, GLASS), slab(t - 0.6, t + 0.6, y - 0.1, 0.24, 0.42, CHALK);
   }
-  for (const [f, s] of own.wins || []) { W.tag = [...CELL.bay, seed, ONE]; const t = Math.max(0.7, Math.min(l - 0.7, f * l)); face(W, ...at(t - 0.65, 0.03), ...at(t + 0.65, 0.03), Y(s) + 0.1, Y(s + 1) - 0.25, 0.04, 0.96, 0.02, 0.98, color, 1); }
+  for (const [f, s, wide = 1.3] of own.wins || []) { W.tag = [...CELL.bay, seed, ONE]; const t = Math.max(wide / 2 + 0.05, Math.min(l - wide / 2 - 0.05, f * l)); face(W, ...at(t - wide / 2, 0.03), ...at(t + wide / 2, 0.03), Y(s) + 0.1, Y(s + 1) - 0.25, 0.04, 0.96, 0.02, 0.98, color, 1); }
   for (const [f, s0, s1, round, wide] of own.bays || []) {
     const w = wide ?? Math.min(2.5, l * 0.56), m = Math.max(w / 2 + 0.1, Math.min(l - w / 2 - 0.1, f * l)), y0 = Y(s0), y1 = Y(s1) - 0.08, out = round ? w * 0.28 : 0.75, pt = (round ? [[0, 0], [0.2, 0.7], [0.5, 1], [0.8, 0.7], [1, 0]] : [[0, 0], [0.22, 1], [0.78, 1], [1, 0]]).map(([t, o]) => at(m - w / 2 + w * t, o * out));
     W.tag = [...(round ? CELL.bow : CELL.bay), seed, ONE];

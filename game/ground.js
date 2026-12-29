@@ -104,7 +104,7 @@ if (k < 2.5) {
     float t = abs(al - mid * .5), d = mid - al;
     c *= 1. + .13 * exp(-pow((t - .8) / .3, 2.)) - .22 * exp(-pow(t / .34, 2.)) * (.4 + blot);
     c *= 1. - .3 * smoothstep(.6, .0, d) - .4 * smoothstep(.12, .0, d);
-    if (k > 1.5) c = mix(c, vec3(.52, .36, .07) * (.7 + .5 * near1.r), (line(d - .3, .09) + line(d - .52, .09)) * smoothstep(.12, .5, near1.r * .55 + wide.g * .5) * .85);
+    if (k > 1.5) c = mix(c, (vColor.r > vColor.b * 3. ? vec3(.55, .05, .06) : vec3(.52, .36, .07)) * (.7 + .5 * near1.r), (line(d - .3, .09) + line(d - .52, .09)) * smoothstep(.12, .5, near1.r * .55 + wide.g * .5) * .85);
   }
 } else if (k < 3.5) {
   c = mix(tar, vColor * (.75 + .4 * near1.r), smoothstep(.16, .52, near1.r * .5 + wide.g * .55) * .88);

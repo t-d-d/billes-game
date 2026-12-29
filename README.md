@@ -43,6 +43,9 @@ A computer has no tilt sensor, so use the keys there.
 | `game/plaza.js` | The floor of the fountain, the caps over its jets and the long benches |
 | `game/edgedata.js` | Where those things stand, for the car and the tests |
 | `game/facing.js` | The fronts of the houses and shops round The Level, one by one, and the flint wall |
+| `game/londonroad.js` | The fronts of London Road and round Preston Circus, one by one: 113 buildings, their shops, heights and colours |
+| `game/frontage.js` | What such a front may have besides windows and doors: ledges, wide windows, arches, gables, words and paintings |
+| `game/londonstreet.js`, `game/londondraw.js` | What stands on London Road and is painted on it: where the lamps, shelters, cycle stands and crossings are, and how they are drawn |
 | `game/fronts.js` | The fronts that were read quickly, a whole street at a time: turns a few numbers a house into the same kind of list as `facing.js`, which wins where both have one |
 | `game/crescent.js`, `game/crescentdata.js` | Hanover Crescent: its wall, gates, lodges, parking bays and front gardens; where they stand and what stops a vehicle |
 | `game/station.js`, `game/stationdata.js` | Brighton station, inside and out: its floor, walls, roof, platforms and ways in; where they stand and what stops a vehicle |
@@ -81,6 +84,8 @@ A computer has no tilt sensor, so use the keys there.
 ## What is real and what is not
 
 Streets, street names, building outlines, street and park trees, garden walls, bus stops and the hills are real. So is which buildings are brick or plaster, for about a fifth of them, and the names of shops, pubs, hotels and other buildings. The map does not say what a building looks like, so each gets the style that is usual for its street: Regency along the seafront and round the squares, painted terraces in the old town, brick and render further out. About 60% of the buildings have no height in the map, so theirs is a guess from the kind of building. What most shops sell is real too (a café, a hairdresser, an estate agent), and it decides what is behind the glass. House colours, windows, dormers and skylights, the things in the shops, the look of the signs and traffic are made up. Big chains have about their own colour on the board. Road bridges and flyovers are drawn at ground level.
+
+London Road, from Preston Circus to St Peter's Church, is made from photographs of August 2024: 113 fronts with their shops, colours and windows, and the red lines, lamps and crossings of the street. Heights are judged by eye, to about half a metre and sometimes a metre. The fronts of Superdrug and of Dracula's House were behind scaffolding and are guessed. The wall paintings are our own patterns, and shops have their names but no logos. The new tall flats behind Preston Circus are missing.
 
 In the terraced streets of Hanover the fronts of 1,095 houses are close to real: the colour of the wall and the door, bay or flat windows and on which side, and how many storeys. They were read quickly from photographs, mostly of August 2024. On a sample of 60 that was read twice, 53 had nothing wrong. Heights are good to about half a metre, and roofs, window frames and front steps are still made up. The few that could not be seen keep the usual look.
 

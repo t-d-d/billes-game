@@ -3,6 +3,8 @@ import { SCREEN, behind, facing, flint } from './facing.js';
 import { fronts } from './fronts.js';
 import { steine } from './steinedata.js';
 import { steineFronts } from './steinefronts.js';
+import { londonRoad } from './londonroad.js';
+import { londonStreet } from './londonstreet.js';
 import { byHand, crescent, fences } from './crescentdata.js';
 import { garden, gate, isPavilion } from './paviliondata.js';
 import { estate, estateWalls } from './estatedata.js';
@@ -234,6 +236,7 @@ export class City {
     steine(this);
     facing(this);
     steineFronts(this);
+    londonRoad(this);
     fences(this);
     estateWalls(this);
     pavGardenWalls(this);
@@ -253,6 +256,7 @@ export class City {
     this.treeChunks.done();
     for (const q of edgePosts(this)) this.post(...q);
     for (const [x, z] of this.indiaGate?.corners || []) this.post(x, z, 0.6);
+    londonStreet(this);
     this.lampChunks = bins(CHUNK);
     for (let i = 0; i < this.lamps.length; i += 2) this.lampChunks.add(i, this.lamps[i] * u, this.lamps[i + 1] * u, this.lamps[i] * u, this.lamps[i + 1] * u);
     this.lampChunks.done();
