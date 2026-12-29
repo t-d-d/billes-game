@@ -440,6 +440,8 @@ export class City {
     const y = this.ground0(x, z) - this.pit.depth(x, z);
     return this.rail ? y + this.rail.delta(x, z) : y;
   }
+  // the bare ground, as it is drawn: with the hollow and the railway's cuttings, but not what the station lays over it
+  earth(x, z) { return this.ground0(x, z) - this.pit.depth(x, z) + (this.rail ? this.rail.delta(x, z) : 0); }
   // the same without the hollow in the middle of The Level, and without cuttings and banks for the railway
   ground0(x, z) {
     const a = Math.min(this.nx - 1.001, Math.max(0, (x - this.x0) / this.cell)),

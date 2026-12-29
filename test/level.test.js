@@ -232,3 +232,15 @@ test('the lawn beside the flag has no young trees, and the bin there stays', () 
   for (let i = 0; i < city.trees.length; i += 2) { const [s, t] = toST(city.trees[i] * u, city.trees[i + 1] * u); assert.ok(!(s > 12 && s < 30 && t > -45 && t < -17.5), `${s} ${t}`); }
   assert.ok(city.posts.some(p => p[0] === 1672 && p[1] === 56.5));
 });
+
+test('the grass round the skatepark lies as low as the paths there, not over them', () => {
+  let n = 0;
+  for (let s = -8; s < 76; s += 1.5) for (let t = -20; t < 60; t += 1.5) {
+    const [x, z] = toXZ(s, t);
+    if (city.skate.inside(x, z) || within(PIT, x, z) < 3) continue;
+    n++, assert.ok(Math.abs(city.earth(x, z) - city.floor(x, z)) < 0.02, `${s} ${t}`);
+  }
+  assert.ok(n > 800);
+  // the drawing must take its heights from there: the squares cut along the skatepark once left the hollow out
+  assert.match(readFileSync(new URL('../game/chunks.js', import.meta.url), 'utf8'), /holes\)[\s\S]{0,900}C\.earth\(/);
+});

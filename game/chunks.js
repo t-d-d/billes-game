@@ -241,7 +241,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const z = cell / 8, q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const X = i * cell + p * z, Z = j * cell + q * z; return [X, Z, -gone.edge(X + x0, Z + z0)]; }), o = [];
       q.forEach((v, k) => { const w = q[(k + 1) % 4]; if (v[2] > 0) o.push(v); if (v[2] > 0 !== w[2] > 0) { const t = v[2] / (v[2] - w[2]); o.push(v.map((c, h) => c + (w[h] - c) * t)); } });
       const at = G.n;
-      for (const v of o) G.v(v[0], C.ground0(v[0] + x0, v[1] + z0) + (C.rail ? C.rail.delta(v[0] + x0, v[1] + z0) : 0), v[1], ...m, turf(C, kind, v[0] + x0, v[1] + z0), 0.97, v[0] / 8, v[1] / 8);
+      for (const v of o) G.v(v[0], C.earth(v[0] + x0, v[1] + z0), v[1], ...m, turf(C, kind, v[0] + x0, v[1] + z0), 0.97, v[0] / 8, v[1] / 8);
       for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
     }
     // the hollow in The Level: small squares again, and along its edge each side of the line has its own height
