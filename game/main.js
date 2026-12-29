@@ -14,6 +14,7 @@ import { TrainView } from './trainview.js';
 import { Blots } from './shade.js';
 import { MOUNT, fov } from './roof.js';
 import { landmarks } from './landmarks.js';
+import { church } from './church.js';
 import { level as park } from './level.js';
 import { drawStation } from './station.js';
 import { sky, sea, SUN, HAZE } from './sky.js';
@@ -96,6 +97,7 @@ try {
   throw e;
 }
 tick = landmarks(city, scene);
+church(city, scene);
 world = new World(city, scene);
 // The Level is made the first time it comes near, a little in each picture
 let green = null, greens = null, waterOn = null, wetAt = 0;

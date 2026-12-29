@@ -8,6 +8,7 @@ import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
 import { pub, byPub, onForecourt } from './pubdata.js';
 import { OVAL, PARK, PIT, PLAY, HUTS, SKATE } from './leveldata.js';
+import { church } from './churchdata.js';
 import { Pit } from './pit.js';
 import { Rail } from './rail.js';
 import { station, ours, columns } from './stationdata.js';
@@ -221,6 +222,7 @@ export class City {
     // the railings behind the round path, on both sides of the second gate into the playground
     for (const q of RAILS) for (let i = 0; i + 1 < q.length; i++) this.barriers.push([...doorway(...q[i]), ...doorway(...q[i + 1]), 0.05]);
     pub(this);
+    church(this);
     facing(this);
     fences(this);
     fronts(this);
