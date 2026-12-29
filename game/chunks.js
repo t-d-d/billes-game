@@ -344,6 +344,11 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         for (let i = 0, m = Math.ceil(l / 2); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, Math.max(parts, Math.min(6, Math.ceil(w / 1.5))), kind, mid, false);
         return;
       }
+      // and on the slopes of Queen's Park, where grass would lie over the path wherever the ground bends
+      if (whole && kind === TRACK && l > 1.3 && C.queens.lawn((ax + bx) / 2, (az + bz) / 2)) {
+        for (let i = 0, m = Math.ceil(l / 1.3); i < m; i++) strip(ax + ((bx - ax) * i) / m, az + ((bz - az) * i) / m, ax + ((bx - ax) * (i + 1)) / m, az + ((bz - az) * (i + 1)) / m, w, lift, color, ka, off, 4, kind, mid, false);
+        return;
+      }
       const n = Math.max(1, Math.round(l / 0.75)), px = -(bz - az) / l, pz = (bx - ax) / l, wall = z0 > 400 && C.shore.near((ax + bx) / 2, (az + bz) / 2);
       for (let i = 0; i < parts; i++) {
         const q = [i, i + 1].map(t => off - w / 2 + (w * t) / parts);

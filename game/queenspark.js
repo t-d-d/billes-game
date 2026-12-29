@@ -16,6 +16,7 @@ const closed = p => [...p, p[0]], mid = p => [0, 1].map(i => p.reduce((s, q) => 
 export function* queensPark(C, scene, mats, letters) {
   const g = C.queens, K = new Kit(C), root = new THREE.Group(), fl = (x, z) => K.fl(x, z), free = (x, z, r = 0.3) => g.gap(x, z) > r && !C.indoors(x, z);
   root.name = 'queens park';
+  K.slab = (q, lift, color, sort = FLAT, near = false, high = null, size = 1.8) => Kit.prototype.slab.call(K, q, lift, color, sort, near, high, size); // small pieces: the ground bends a lot here, and grass must not lie over a floor or a path
 
   // ---- the pond: one level sheet of water, with a pale stone edge where the ground lets it
   const level = () => WATER;
