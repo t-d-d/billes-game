@@ -8,6 +8,8 @@ import { house } from './house.js';
 import { Letters } from './signs.js';
 import { street } from './street.js';
 import { seawall, shoreMaterial } from './seawall.js';
+import { terrace, terraceMaterial } from './madeira.js';
+import { hangs } from './madeiradata.js';
 import { drawLondon, RED as REDLINE } from './londondraw.js';
 import { span } from './bridge.js';
 import { railway, GRAVEL, BANK, CUT } from './railview.js';
@@ -151,6 +153,7 @@ export class World {
       leaf: L({ map: leaves(), alphaTest: 0.45, side: THREE.DoubleSide }),
       solid: solidMaterial(DETAIL.value),
       shore: shoreMaterial(),
+      terrace: terraceMaterial(),
     };
     // a leaf is lit the same from both sides
     this.mats.leaf.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <opaque_fragment>', 'if (vMapUv.y > .5) outgoingLight += diffuseColor.rgb * vec3(.34, .38, .19); // the sun shining through them\n#include <opaque_fragment>'));
@@ -432,7 +435,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
-        if (!here((X0 + X1) / 2, (Z0 + Z1) / 2) || C.station.inside((X0 + X1) / 2, (Z0 + Z1) / 2) || (z0 > 400 && C.shore.over(X0, Z0, X1, Z1))) continue; // the station has its own floor
+        if (!here((X0 + X1) / 2, (Z0 + Z1) / 2) || C.station.inside((X0 + X1) / 2, (Z0 + Z1) / 2) || (z0 > 400 && (C.shore.over(X0, Z0, X1, Z1) || ((C.roadKind[r] & 31) > 8 && hangs(C, X0, Z0, X1, Z1, C.roadWide[r] / 20))))) continue; // the station has its own floor
         const clear = (!first || q > 0) && (!last || q < m - 1);
         const bike = C.roadBike[r];
         if (bike === 64) { // a crossing for bicycles: two rows of white squares over the road
@@ -545,6 +548,9 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     yield* street(C, k, x0, z0, pens, R, this.light);
     const D = new Pen(true);
     seawall(C, x0, z0, D);
+    const A = new Pen(true);
+    if (C.shore) terrace(C, x0, z0, A, D);
+    if (A.n) add(A, this.mats.terrace, null, true);
     add(D, this.mats.shore, null, true);
     yield;
     if (C.rail) yield* railway(C, k, x0, z0, pens, R, this.light, span);

@@ -43,6 +43,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/plaza.js` | The floor of the fountain, the caps over its jets and the long benches |
 | `game/edgedata.js` | Where those things stand, for the car and the tests |
 | `game/facing.js` | The fronts of the houses and shops round The Level, one by one, and the flint wall |
+| `game/madeiradata.js`, `game/madeira.js` | Madeira Drive below Marine Parade: the iron arches of the terrace with a deck and stairs that can be ridden, the colonnade with its shops, the aquarium's front, the old hall and the lift tower |
 | `game/marineparade.js` | The 257 fronts along Marine Parade, from the Palace Pier to the Marina with its squares and crescents, one by one |
 | `game/londonroad.js` | The fronts of London Road and round Preston Circus, one by one: 113 buildings, their shops, heights and colours |
 | `game/frontage.js` | What such a front may have besides windows and doors: ledges, wide windows, arches, gables, words and paintings |
