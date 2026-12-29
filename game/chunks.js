@@ -412,7 +412,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       }
     };
     const P4 = C.roadPts, turnAt = (i, j) => { const a = [P4[i * 2 + 2] - P4[i * 2], P4[i * 2 + 3] - P4[i * 2 + 1]], b = [P4[j * 2 + 2] - P4[j * 2], P4[j * 2 + 3] - P4[j * 2 + 1]]; return (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b) || 1); };
-    const hold = {}, beside = (x, z) => inCorner(x, z) || C.crescent.bay(x, z) < 4.6 || C.station.edge(x, z) > -3.5;
+    const hold = {}, beside = (x, z) => inCorner(x, z) || C.crescent.bay(x, z) < 4.6 || C.fresh?.by(x, z) || C.station.edge(x, z) > -3.5;
     // the pavement along one length of road, on side s, starting e from its middle. own: the piece of road it belongs to
     const pave = (own, ax, az, bx, bz, s, e) => {
       const l = Math.hypot(bx - ax, bz - az) || 1e-6, dx = (bx - ax) / l, dz = (bz - az) / l, mx = (ax + bx) / 2 - dz * s * (e + 1.5), mz = (az + bz) / 2 + dx * s * (e + 1.5), far = Math.hypot(l / 2, 1.5) + 0.1;
@@ -588,7 +588,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.base(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
     });
     drawLondon(C, k, x0, z0, S, R);
-    for (const E of [C.edge, C.queensEdge]) drawParkEdge(C, k, x0, z0, pens, R, this.light, E);
+    for (const E of [C.edge, C.queensEdge, C.fresh]) drawParkEdge(C, k, x0, z0, pens, R, this.light, E);
     drawSquareEdge(C, k, x0, z0, pens, this.light);
     R.tag = [PAINT, 128, 0, 0];
     yield* street(C, k, x0, z0, pens, R, this.light);

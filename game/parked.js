@@ -40,7 +40,7 @@ export class Parked {
         const id = i * 64 + q * 2 + (s > 0 ? 1 : 0);
         if (mix(id, 100) >= full || (!both && s !== this.side(r))) continue;
         const t = 0.5 + PITCH * (q + 0.5) + (l2 - 1 - n * PITCH) / 2 + (mix(id + 5, 100) - 50) / 160, o = w / 2 + 0.1 + (mix(id + 9, 10) - 5) / 60, x = ax + dx * t + dz * o * s, z = az + dz * t - dx * o * s;
-        if (B.cell(x, z) !== k || !this.free(x, z)) continue;
+        if (B.cell(x, z) !== k || !this.free(x, z) || C.fresh?.lined(x, z)) continue;
         const on = C.road(x, z);
         if (!on || on.road !== r || C.indoors(x + dz * s, z - dx * s)) continue;
         if (C.posts.length && (C.postBins.get(C.roadBins.cell(x, z)) || []).some(p => Math.hypot(C.posts[p][0] - x, C.posts[p][1] - z) < 2.1)) continue;
@@ -48,8 +48,8 @@ export class Parked {
         l.push({ x, z, h: Math.atan2(dx, -dz) + (s > 0 ? 0 : Math.PI) + (mix(id + 2, 100) - 50) / 1500, sort, tint: mix(id + 3, 1000) / 1000, y: (C.surface(x, z) + C.surface(x - dz * s, z + dx * s)) / 2, gone: false });
       }
     }
-    // those in the bays of Hanover Crescent and Preston Road
-    for (const c of [...(C.bays || []), ...(C.preston?.cars || [])]) if (B.cell(c.x, c.z) === k) l.push({ ...c, y: C.surface(c.x, c.z), gone: false });
+    // those in the bays of Hanover Crescent, Preston Road and Freshfield Road
+    for (const c of [...(C.bays || []), ...(C.preston?.cars || []), ...(C.fresh?.cars || [])]) if (B.cell(c.x, c.z) === k) l.push({ ...c, y: C.surface(c.x, c.z), gone: false });
     this.known.set(k, l);
     if (this.known.size > 90) this.known.delete(this.known.keys().next().value);
     return l;

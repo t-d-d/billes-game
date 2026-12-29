@@ -13,6 +13,8 @@ import { kempStreet } from './kempstreet.js';
 import { parkEdge } from './parkedge.js';
 import { queensRoads } from './queensroads.js';
 import { queensEdge } from './queensedge.js';
+import { freshfield } from './freshfield.js';
+import { freshStreet } from './freshfieldstreet.js';
 import { kingsRoad } from './kingsroad.js';
 import { squareEdge } from './squareedge.js';
 import { sussexSquare } from './sussexsquare.js';
@@ -270,6 +272,7 @@ export class City {
     this.parkLeft = parkRoads(this);
     this.queensLeft = queensRoads(this);
     this.kempLeft = kemptown(this);
+    this.freshLeft = freshfield(this);
     this.kingsLeft = kingsRoad(this);
     hove(this);
     hoveFronts(this);
@@ -317,6 +320,7 @@ export class City {
     parkEdge(this);
     queensEdge(this);
     squareEdge(this);
+    freshStreet(this);
     this.thingChunks = bins(CHUNK);
     for (let i = 0; i < this.thingKind.length; i++) this.thingChunks.add(i, this.things[i * 2] * u, this.things[i * 2 + 1] * u, this.things[i * 2] * u, this.things[i * 2 + 1] * u);
     this.thingChunks.done();
@@ -457,6 +461,7 @@ export class City {
     // by the Open Market there is a bus bay, and all of the pavement is paved
     if (inCorner(x, z)) (e = Math.min(e, offTar(x, z))), (p = Math.min(p, PAVED[0] + 0.75 - onPaving(x, z) * 1.5));
     e = Math.min(e, this.crescent.bay(x, z));
+    if (this.fresh) e = Math.min(e, this.fresh.out(x, z)); // cars stand nose in there, on tarmac
     if (this.station.inside(x, z)) return 0;
     if (byPub(x, z)) p = Math.min(p, PAVED[0] + 0.75 - onForecourt(x, z) * 1.5); // so is the corner by the pub
     if (edge && e < 0.001) e = 0.001;
@@ -481,7 +486,7 @@ export class City {
   // road that is not on the map
   tarred(x, z) { return this.added(x, z) < 0 || this.parkland.track(x, z); }
   // how far a spot is outside it, or 9 where there is none near
-  added(x, z) { return Math.min(inCorner(x, z) ? offTar(x, z) : 9, this.crescent.bay(x, z), -this.station.edge(x, z)); }
+  added(x, z) { return Math.min(inCorner(x, z) ? offTar(x, z) : 9, this.crescent.bay(x, z), -this.station.edge(x, z), this.fresh ? this.fresh.out(x, z) : 9); }
   car(r) {
     return (this.roadKind[r] & 31) < this.drive;
   }

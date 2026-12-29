@@ -72,7 +72,6 @@ export const RING = [
   [2279.9, 876.4, 16, 8.6, 3, '#a8704a', 'wwwwdwww', { flat: 1, bands: 0 }],
   [2292.9, 846.8, 196, 9, 3, WHITE, 'dc', { lower: [1, BRICK], bays: WHITE, bands: 3, roof: SLATE }],
   [2286.1, 846.3, 197, 9, 3, WHITE, 'cd', { lower: [1, BRICK], bays: WHITE, bands: 3, roof: SLATE }],
-  [2310.9, 856.9, 203, 8.4, 3, WHITE, '---', { roof: SLATE, bands: 0 }],
   // East Drive, from North Drive down to South Avenue
   [2425, 547.8, 330, 14.6, 5, '#8a6248', 'wwwwww', { look: 'flats', flat: 1, slabs: [0, 1, 2, 3, 4].map(s => [0.42, 0.58, s * 2.92 + 0.9, s * 2.92 + 2.2, 0.04, '#9a4634']) }],
   [2407.8, 571, 260, 7.8, 2, WHITE, 'cdc', { decks: [[0.4, 0.6, 3.9, 0.9, WHITE]], door: '#b3242c', bays: WHITE, bands: 2, hip: 1, roof: SLATE }],

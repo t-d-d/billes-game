@@ -27,7 +27,7 @@ export function edgeWalls(C, list, x0, z0, { W, S, F }, light) {
       for (const j of [0, 1, 2, 0, 2, 3]) W.v(...q[j], nx * s, 0, nz * s, c, 0.95, j === 0 || j === 3 ? 0 : u, v[j > 1 ? 1 : 0]);
     };
     if (h && c) {
-      side(1, -0.3, h), side(-1, -0.3, h);
+      side(1, -0.3, h + 0.05), side(-1, -0.3, h + 0.05);
       cope(S, ...A, ...B, y0 + h, y1 + h, nx, nz, 0.17, 0.07, K(L.cope ?? L.b ?? L.c));
       // flints: small stones of many greys that stand out a little
       if (L.flint && !light) for (let i = 0, m = Math.round(l / 0.32), n = Math.max(1, Math.round((h - 0.08) / 0.25)); i < m * n; i++) {
@@ -45,7 +45,7 @@ export function edgeWalls(C, list, x0, z0, { W, S, F }, light) {
       else for (let i = 0; i < n; i++) { const p = at(((i + 0.5) * l) / n), r = 0.055; for (const s of [1, -1]) { const q = [[r, lo], [-r, lo], [-r, hi], [r, hi]].map(([a, y]) => [p[0] + dx * a + nx * 0.045 * s, p[1] + y, p[2] + dz * a + nz * 0.045 * s]); S.quad(...(s > 0 ? q : q.reverse()), b); } }
       for (const t of [0.06, l / 2]) { const p = at(t); S.box(p[0], p[1] - 0.2, p[2], 0.1, hi + 0.25, 0.1, b); }
     }
-    if (L.hedge) { const e = h ? 0.62 : 0; const n = Math.max(1, Math.round(l / 8)); for (let q = 0; q < n; q++) { const u = at((l * q) / n), v = at((l * (q + 1)) / n); leafy(F, S, u[0] - nx * e * inward(C, w, nx, nz), u[2] - nz * e * inward(C, w, nx, nz), v[0] - nx * e * inward(C, w, nx, nz), v[2] - nz * e * inward(C, w, nx, nz), u[1], v[1], nx, nz, L.deep ?? 0.42, L.hedge, HEDGE, w.seed + q); } }
+    if (L.hedge) { const e = L.back ?? (h ? 0.62 : 0); const n = Math.max(1, Math.round(l / 8)); for (let q = 0; q < n; q++) { const u = at((l * q) / n), v = at((l * (q + 1)) / n); leafy(F, S, u[0] - nx * e * inward(C, w, nx, nz), u[2] - nz * e * inward(C, w, nx, nz), v[0] - nx * e * inward(C, w, nx, nz), v[2] - nz * e * inward(C, w, nx, nz), u[1], v[1], nx, nz, L.deep ?? 0.42, L.hedge, HEDGE, w.seed + q); } }
     if (L.stone) {
       side2(S, A, B, y0, y1, nx, nz, 0.17, -0.3, 0.24, STONE), rail(F, ...A, ...B, y0 + 0.05, y1 + 0.05, 0.85, STONE, 0.27, 0.42, 5), cope(S, ...A, ...B, y0 + 0.82, y1 + 0.82, nx, nz, 0.2, 0.13, STONE);
       const p = at(0.1); S.box(p[0], p[1] - 0.2, p[2], 0.42, 1.25, 0.42, STONE);
@@ -54,6 +54,8 @@ export function edgeWalls(C, list, x0, z0, { W, S, F }, light) {
       const t = (l * i) / n, w2 = (l / n) * 0.9, f = [[0, 0], [0, 0.55], [0.18, 0.76], [0.5, L.hoops], [0.82, 0.76], [1, 0.55], [1, 0]].map(([a, y]) => { const p = at(t + a * w2); return [p[0], p[1] + y, p[2]]; });
       for (let j = 0; j + 1 < f.length; j++) { const [p, q] = [f[j], f[j + 1]], up = Math.abs(q[1] - p[1]) > 0.4, a = up ? [dx * g, 0, dz * g] : [0, g, 0], m = [[0, 1], [1, 1], [1, -1], [0, -1]].map(([e, s]) => (e ? q : p).map((v, i) => v + a[i] * s)); S.quad(...m, IRON), S.quad(...m.reverse(), IRON); }
     }
+    // posts with two rails
+    if (L.rails) { const c = K('#8b7a62'); for (const y of L.rails > 1 ? [0.5, L.rails - 0.1] : [L.rails - 0.1]) cope(S, ...A, ...B, y0 + y, y1 + y, nx, nz, 0.04, 0.12, c); for (let i = 0, n = Math.max(1, Math.round(l / 2.4)); i <= n; i++) { const p = at((l * i) / n); S.box(p[0], p[1] - 0.2, p[2], 0.12, L.rails + 0.25, 0.12, c); } }
     if (L.guard) { rail(F, ...A, ...B, y0 + 0.05, y1 + 0.05, 1.05, K('#3d6b52'), 0.255, 0.49, 4.4); for (const t of [0.04, l / 2]) { const p = at(t); S.box(p[0], p[1], p[2], 0.07, 1.1, 0.07, K('#3d6b52')); } }
   }
 }

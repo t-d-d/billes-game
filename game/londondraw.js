@@ -1,22 +1,23 @@
 // Draws what londonstreet.js puts on London Road: lamps, shelters, cycle stands, crossings and words on the road.
 import { col } from './paint.js';
 import { DRAW } from './prestondraw.js';
+import { FRESH } from './freshdraw.js';
 
 const GREY = col('#7f868a'), DARK = col('#1d1f22'), GLASS = col('#9fb2b8'), BULB = col('#f1f1ea'), TEAL = col('#2f8f98'), SEAT = col('#a02c2c'), WHITE = col('#dcdad2'), CREAM = col('#d3bd80'), TACTILE = col('#a5524a'), POSTER = col('#4a6fa5'), FLINT = col('#77766f'), STONE = col('#cfc6b0');
 export const RED = col('#c8323c');
 // the letters as strokes, in a box 1 wide and 1 high
-const TYPE = { N: [[0, 0, 0, 1, 0.95, 0, 0.95, 1]], E: [[0.95, 1, 0, 1, 0, 0, 0.95, 0], [0, 0.52, 0.75, 0.52]], R: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.62, 0.75, 0.48, 0, 0.48], [0.45, 0.48, 0.95, 0]], Y: [[0, 1, 0.48, 0.5, 0.95, 1], [0.48, 0.5, 0.48, 0]], B: [[0, 0, 0, 1, 0.7, 1, 0.85, 0.85, 0.85, 0.65, 0.7, 0.52, 0, 0.52], [0.7, 0.52, 0.95, 0.36, 0.95, 0.15, 0.75, 0, 0, 0]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.75, 0, 0.95, 0.2, 0.95, 1]], S: [[0.95, 0.85, 0.75, 1, 0.2, 1, 0, 0.82, 0, 0.65, 0.2, 0.53, 0.75, 0.47, 0.95, 0.35, 0.95, 0.18, 0.75, 0, 0.2, 0, 0, 0.15]], T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], O: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]], P: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.6, 0.75, 0.45, 0, 0.45]], 2: [[0, 0.82, 0.2, 1, 0.75, 1, 0.95, 0.82, 0.95, 0.62, 0, 0, 1, 0]], 0: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]] };
+const TYPE = { L: [[0, 1, 0, 0, 0.9, 0]], W: [[0, 1, 0.25, 0, 0.5, 0.75, 0.75, 0, 1, 1]], N: [[0, 0, 0, 1, 0.95, 0, 0.95, 1]], E: [[0.95, 1, 0, 1, 0, 0, 0.95, 0], [0, 0.52, 0.75, 0.52]], R: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.62, 0.75, 0.48, 0, 0.48], [0.45, 0.48, 0.95, 0]], Y: [[0, 1, 0.48, 0.5, 0.95, 1], [0.48, 0.5, 0.48, 0]], B: [[0, 0, 0, 1, 0.7, 1, 0.85, 0.85, 0.85, 0.65, 0.7, 0.52, 0, 0.52], [0.7, 0.52, 0.95, 0.36, 0.95, 0.15, 0.75, 0, 0, 0]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.75, 0, 0.95, 0.2, 0.95, 1]], S: [[0.95, 0.85, 0.75, 1, 0.2, 1, 0, 0.82, 0, 0.65, 0.2, 0.53, 0.75, 0.47, 0.95, 0.35, 0.95, 0.18, 0.75, 0, 0.2, 0, 0, 0.15]], T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], O: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]], P: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.6, 0.75, 0.45, 0, 0.45]], 2: [[0, 0.82, 0.2, 1, 0.75, 1, 0.95, 0.82, 0.95, 0.62, 0, 0, 1, 0]], 0: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]] };
 
 export function drawLondon(C, k, x0, z0, S, R) {
-  for (const q of [...(C.london?.at || []), ...(C.preston?.at || []), ...(C.edge?.at || []), ...(C.queensEdge?.at || []), ...(C.kemp?.at || [])]) {
+  for (const q of [...(C.london?.at || []), ...(C.preston?.at || []), ...(C.edge?.at || []), ...(C.queensEdge?.at || []), ...(C.kemp?.at || []), ...(C.fresh?.at || [])]) {
     if (C.roadChunks.cell(q.x, q.z) !== k) continue;
     const y = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2, h = y(q.x, q.z), { dx, dz } = q, at = (a, b) => [q.x + dx * a + dz * b, q.z + dz * a - dx * b]; // a: along the road, b: to the left of that
-    const quad = (f, c, lift, kind = 3) => {
+    const quad = (f, c, lift, kind = 3, up1 = kind !== 3, tags = null) => {
       const up = (f[1][0] - f[0][0]) * (f[2][1] - f[0][1]) - (f[1][1] - f[0][1]) * (f[2][0] - f[0][0]) < 0;
       R.tag = [kind, 128, 0, 0];
-      for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = f[j]; R.v(x - x0, (kind === 3 ? C.floor(x, z) : y(x, z)) + lift, z - z0, 0, 1, 0, c, 1, x / 6, z / 6); }
+      for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = f[j]; if (tags) R.tag = tags[j]; R.v(x - x0, (up1 ? y(x, z) : C.floor(x, z)) + lift, z - z0, 0, 1, 0, c, 1, x / 6, z / 6); }
     };
-    const line = (a0, b0, a1, b1, w, c) => { const l = Math.hypot(a1 - a0, b1 - b0) || 1, p = (-(b1 - b0) / l) * w * 0.5, r = ((a1 - a0) / l) * w * 0.5; quad([at(a0 - p, b0 - r), at(a1 - p, b1 - r), at(a1 + p, b1 + r), at(a0 + p, b0 + r)], c, 0.165); };
+    const line = (a0, b0, a1, b1, w, c, lift = 0) => { const l = Math.hypot(a1 - a0, b1 - b0) || 1, p = (-(b1 - b0) / l) * w * 0.5, r = ((a1 - a0) / l) * w * 0.5; quad([at(a0 - p, b0 - r), at(a1 - p, b1 - r), at(a1 + p, b1 + r), at(a0 + p, b0 + r)], c, lift || 0.165, 3, lift > 0); };
     // a word lies along the road, tall for someone who drives up to it. way: 1 if they go down the road
     const word = (text, a, b, wide, high, way, c) => { let o = -(text.length * wide * 1.35 - wide * 0.35) / 2; for (const ch of text) { for (const t of TYPE[ch]) for (let i = 0; i + 3 < t.length; i += 2) line(a + way * t[i + 1] * high, b - way * (o + t[i] * wide), a + way * t[i + 3] * high, b - way * (o + t[i + 2] * wide), 0.15, c); o += wide * 1.35; } };
     const bar = (p, r, w, c) => { // a square bar from p to r
@@ -26,6 +27,7 @@ export function drawLondon(C, k, x0, z0, S, R) {
     };
     const P = (a, b, up) => { const [x, z] = at(a, b); return [x - x0, h + up, z - z0]; };
     if (DRAW[q.sort]) DRAW[q.sort](q, { line, bar, P, S });
+    else if (FRESH[q.sort]) FRESH[q.sort]({ ...q, at }, { quad, line, word, bar, P, S });
     else if (q.sort === 'lamp') {
       const i = -q.side;
       bar(P(0, 0, -0.1), P(0, 0, 1.3), 0.1, GREY), bar(P(0, 0, 1.3), P(0, 0, 6.6), 0.055, GREY);
