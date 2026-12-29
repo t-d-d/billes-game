@@ -3,7 +3,7 @@ import { col, mix } from './paint.js';
 import { arch } from './bridge.js';
 import { rail } from './house.js';
 
-const SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#6d8449'), WOOD = col('#8b7359'), STONE = col('#cfc8b8'), LEAF = col('#a6b480'), GREY = col('#a29d92'), IRON = col('#5b6467'), WHITE = col('#e6e4dc');
+const BUFF = col('#cdbf9f'), SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB = col('#fff2c0'), DARK = col('#26302f'), STEEL = col('#8a9294'), GLASS = col('#a9bdc4'), RED = col('#b3201c'), HEDGE = col('#6d8449'), WOOD = col('#8b7359'), STONE = col('#cfc8b8'), LEAF = col('#a6b480'), GREY = col('#a29d92'), IRON = col('#5b6467'), WHITE = col('#e6e4dc');
 const WALL = ['#b98a72', '#d9d3c6', '#a56a52', '#e6e1d6', '#9b9588'].map(col);
 
 // a low flat bar along the top of a wall, a little wider than it
@@ -62,6 +62,14 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
         S.box(x, g - 0.3, z, w, h + 0.3, w, color);
         if (cap) S.box(x, g + h, z, w + 0.12, 0.09, w + 0.12, cap);
       };
+      if (C.stone.has(C.lineOf[i])) {
+        // the stone balustrade of the Royal Pavilion's lawn
+        slab(0.34, 0.3, 0.24, BUFF);
+        rail(F, ex - x0, ez - z0, fx - x0, fz - z0, y0 + 0.05, y1 + 0.05, 0.95, BUFF, 0.27, 0.42, 5);
+        cope(S, ex - x0, ez - z0, fx - x0, fz - z0, y0 + 0.92, y1 + 0.92, nx, nz, 0.2, 0.14, BUFF);
+        post(0, 0.55, 1.2, BUFF, BUFF);
+        continue;
+      }
       if (metal === 7) {
         // a crash barrier: a steel band on short posts
         for (const [a, b, o] of [[0.44, 0.58, 0.07], [0.58, 0.63, 0.03], [0.63, 0.77, 0.07]]) band(a, b, o);

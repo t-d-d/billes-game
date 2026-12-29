@@ -57,7 +57,8 @@ A computer has no tilt sensor, so use the keys there.
 | `game/graffiti.js` | Paints our own graffiti when the game starts |
 | `game/rail.js` | The railway as numbers: tracks, platforms, bridges, tunnels, the level crossing and the trains' timetable |
 | `game/railview.js`, `game/trainview.js` | Draw the tracks, small stations, tunnel mouths and footbridges, and the trains |
-| `game/landmarks.js` | The pier, the i360, the Royal Pavilion, the Clock Tower and the West Pier |
+| `game/landmarks.js` | The pier, the i360, the Clock Tower, the West Pier and the roof of the Brighton Dome |
+| `game/pavilion.js`, `game/paviliondata.js` | The Royal Pavilion and the India Gate: their shape, from near and from far away, and what the map has to know about them |
 | `game/carmodel.js` | The shape of every car |
 | `game/roof.js` | The camera fixed to the vehicle: where it sits, how wide it sees, and where the mirrors end |
 | `game/main.js` | The menu, the cameras and the picture loop |
@@ -85,6 +86,8 @@ The trees that the council looks after are real: about 22,000 of them along the 
 The bus routes, their numbers, where they go and most of their stops are real, from OpenStreetMap as it was on 21 December 2026. Numbers that the main operator no longer listed on 27 December 2026 are left out, and so are night buses. Routes 20, 37, 47, 52 and 79 and most school buses are missing, because OpenStreetMap does not have them. How often each bus comes, how long it waits and the colours are made up. Nothing is live.
 
 Cycle lanes and paths are real: which roads have a lane and on which side, and which paths bicycles share with people. A path can be up to 5.5 m from its real place, because some of our roads are wider than the real ones, and its corners are rounded. Where it goes over a road it has white squares, whether or not the real one has.
+
+The Royal Pavilion is made by hand from photographs. Its domes, tent roofs and minarets stand to about a metre of where they do in reality, and its lawn front is close to the real one. The roofs, the chimneys and the south end are simpler than the real ones.
 
 Pavements stand 13 cm above the road, with the kerb lowered at crossings and where cycle paths meet the road. Where they are lowered is worked out, not taken from the map. A kerb knocks whatever you drive, harder the faster you go, but never turns it.
 

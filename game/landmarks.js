@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Pen } from './chunks.js';
 import { col } from './paint.js';
+import { pavilion } from './pavilion.js';
 
 export function landmarks(city, scene) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), P = new Pen(false), out = {};
@@ -34,31 +35,10 @@ export function landmarks(city, scene) {
     scene.add(pod);
     out.pod = t => (pod.position.y = y + 72 - 62 * Math.cos(t / 14));
   }
-  { // The Royal Pavilion: onion domes in the middle, tent roofs at both ends and minarets all round, on its real walls
-    const [x, z, ax, az, long, wide] = city.places.pavilion, y = city.floor(x, z) + 11.6, e = -az > 0 ? 1 : -1, stone = [col('#f3e6c2'), col('#e9d9b0')], pale = [col('#efe6cd'), col('#dcd0b0')], tent = [col('#cfd2c4'), col('#b9beb0')];
-    // a: along the building, b: towards the garden front in the east
-    const at = (a, b) => [x + ax * a - az * b * e, z + az * a + ax * b * e], put = (a, b, up, line, c, n) => { const [X, Z] = at(a, b); turned(X, y + up, Z, line, c, n); };
-    const dome = (a, b, r, drum) => {
-      put(a, b, -1, [[r * 0.84, 0], [r * 0.84, 1 + drum]], stone, 16);
-      put(a, b, drum, [[r * 0.98, 0], [r * 1.02, 0.5], [r * 0.84, 0.6]], stone[0], 16);
-      put(a, b, drum + 0.4, onion(r), pale, 24);
-      put(a, b, drum + 0.4 + r * 2.9, [[0.12, 0], [0.12, r * 0.5], [0.4, r * 0.55], [0, r * 0.75]], col('#d8b24a'), 6);
-    };
-    const minaret = (a, b, high) => {
-      put(a, b, -11.6, [[0.75, 0], [0.62, 11.6 + high]], stone, 8);
-      for (const h of [high * 0.35, high]) put(a, b, h, [[0.62, 0], [1.15, 0.5], [1.15, 0.9], [0.5, 1]], stone[0], 8);
-      put(a, b, high + 1, [[0.55, 0], [0.55, 1.6]], stone, 8);
-      put(a, b, high + 2.6, onion(0.95), pale, 10);
-    };
-    const L = long / 2, w = wide / 2;
-    dome(0, w * 0.35, 7.2, 5);
-    for (const s of [-1, 1]) {
-      dome(s * 13, w * 0.4, 4.2, 2.4), dome(s * 22, w * 0.35, 3.4, 1.6), dome(s * 9, -w * 0.3, 3.2, 2);
-      put(s * (L - 11), w * 0.15, -0.5, [[9, 0], [9, 2.5], [9.6, 3], [6.6, 5], [4.2, 8], [2.4, 12], [1.1, 16], [0.4, 19], [0, 22]], tent, 20);
-      for (const b of [-0.5, 0.75]) for (const a of [L - 21, L - 1.5]) minaret(s * a, w * b, 9);
-      minaret(s * 6.5, w * 0.8, 11), minaret(s * 17.5, w * 0.78, 7);
-    }
-    if (city.places.dome) { const [X, Z] = city.places.dome, h = city.floor(X, Z) + 9; turned(X, h, Z, [[14, 0], [14, 4], [14.6, 4.4], [13, 8], [9.5, 12], [5, 14.6], [1.5, 15.6], [1.5, 17.5], [0, 19]], [col('#8fa39a'), col('#7d938a')], 28); }
+  pavilion(city, scene);
+  if (city.places.dome) { // the Brighton Dome, beside the Pavilion's garden
+    const [x, z] = city.places.dome, h = city.floor(x, z) + 9;
+    turned(x, h, z, [[14, 0], [14, 4], [14.6, 4.4], [13, 8], [9.5, 12], [5, 14.6], [1.5, 15.6], [1.5, 17.5], [0, 19]], [col('#8fa39a'), col('#7d938a')], 28);
   }
   { // The Clock Tower
     const [x, z] = city.places.clock, y = city.floor(x, z), stone = col('#d9c7a8'), red = col('#a8604a');

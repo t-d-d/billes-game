@@ -2,6 +2,7 @@
 import { SCREEN, behind, facing, flint } from './facing.js';
 import { fronts } from './fronts.js';
 import { byHand, crescent, fences } from './crescentdata.js';
+import { garden, gate, isPavilion } from './paviliondata.js';
 import { edgePosts } from './edgedata.js';
 import { Skatepark, toST, toXZ, within } from './skate.js';
 import { corner, inCorner, offTar, onPaving } from './cornerdata.js';
@@ -141,6 +142,8 @@ export class City {
     // fences that are metal (tools/rails.py): 7 crash barriers, 8 railings. For everything but drawing they are fences
     this.metal = new Map();
     this.lineKind = this.lineKind.map((k, l) => (k === 7 || k === 8 ? (this.metal.set(l, k), 2) : k));
+    garden(this);
+    this.indiaGate = gate(this);
     // a map on which tools/trees.py has not been run knows no kinds of tree
     this.treeKind ??= new Uint8Array(this.trees.length / 2);
     this.mapTrees ??= this.treeKind.length;
@@ -234,6 +237,7 @@ export class City {
     }
     this.treeChunks.done();
     for (const q of edgePosts(this)) this.post(...q);
+    for (const [x, z] of this.indiaGate?.corners || []) this.post(x, z, 0.6);
     this.lampChunks = bins(CHUNK);
     for (let i = 0; i < this.lamps.length; i += 2) this.lampChunks.add(i, this.lamps[i] * u, this.lamps[i + 1] * u, this.lamps[i] * u, this.lamps[i + 1] * u);
     this.lampChunks.done();
@@ -352,7 +356,7 @@ export class City {
     // these are drawn by hand
     this.byHand = new Set();
     for (let b = 0; b < this.buildLen.length; b++) { const i = this.buildAt?.[b]; if (i !== undefined && HUTS.slice(0, 3).some(h => h.some(q => Math.hypot(q[0] - this.buildPts[i * 2] * u, q[1] - this.buildPts[i * 2 + 1] * u) < 0.4)) || (i !== undefined && Math.hypot(this.buildPts[i * 2] * u - LOOKOUT[0], this.buildPts[i * 2 + 1] * u - LOOKOUT[1]) < 3) || (i !== undefined && [[-10.3, 7], [10.1, 10.4]].some(q => { const [x, z] = doorway(...q); return Math.hypot(this.buildPts[i * 2] * u - x, this.buildPts[i * 2 + 1] * u - z) < 9; }))) this.byHand.add(b); }
-    for (let b = 0, i = 0; b < this.buildLen.length; i += this.buildLen[b++]) { let x = 0, z = 0; for (let k = 0; k < this.buildLen[b]; k++) (x += (this.buildPts[(i + k) * 2] * u) / this.buildLen[b]), (z += (this.buildPts[(i + k) * 2 + 1] * u) / this.buildLen[b]); if (byHand(this, x, z) || ours(this.buildPts[i * 2] * u, this.buildPts[i * 2 + 1] * u)) this.byHand.add(b); }
+    for (let b = 0, i = 0; b < this.buildLen.length; i += this.buildLen[b++]) { let x = 0, z = 0; for (let k = 0; k < this.buildLen[b]; k++) (x += (this.buildPts[(i + k) * 2] * u) / this.buildLen[b]), (z += (this.buildPts[(i + k) * 2 + 1] * u) / this.buildLen[b]); if (byHand(this, x, z) || isPavilion(this, b, x, z) || ours(this.buildPts[i * 2] * u, this.buildPts[i * 2 + 1] * u)) this.byHand.add(b); }
   }
   // the young trees along the hedges by the skatepark
   smallTree(x, z) { if (x < 1610 || x > 1720 || z < 5 || z > 75) return false; const [s, t] = toST(x, z); return s > -12 && s < 80 && t > -26 && t < 1; }
