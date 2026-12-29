@@ -4,6 +4,7 @@
 import { col, mix } from './paint.js';
 import { CELL, SINGLE } from './walls.js';
 import { gaps } from './prestonroad.js';
+import { KEMPART } from './kemptownart.js';
 
 const kept = new Map(), C = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h));
 export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top, seed, color }) {
@@ -136,12 +137,13 @@ export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top
     }
   }
   for (const [s, f, y, big, ink, room = 0.96, o = 0.05] of O.text || []) letters.write(T, s, P(f * l, o, base + y), [-d[0], -d[1]], n, big, room * l, C(ink));
-  for (const [what, ...more] of O.art || []) ART[what]?.({ flat, shape, line, block, l, base, top, seed }, ...more);
+  for (const [what, ...more] of O.art || []) ART[what]?.({ P, S, flat, shape, line, block, l, base, top, seed }, ...more);
 }
 
 const dot = (p, x, y, r, o, c, n = 6) => p.shape(Array.from({ length: n }, (_, i) => [x + Math.cos((i * 6.2832) / n) * r, y + Math.sin((i * 6.2832) / n) * r]), o, C(c));
 // The real walls have paintings by local artists. These are not copies of them: only our own simple pictures in the same colours
 const ART = {
+  ...KEMPART,
   // squares cut in two, each half another colour
   cubes(p, y0, y1, f0 = 0, f1 = 1) {
     const X = ['#d8508c', '#3f7fc4', '#f0a03c', '#26262c', '#7a58a8', '#e8e2da', '#e2564a', '#58b4c8', '#26262c'], w = 0.95;

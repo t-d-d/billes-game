@@ -2,13 +2,13 @@
 import { col } from './paint.js';
 import { DRAW } from './prestondraw.js';
 
-const GREY = col('#7f868a'), DARK = col('#1d1f22'), GLASS = col('#9fb2b8'), BULB = col('#f1f1ea'), TEAL = col('#2f8f98'), SEAT = col('#a02c2c'), WHITE = col('#dcdad2'), CREAM = col('#d3bd80'), TACTILE = col('#a5524a'), POSTER = col('#4a6fa5');
+const GREY = col('#7f868a'), DARK = col('#1d1f22'), GLASS = col('#9fb2b8'), BULB = col('#f1f1ea'), TEAL = col('#2f8f98'), SEAT = col('#a02c2c'), WHITE = col('#dcdad2'), CREAM = col('#d3bd80'), TACTILE = col('#a5524a'), POSTER = col('#4a6fa5'), FLINT = col('#77766f'), STONE = col('#cfc6b0');
 export const RED = col('#c8323c');
 // the letters as strokes, in a box 1 wide and 1 high
-const TYPE = { B: [[0, 0, 0, 1, 0.7, 1, 0.85, 0.85, 0.85, 0.65, 0.7, 0.52, 0, 0.52], [0.7, 0.52, 0.95, 0.36, 0.95, 0.15, 0.75, 0, 0, 0]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.75, 0, 0.95, 0.2, 0.95, 1]], S: [[0.95, 0.85, 0.75, 1, 0.2, 1, 0, 0.82, 0, 0.65, 0.2, 0.53, 0.75, 0.47, 0.95, 0.35, 0.95, 0.18, 0.75, 0, 0.2, 0, 0, 0.15]], T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], O: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]], P: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.6, 0.75, 0.45, 0, 0.45]], 2: [[0, 0.82, 0.2, 1, 0.75, 1, 0.95, 0.82, 0.95, 0.62, 0, 0, 1, 0]], 0: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]] };
+const TYPE = { N: [[0, 0, 0, 1, 0.95, 0, 0.95, 1]], E: [[0.95, 1, 0, 1, 0, 0, 0.95, 0], [0, 0.52, 0.75, 0.52]], R: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.62, 0.75, 0.48, 0, 0.48], [0.45, 0.48, 0.95, 0]], Y: [[0, 1, 0.48, 0.5, 0.95, 1], [0.48, 0.5, 0.48, 0]], B: [[0, 0, 0, 1, 0.7, 1, 0.85, 0.85, 0.85, 0.65, 0.7, 0.52, 0, 0.52], [0.7, 0.52, 0.95, 0.36, 0.95, 0.15, 0.75, 0, 0, 0]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.75, 0, 0.95, 0.2, 0.95, 1]], S: [[0.95, 0.85, 0.75, 1, 0.2, 1, 0, 0.82, 0, 0.65, 0.2, 0.53, 0.75, 0.47, 0.95, 0.35, 0.95, 0.18, 0.75, 0, 0.2, 0, 0, 0.15]], T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], O: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]], P: [[0, 0, 0, 1, 0.75, 1, 0.95, 0.85, 0.95, 0.6, 0.75, 0.45, 0, 0.45]], 2: [[0, 0.82, 0.2, 1, 0.75, 1, 0.95, 0.82, 0.95, 0.62, 0, 0, 1, 0]], 0: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.75, 1, 0.95, 0.8, 0.95, 0.2, 0.75, 0, 0.2, 0]] };
 
 export function drawLondon(C, k, x0, z0, S, R) {
-  for (const q of [...(C.london?.at || []), ...(C.preston?.at || []), ...(C.edge?.at || []), ...(C.queensEdge?.at || [])]) {
+  for (const q of [...(C.london?.at || []), ...(C.preston?.at || []), ...(C.edge?.at || []), ...(C.queensEdge?.at || []), ...(C.kemp?.at || [])]) {
     if (C.roadChunks.cell(q.x, q.z) !== k) continue;
     const y = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2, h = y(q.x, q.z), { dx, dz } = q, at = (a, b) => [q.x + dx * a + dz * b, q.z + dz * a - dx * b]; // a: along the road, b: to the left of that
     const quad = (f, c, lift, kind = 3) => {
@@ -44,6 +44,15 @@ export function drawLondon(C, k, x0, z0, S, R) {
       const way = q.side; // traffic keeps left, so on the left as you go down the road it goes down
       word('BUS', way * 7, 0, 0.55, 2.4, way, CREAM), word('STOP', way * 3, 0, 0.5, 2.4, way, CREAM);
       for (let a = -2; a < 16; a += 2) line(way * a, -q.side * 1.5, way * (a + 1), -q.side * 1.5, 0.12, CREAM);
+    } else if (q.sort === 'shut') {
+      word('NO', 2.9, 0, 0.5, 1.7, 1, WHITE), word('ENTRY', 0.6, 0, 0.5, 1.7, 1, WHITE);
+    } else if (q.sort === 'flint') {
+      // a wall of flints with a sloping stone top and black railings on it
+      const a = q.long / 2, w = 0.2, Q = (e, b, up) => P(e, b, up);
+      for (const s of [1, -1]) { S.quad(...(s > 0 ? [Q(-a, w, -0.3), Q(a, w, -0.3), Q(a, w, 1.15), Q(-a, w, 1.15)] : [Q(a, -w, -0.3), Q(-a, -w, -0.3), Q(-a, -w, 1.15), Q(a, -w, 1.15)]), FLINT); S.quad(...(s > 0 ? [Q(-a, w + 0.05, 1.15), Q(a, w + 0.05, 1.15), Q(a, 0, 1.32), Q(-a, 0, 1.32)] : [Q(a, -w - 0.05, 1.15), Q(-a, -w - 0.05, 1.15), Q(-a, 0, 1.32), Q(a, 0, 1.32)]), CREAM); }
+      for (const e of [-a, a]) bar(Q(e, 0, -0.3), Q(e, 0, 1.75), 0.3, STONE), bar(Q(e, 0, 1.75), Q(e, 0, 1.87), 0.37, STONE);
+      for (const up of [1.45, 2.2]) bar(Q(-a, 0, up), Q(a, 0, up), 0.022, DARK);
+      for (let e = -a + 0.4; e < a - 0.3; e += 0.36) bar(Q(e, 0, 1.3), Q(e, 0, 2.36), 0.014, DARK);
     } else if (q.sort === 'round') {
       word('20', q.side * -0.75, 0, 0.42, 1.5, q.side, WHITE);
       for (let i = 0; i < 20; i++) { const [a, b] = [i, i + 1].map(v => (v / 20) * 6.2832); line(Math.cos(a) * 1.7, Math.sin(a) * 0.95, Math.cos(b) * 1.7, Math.sin(b) * 0.95, 0.13, WHITE); }

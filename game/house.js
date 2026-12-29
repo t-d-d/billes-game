@@ -614,10 +614,14 @@ function roofs({ W, S, light }, { b, p, L, area, look, top, color, main, seed, N
   if (sunk) for (let i = 0; i < N; i++) { const a = p[i], q = p[(i + 1) % N]; if (L[i] > 0.5) S.quad([a[0], top - sunk, a[1]], [q[0], top - sunk, q[1]], [q[0], top, q[1]], [a[0], top, a[1]], color, 0.7); }
   if (!pitched) {
     // what stands on flat roofs: a hut for the stairs or the lift, boxes that hum, and a low edge
-    const big = longest(L), a = p[big], q = p[(big + 1) % N], mx = p.reduce((s, v) => s + v[0], 0) / N, mz = p.reduce((s, v) => s + v[1], 0) / N, dx = (q[0] - a[0]) / L[big], dz = (q[1] - a[1]) / L[big];
+    const big = longest(L), a = p[big], q = p[(big + 1) % N], dx = (q[0] - a[0]) / L[big], dz = (q[1] - a[1]) / L[big];
+    let mx = p.reduce((s, v) => s + v[0], 0) / N, mz = p.reduce((s, v) => s + v[1], 0) / N;
+    // the middle of an L or a U is in the air beside the building: there the hut stands behind the middle of the longest wall
+    const on = (x, z) => { let c = false; for (let i = 0, j = N - 1; i < N; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+    if (!on(mx, mz)) for (const d of [4, -4]) { const x = (a[0] + q[0]) / 2 - dz * d, z = (a[1] + q[1]) / 2 + dx * d; if (on(x, z)) { mx = x; mz = z; break; } }
     if (area > 140 && look !== 'regency' && look !== 'crescent' && look !== 'pavilion') {
-      S.box(mx, top - sunk, mz, 3.4, 2.5, 3, color, 0.85);
-      for (let k = 0; k < 3; k++) S.box(mx + dx * (3.4 + k * 2.1) * (seed % 2 ? 1 : -1), top - sunk, mz + dz * (3.4 + k * 2.1) * (seed % 2 ? 1 : -1), 1.3, 0.9 + (k % 2) * 0.5, 1.1, LEAD, 0.8);
+      if (on(mx, mz)) S.box(mx, top - sunk, mz, 3.4, 2.5, 3, color, 0.85);
+      for (let k = 0; k < 3; k++) { const e = (3.4 + k * 2.1) * (seed % 2 ? 1 : -1), x = mx + dx * e, z = mz + dz * e; if (on(x, z)) S.box(x, top - sunk, z, 1.3, 0.9 + (k % 2) * 0.5, 1.1, LEAD, 0.8); }
     }
     if (look === 'regency' || look === 'crescent') { const i = main < 0 ? 0 : main, a = p[i], q = p[(i + 1) % N], n = [(q[1] - a[1]) / L[i], -(q[0] - a[0]) / L[i]]; chimney(a[0] - n[0] * 4, a[1] - n[1] * 4, top + 0.6); }
     return;

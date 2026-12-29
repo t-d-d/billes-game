@@ -8,6 +8,8 @@ import { hoveFronts } from './hovefronts.js';
 import { londonRoad } from './londonroad.js';
 import { marineParade } from './marineparade.js';
 import { parkRoads } from './parkroads.js';
+import { kemptown } from './kemptown.js';
+import { kempStreet } from './kempstreet.js';
 import { parkEdge } from './parkedge.js';
 import { queensRoads } from './queensroads.js';
 import { queensEdge } from './queensedge.js';
@@ -267,6 +269,7 @@ export class City {
     this.squareLeft = sussexSquare(this);
     this.parkLeft = parkRoads(this);
     this.queensLeft = queensRoads(this);
+    this.kempLeft = kemptown(this);
     this.kingsLeft = kingsRoad(this);
     hove(this);
     hoveFronts(this);
@@ -295,6 +298,7 @@ export class City {
     for (const [x, z] of this.indiaGate?.corners || []) this.post(x, z, 0.6);
     londonStreet(this);
     prestonStreet(this);
+    kempStreet(this);
     this.lampChunks = bins(CHUNK);
     for (let i = 0; i < this.lamps.length; i += 2) this.lampChunks.add(i, this.lamps[i] * u, this.lamps[i + 1] * u, this.lamps[i] * u, this.lamps[i + 1] * u);
     this.lampChunks.done();
