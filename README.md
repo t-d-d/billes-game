@@ -43,6 +43,7 @@ A computer has no tilt sensor, so use the keys there.
 | `game/plaza.js` | The floor of the fountain, the caps over its jets and the long benches |
 | `game/edgedata.js` | Where those things stand, for the car and the tests |
 | `game/facing.js` | The fronts of the houses and shops round The Level, one by one, and the flint wall |
+| `game/madeiradata.js`, `game/madeira.js` | Madeira Drive below Marine Parade: the iron arches of the terrace with a deck and stairs that can be ridden, the colonnade with its shops, the aquarium's front, the old hall and the lift tower |
 | `game/marineparade.js` | The 257 fronts along Marine Parade, from the Palace Pier to the Marina with its squares and crescents, one by one |
 | `game/hovefronts.js` | The 104 fronts from the i360 to the end of Hove Lawns: King's Road, Brunswick Terrace, Adelaide Crescent and Kingsway, one by one |
 | `game/hovedata.js`, `game/hovedraw.js` | The i360, the West Pier's ruin, the Bandstand, the Peace Statue, the Upside Down House, and the lawns with their railings, benches, shelters and huts: where they stand, and how they are drawn |

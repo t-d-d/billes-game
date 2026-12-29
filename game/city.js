@@ -26,6 +26,7 @@ import { station, ours, columns } from './stationdata.js';
 import { pierMap, pierWalls } from './pierdata.js';
 import { Shore, shoreLines } from './seawalldata.js';
 import { LEVELS } from './seawalllevels.js';
+import { madeira } from './madeiradata.js';
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
 export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
@@ -170,6 +171,7 @@ export class City {
     station(this);
     pierMap(this);
     this.shore = LEVELS.hove ? new Shore(this) : null; // the sea wall, with a level above and a level below. Only the tool that measures it does without
+    if (this.shore) madeira(this);
     const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),
       u = 1 / this.unit;
     // roads, piece by piece: a piece is the number of its first point
@@ -256,6 +258,7 @@ export class City {
     fronts(this);
     pierWalls(this);
     if (this.shore) shoreLines(this);
+    for (const l of this.terrace?.fences ?? []) this.goneLines.add(l);
     for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);
     for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
     // Bille: these young trees on the lawn beside the flag are not there in real life. Moved off the map, so that every other tree stays the same

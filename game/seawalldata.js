@@ -220,8 +220,8 @@ export class Shore {
     });
     // a car does not go onto stairs
     if (w.kind === 'stairs') for (const g of w.seg) if (Math.abs(g.b[2] - g.a[2]) > 0.3) for (const p of [g.a, g.b]) this.stop(p[0] - g.dz * w.half, p[1] + g.dx * w.half, p[0] + g.dz * w.half, p[1] - g.dx * w.half, 0.1, undefined, 0.8);
-    // and across an end that is up in the air
-    for (const [g, p, e] of [[w.seg[0], w.p[0], -1], [w.seg.at(-1), w.p.at(-1), 1]]) {
+    // and across an end that is up in the air. ends: 0 for a way whose ends are shut by whoever adds it
+    for (const [g, p, e] of w.ends === 0 ? [] : [[w.seg[0], w.p[0], -1], [w.seg.at(-1), w.p.at(-1), 1]]) {
       const x = p[0] + g.dx * e * 0.6, z = p[1] + g.dz * e * 0.6;
       if (this.stand(x, z, this.floor(x, z, this.C.ground0(x, z)), p[2] + 1) > p[2] - 0.45) continue;
       const o = w.half - 0.06, a = [p[0] - g.dz * o, p[1] + g.dx * o], b = [p[0] + g.dz * o, p[1] - g.dx * o];

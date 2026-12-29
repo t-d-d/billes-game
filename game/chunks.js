@@ -8,6 +8,7 @@ import { house } from './house.js';
 import { Letters } from './signs.js';
 import { street } from './street.js';
 import { seawall, shoreMaterial } from './seawall.js';
+import { terrace, terraceMaterial } from './madeira.js';
 import { drawLondon, RED as REDLINE } from './londondraw.js';
 import { span } from './bridge.js';
 import { railway, GRAVEL, BANK, CUT } from './railview.js';
@@ -151,6 +152,7 @@ export class World {
       leaf: L({ map: leaves(), alphaTest: 0.45, side: THREE.DoubleSide }),
       solid: solidMaterial(DETAIL.value),
       shore: shoreMaterial(),
+      terrace: terraceMaterial(),
     };
     // a leaf is lit the same from both sides
     this.mats.leaf.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <opaque_fragment>', 'if (vMapUv.y > .5) outgoingLight += diffuseColor.rgb * vec3(.34, .38, .19); // the sun shining through them\n#include <opaque_fragment>'));
@@ -548,6 +550,9 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     yield* street(C, k, x0, z0, pens, R, this.light);
     const D = new Pen(true);
     seawall(C, x0, z0, D);
+    const A = new Pen(true);
+    if (C.shore) terrace(C, x0, z0, A, D);
+    if (A.n) add(A, this.mats.terrace, null, true);
     add(D, this.mats.shore, null, true);
     yield;
     if (C.rail) yield* railway(C, k, x0, z0, pens, R, this.light, span);
