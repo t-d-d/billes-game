@@ -5,6 +5,7 @@ import { col } from './paint.js';
 import { pavilion } from './pavilion.js';
 import { estate } from './estate.js';
 import { hotels } from './hotels.js';
+import { arches } from './arches.js';
 import { pier } from './palacepier.js';
 
 export function landmarks(city, scene) {
@@ -41,6 +42,7 @@ export function landmarks(city, scene) {
   pavilion(city, scene);
   estate(city, scene);
   hotels(city, scene);
+  arches(city, scene);
   if (city.places.dome) { // the Brighton Dome, beside the Pavilion's garden
     const [x, z] = city.places.dome, h = city.floor(x, z) + 9;
     turned(x, h, z, [[14, 0], [14, 4], [14.6, 4.4], [13, 8], [9.5, 12], [5, 14.6], [1.5, 15.6], [1.5, 17.5], [0, 19]], [col('#8fa39a'), col('#7d938a')], 28);
