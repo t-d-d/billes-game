@@ -57,9 +57,11 @@ A computer has no tilt sensor, so use the keys there.
 | `game/graffiti.js` | Paints our own graffiti when the game starts |
 | `game/rail.js` | The railway as numbers: tracks, platforms, bridges, tunnels, the level crossing and the trains' timetable |
 | `game/railview.js`, `game/trainview.js` | Draw the tracks, small stations, tunnel mouths and footbridges, and the trains |
-| `game/landmarks.js` | The pier, the i360, the Clock Tower, the West Pier and the roof of the Brighton Dome |
+| `game/landmarks.js` | The i360, the Clock Tower, the West Pier and the roof of the Brighton Dome |
 | `game/pavilion.js`, `game/paviliondata.js` | The Royal Pavilion and the India Gate: their shape, from near and from far away, and what the map has to know about them |
 | `game/church.js`, `game/churchdata.js` | St Peter's Church: the tower, nave, sandstone end and low hall; where it stands, and which building on the map it takes the place of |
+| `game/pierdata.js` | The Palace Pier as numbers: where every hall, hut and ride stands, and what stops a vehicle |
+| `game/palacepier.js`, `game/pier.js`, `game/pierrides.js`, `game/pierart.js` | Draw the Palace Pier: put it together, the deck with its halls, the rides at the end, and the painted pictures (iron lace, letters, boards) |
 | `game/carmodel.js` | The shape of every car |
 | `game/roof.js` | The camera fixed to the vehicle: where it sits, how wide it sees, and where the mirrors end |
 | `game/main.js` | The menu, the cameras and the picture loop |
@@ -93,6 +95,8 @@ Cycle lanes and paths are real: which roads have a lane and on which side, and w
 The Royal Pavilion is made by hand from photographs. Its domes, tent roofs and minarets stand to about a metre of where they do in reality, and its lawn front is close to the real one. The roofs, the chimneys and the south end are simpler than the real ones.
 
 Pavements stand 13 cm above the road, with the kerb lowered at crossings and where cycle paths meet the road. Where they are lowered is worked out, not taken from the map. A kerb knocks whatever you drive, harder the faster you go, but never turns it.
+
+The Palace Pier has its real outline, and its halls, huts and rides stand where they really do, from OpenStreetMap. Their heights and looks were judged from photographs of 2011 to 2024. Some rides change from year to year. The shapes of the roller coaster tracks, what the small shops sell and the smaller round rides are close, not exact. The deck is 1.3 m higher than before, so that it meets the paving at the street.
 
 The people are made up. They walk on the real pavements, paths, promenade and pier, and there are more of them near shops. They always jump clear, so nobody can be run over. A few ride bicycles, only on the cycle paths, and steer out of the way or hop over.
 

@@ -12,6 +12,7 @@ import { church } from './churchdata.js';
 import { Pit } from './pit.js';
 import { Rail } from './rail.js';
 import { station, ours, columns } from './stationdata.js';
+import { pierMap, pierWalls } from './pierdata.js';
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
 export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
@@ -151,6 +152,7 @@ export class City {
     this.level();
     crescent(this);
     station(this);
+    pierMap(this);
     const bins = s => new Bins(s, this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0),
       u = 1 / this.unit;
     // roads, piece by piece: a piece is the number of its first point
@@ -226,6 +228,7 @@ export class City {
     facing(this);
     fences(this);
     fronts(this);
+    pierWalls(this);
     for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);
     for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
     // Bille: these young trees on the lawn beside the flag are not there in real life. Moved off the map, so that every other tree stays the same
@@ -499,7 +502,7 @@ export class City {
     const u = 1 / this.unit,
       Q = this.buildPts,
       seen = new Set();
-    for (const [ax, az, bx, bz, w, from = -1e9, to = 1e9] of this.barriers) {
+    for (const [ax, az, bx, bz, w, from = -1e9, to = 1e9] of z > 1295 && x > 1330 && x < 1480 ? [...this.barriers, ...this.pierWalls] : this.barriers) {
       if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || z < Math.min(az, bz) - 3 || z > Math.max(az, bz) + 3 || (y ?? from) < from || (y ?? to) > to) continue;
       const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), nx = x - ax - dx * t, nz = z - az - dz * t, d = Math.hypot(nx, nz);
       if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);

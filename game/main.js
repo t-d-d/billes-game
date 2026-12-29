@@ -491,7 +491,7 @@ function frame(now) {
   pose(dt);
   look(dt);
   if (now > gapOff) $('gap').classList.remove('on');
-  tick(t);
+  tick(t, car.x, car.z);
   waves(t);
   if (waterOn?.(t, car.x, car.z) && on && t > wetAt && Math.abs(car.along) > 1) (wetAt = t + 0.22), splash(Math.min(1, Math.abs(car.along) / 15));
   blots.start();
