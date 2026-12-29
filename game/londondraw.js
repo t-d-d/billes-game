@@ -13,7 +13,7 @@ const TYPE = { A: [[0, 0, 0.48, 1, 0.95, 0], [0.2, 0.36, 0.76, 0.36]], L: [[0, 1
 export function drawLondon(C, k, x0, z0, S, R) {
   for (const q of [...(C.london?.at || []), ...(C.preston?.at || []), ...(C.edge?.at || []), ...(C.queensEdge?.at || []), ...(C.kemp?.at || []), ...(C.fresh?.at || []), ...(C.alleys?.at || []), ...(C.laine?.at || [])]) {
     if (C.roadChunks.cell(q.x, q.z) !== k) continue;
-    const y = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2, h = y(q.x, q.z), { dx, dz } = q, at = (a, b) => [q.x + dx * a + dz * b, q.z + dz * a - dx * b]; // a: along the road, b: to the left of that
+    const y = (x, z) => C.surface(x, z) + C.raise(x, z) * 1.2, h = y(...(q.by || [q.x, q.z])), { dx, dz } = q, at = (a, b) => [q.x + dx * a + dz * b, q.z + dz * a - dx * b]; // a: along the road, b: to the left of that
     const quad = (f, c, lift, kind = 3, up1 = kind !== 3, tags = null) => {
       const up = (f[1][0] - f[0][0]) * (f[2][1] - f[0][1]) - (f[1][1] - f[0][1]) * (f[2][0] - f[0][0]) < 0;
       R.tag = [kind, 128, 0, 0];

@@ -73,7 +73,8 @@ function furnish(C, { way, names, lamps, stops, hoops, rings, posts, shut, lanes
   const mineToo = []; // where these walls stand
   for (const [l, more] of walls) for (let i = 0; i + 1 < l.length; i++) {
     const [a, b] = [on(...l[i]), on(...l[i + 1])], long = Math.hypot(b.x - a.x, b.z - a.z);
-    put('flint', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, dx: (b.x - a.x) / long, dz: (b.z - a.z) / long }, { long, ...more }), K.walls.push([a.x, a.z, b.x, b.z]), C.barriers.push([a.x, a.z, b.x, b.z, 0.2]), mineToo.push([a, b, long]);
+    const m = more?.road && on((l[i][0] + l[i + 1][0]) / 2, l[i][1] * 0.7); // on the edge of a cutting: as high as the road is
+    put('flint', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, dx: (b.x - a.x) / long, dz: (b.z - a.z) / long }, { long, ...more, ...(m && { by: [m.x, m.z] }) }), K.walls.push([a.x, a.z, b.x, b.z]), C.barriers.push([a.x, a.z, b.x, b.z, 0.2]), mineToo.push([a, b, long]);
   }
   // the walls and fences that the map has in the same places
   for (let l = 0, i = 0; l < C.lineLen.length; i += C.lineLen[l++]) {
