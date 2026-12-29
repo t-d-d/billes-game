@@ -12,7 +12,7 @@ import { circle } from './circle.js';
 import { pitWall } from './pitwall.js';
 
 const GRANITE = cols('#dccbc0', '#d0bfb5', '#e6d6cb'), BEAM = cols('#7a6654', '#85705d', '#6e5c4d'), CREAM = col('#f3ecd9'), CREAM2 = col('#ddd4bf'), VINE = cols('#a9c04a', '#8fb040', '#c0cf5e'), SOIL = col('#57432f'),
-  MINT = cols('#958cd2', '#a79fe0', '#857bc6', '#b4a9e4'), UNDER = cols('#8a86b8', '#7d8a86', '#918cc4', '#7a8578'), GREEN = cols('#5d8a35', '#4f7a30', '#72983f', '#86a34a'), HAY = cols('#c9a66e', '#b98f62', '#c7a48a', '#8fa256'), RED = cols('#d2402a', '#e0562f'), BLACK = col('#1b1d1f'), MAST = col('#6b7074'),
+  MINT = cols('#958cd2', '#a79fe0', '#857bc6', '#b4a9e4'), UNDER = cols('#8a86b8', '#7d8a86', '#918cc4', '#7a8578'), GREEN = cols('#5d8a35', '#4f7a30', '#72983f', '#86a34a'), HAY = cols('#c9a66e', '#b98f62', '#c7a48a', '#8fa256'), RED = cols('#d2402a', '#e0562f'), BLACK = col('#1b1d1f'), MAST = col('#8a939a'), HEAD = col('#3a3e42'),
   PAINT = cols('#587c5a', '#517453', '#608462'), MOSSY = cols('#4a6c4c', '#446546', '#507252', '#476949'), WOOD = cols('#a87f50', '#9b7347', '#b58b5a'), SHINGLES = cols('#a98256', '#9a744b', '#b48e60', '#8d6a45'), PANEL = col('#1c2c52'), FRAME = col('#b9c2cc'), GLASS = col('#566c78'), PALE = col('#dbd4c6'), STEPS = col('#b9ae98'), WALL = col('#ece9df'), DOOR = cols('#cfd1cb', '#c6c9c4'), TILES = cols('#7a6148', '#86704a', '#8f7d48', '#6f5a47', '#94864c'), LINE = col('#8f948f'), STONE = cols('#b5a68a', '#a3957b', '#c0b295', '#978b74'), SIGN = col('#2aa84a'), YELLOW = col('#eab52a'), RAIL = col('#7c8388'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee');
 
 export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group }) {
@@ -36,7 +36,7 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
   };
   const lampPost = (s, t) => { // tall and grey, with one flat arm
     const [x, y, z] = G(s, t);
-    round(x, y - 0.2, z, 6.4, 0.075, 0.05, MAST, 6), brick(s + 0.45, t, 6.15, 1, 0.07, 0.24, MAST), C.post(x, z, 0.14);
+    round(x, y - 0.2, z, 6.4, 0.075, 0.05, MAST, 6), brick(s + 0.3, t, 6.2, 0.4, 0.07, 0.1, MAST), brick(s + 0.55, t, 6.22, 0.62, 0.08, 0.46, HEAD), C.post(x, z, 0.14);
   };
 
   // ---- the fountain. Stone columns in two rows follow its edge, with dark beams across them and leaves over the top
@@ -220,7 +220,7 @@ export function* gardens({ C, S, F, piece, fill, tuft, leafy, slab, turn, group 
     for (const o of [-1.02, 1.02]) { const p = [s + n[0] * o, t + n[1] * o]; brick(...p, -0.2, 0.09, 3.15, 0.09, SIGN, 1, ang, y), C.post(...toXZ(...p), 0.12); }
     brick(s, t, 1.72, 0.05, 1.12, 1.98, SIGN, 1, ang, y);
     for (const f of [1, -1]) { const V = (o, h) => { const [x, z] = toXZ(s + n[0] * o - d[0] * 0.04 * f, t + n[1] * o - d[1] * 0.04 * f); return [x, y + h, z]; }, e = 0.97 * f; const q = [V(e, 1.74), V(-e, 1.74), V(-e, 2.82), V(e, 2.82)], A = q[1].map((c, i) => c - q[0][i]), N = turn(-d[0] * f, -d[1] * f), right = A[2] * -1 * N[0] + A[0] * N[1] > 0; const u = right ? [0, 1, 1, 0] : [1, 0, 0, 1], o = right ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]; for (const i of o) flat.push(...q[i]), pic.push(u[i], i > 1 ? 1 : 0); }
-    for (let q = from - 2; q < from + 26; q += 0.72) for (const e of [1, -1]) { const i = Math.round(q * 10) + (e > 0 ? 500 : 0), p = P(q, e * 3.35); if (mix(i, 14)) brick(...p, -0.15, 0.6 + mix(i, 10) / 50, (e > 0 ? 0.42 : 0.24) + mix(i + 3, 10) / 45, 0.34 + mix(i + 1, 8) / 50, STONE[mix(i, 4)], 0.92 + mix(i, 5) / 40, ang + (mix(i, 11) - 5) / 28); }
+    for (let q = from - 2; q < from + 26; q += 0.72) for (const e of [1, -1]) { const i = Math.round(q * 10) + (e > 0 ? 500 : 0), p = P(q, e * 2.5); if (mix(i, 14)) brick(...p, -0.15, 0.6 + mix(i, 10) / 50, (e > 0 ? 0.42 : 0.24) + mix(i + 3, 10) / 45, 0.34 + mix(i + 1, 8) / 50, STONE[mix(i, 4)], 0.92 + mix(i, 5) / 40, ang + (mix(i, 11) - 5) / 28); }
   }
   { const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3)), m.setAttribute('uv', new THREE.Float32BufferAttribute(pic, 2)), m.computeVertexNormals(); const M = new THREE.Mesh(m, new THREE.MeshLambertMaterial({ map: face, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: face, emissiveIntensity: 0.35 })); M.castShadow = false; group.add(M); }
 

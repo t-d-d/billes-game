@@ -7,7 +7,7 @@ import { toST } from './skate.js';
 import { BED, RAILS, doorway, hedgerow } from './city.js';
 
 const FLAGS = cols('#a3a19c', '#989691', '#aeaca6', '#9e9b94'), GREY = col('#9b9994'), EARTH = col('#4a3c30'), GRASS = cols('#9aa07e', '#aba588', '#868f6c', '#b7ad8c', '#7c8765', '#a2a78a'), DRY = cols('#c4b48c', '#b3a27a'), SILVER = cols('#a3ab93', '#b0b69f', '#959f84'), LAVENDER = cols('#8a84a4', '#9890b2', '#7a7492'),
-  BUSH = cols('#35592a', '#2c4c24', '#42692f', '#4f7a37', '#3a6130'), ROCK = cols('#a89d88', '#978c78', '#b7ad98', '#8b8272'), BLACK = col('#1a1c1e'), MAST = col('#6b7074'), RAIL = col('#7c8388'), YELLOW = col('#eab52a'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee'), LOG = cols('#8c7355', '#7d664b', '#9a8162'), ROPE = col('#3c3f42'), SEAT = col('#24282b');
+  BUSH = cols('#35592a', '#2c4c24', '#42692f', '#4f7a37', '#3a6130'), ROCK = cols('#a89d88', '#978c78', '#b7ad98', '#8b8272'), BLACK = col('#1a1c1e'), MAST = col('#8a939a'), RAIL = col('#7c8388'), YELLOW = col('#eab52a'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee'), LOG = cols('#8c7355', '#7d664b', '#9a8162'), ROPE = col('#3c3f42'), SEAT = col('#24282b');
 
 export function* circle({ C, S, piece, fill, tuft, leafy, group, brick, round, beam }) {
   const P = (b, a, h = 0) => { const [x, z] = doorway(b, a); return [x, C.floor(x, z) + h, z]; }, o = doorway(0, 0), way = (b, a) => { const q = doorway(b, a); return [q[0] - o[0], q[1] - o[1]]; }, N = (b, a, u = 0) => { const [x, z] = way(b, a); return [x, u, z]; };
@@ -79,7 +79,7 @@ export function* circle({ C, S, piece, fill, tuft, leafy, group, brick, round, b
     f.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap(i => q[i]), 3)), f.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)), f.setAttribute('normal', new THREE.Float32BufferAttribute(Array(6).fill(N(0, -1)).flat(), 3));
     group.add(new THREE.Mesh(f, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.18 })));
   }
-  for (const [b, a, s] of [[-6.6, 41.5, 1], [6.4, 41.5, -1]]) { const [x, y, z] = P(b, a); round(x, y - 0.2, z, 6.4, 0.075, 0.05, MAST, 6), block(b + s * 0.45, a, 6.15, 1, 0.07, 0.24, MAST), C.post(x, z, 0.14); }
+  for (const [b, a, s] of [[-6.6, 41.5, 1], [6.4, 41.5, -1]]) { const [x, y, z] = P(b, a); round(x, y - 0.2, z, 6.4, 0.075, 0.05, MAST, 6), block(b + s * 0.3, a, 6.2, 0.4, 0.07, 0.1, MAST), block(b + s * 0.55, a, 6.22, 0.62, 0.08, 0.46, BLACK), C.post(x, z, 0.14); }
   yield;
 
   // ---- grey railings, and the second yellow gate into the playground, open like the first

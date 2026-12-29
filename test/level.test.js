@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ARM, BED, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, RAILS, WALLED, doorway, hedgerow, roadside, unpack } from '../game/city.js';
+import { ARM, BED, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, RAILS, WALLED, doorway, hedgerow, seats, roadside, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
 import { DEEP, POOL, RIM, height, pipeAt, toXZ, within } from '../game/skate.js';
 import { PARK, PIT, PLAY, RAMPS } from '../game/leveldata.js';
@@ -186,5 +186,17 @@ test('the rows of shrubs go from the round path to the stone wall on both sides,
       const [a, b] = line[i], dx = line[i + 1][0] - a, dz = line[i + 1][1] - b, k = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz)));
       assert.ok(Math.hypot(x - a - dx * k, z - b - dz * k) > half + 0.7, `on a path at ${x} ${z}`);
     }
+  }
+});
+
+test('the round seats where the paths meet leave every path open for the car', () => {
+  const all = seats(city);
+  assert.ok(all.length >= 6, 'only ' + all.length);
+  for (const [x, z, r] of all) assert.ok((city.road(x, z)?.d ?? 9) > r + 0.3, `in the way at ${x} ${z}`);
+  for (const h of [0.45, 2.7, 3.6, 5.8]) {
+    const car = new Car(city), x = 1681.2 - Math.sin(h) * 3, z = -6.3 + Math.cos(h) * 3;
+    car.put(x, z, h);
+    for (let t = 0; t < 2; t += 1 / 60) car.update(1 / 60, { steer: 0, gas: 0.6, brake: 0 });
+    assert.ok(Number.isFinite(car.x) && Math.hypot(car.x - x, car.z - z) > 3);
   }
 });

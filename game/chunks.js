@@ -14,6 +14,8 @@ import { roadMaterial, groundMaterial, BARK, solidMaterial, GRIT, TAR, LANES, DR
 const LOOKS = [0, CYCLE, SHARED, RING];
 
 const GROUND = cols('#7d8462', '#9d9a94', '#75854f', '#4f6138', '#b3a688', '#8a8f58');
+// the grass of The Level is a fresher green, and its old trees are darker than those in the streets
+const LAWN = col('#7c9455'), SHADY = cols('#7f9a68', '#73905c', '#8a9f6c', '#6b8756'), turf = (C, kind, x, z) => (C.inLevel(x, z) ? LAWN : GROUND[kind]);
 const ASPHALT = col('#78787a'), PAVE = col('#93949a'), PATH = col('#98948f'), WHITE = col('#dcdad2'), YELLOW = col('#d0a030');
 // what has holes in it: two tree tops above; below them turquoise-ready seafront railings and a curly balcony rail, both white so that they take any colour
 const leaves = () => paint(1024, 1024, (g, w, h) => {
@@ -123,7 +125,7 @@ class Pen {
   }
 }
 
-const BUFF = col('#cfae92'), PALEST = col('#c9c6bc');
+const BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
 export class World {
   constructor(city, scene) {
     this.city = city;
@@ -218,7 +220,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (let i = 0; i <= n; i++) {
         const a = gi + i, b = gj + j, nx = hi(a - 1, b) - hi(a + 1, b), nz = hi(a, b - 1) - hi(a, b + 1), l = Math.hypot(nx, 2 * cell, nz);
         const h = hi(a, b), kind = C.cover[Math.min(C.nz - 1, b) * C.nx + Math.min(C.nx - 1, a)];
-        G.v(i * cell, h - C.pit.depth(x0 + i * cell, z0 + j * cell), j * cell, nx / l, (2 * cell) / l, nz / l, GROUND[kind], h < 0.4 ? 0.8 : 0.94 + mix(a * 7919 + b, 100) / 900, (i * cell) / 8, (j * cell) / 8);
+        G.v(i * cell, h - C.pit.depth(x0 + i * cell, z0 + j * cell), j * cell, nx / l, (2 * cell) / l, nz / l, turf(C, kind, x0 + i * cell, z0 + j * cell), h < 0.4 ? 0.8 : 0.94 + mix(a * 7919 + b, 100) / 900, (i * cell) / 8, (j * cell) / 8);
         if (i < n && j < n && C.skate.cuts(x0 + i * cell, z0 + j * cell, cell)) holes.push([i, j, kind, nx / l, (2 * cell) / l, nz / l]);
         else if (i < n && j < n && C.pit.cuts(x0 + i * cell, z0 + j * cell, cell)) steps.push([i, j, kind, nx / l, (2 * cell) / l, nz / l]);
         else if (i < n && j < n) {
@@ -231,7 +233,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const z = cell / 8, q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([p, q]) => { const X = i * cell + p * z, Z = j * cell + q * z; return [X, Z, -C.skate.edge(X + x0, Z + z0)]; }), o = [];
       q.forEach((v, k) => { const w = q[(k + 1) % 4]; if (v[2] > 0) o.push(v); if (v[2] > 0 !== w[2] > 0) { const t = v[2] / (v[2] - w[2]); o.push(v.map((c, h) => c + (w[h] - c) * t)); } });
       const at = G.n;
-      for (const v of o) G.v(v[0], C.floor(v[0] + x0, v[1] + z0), v[1], ...m, GROUND[kind], 0.97, v[0] / 8, v[1] / 8);
+      for (const v of o) G.v(v[0], C.floor(v[0] + x0, v[1] + z0), v[1], ...m, turf(C, kind, v[0] + x0, v[1] + z0), 0.97, v[0] / 8, v[1] / 8);
       for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
     }
     // the hollow in The Level: small squares again, and along its edge each side of the line has its own height
@@ -241,7 +243,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         const o = [];
         q.forEach((v, k) => { const w = q[(k + 1) % 4], p = v[2] * s, r = w[2] * s; if (p > 0) o.push(v); if (p > 0 !== r > 0) o.push(v.map((c, h) => c + ((w[h] - c) * p) / (p - r))); });
         const at = G.n, D = (x, z) => (s > 0 ? C.pit.drop(x + x0, z + z0) : 0), e = 0.4;
-        for (const v of o) { const gx = (D(v[0] + e, v[1]) - D(v[0] - e, v[1])) / e / 2, gz = (D(v[0], v[1] + e) - D(v[0], v[1] - e)) / e / 2, N = [m[0] + gx, m[1], m[2] + gz], l = Math.hypot(...N); G.v(v[0], C.ground0(v[0] + x0, v[1] + z0) - D(v[0], v[1]), v[1], ...N.map(c => c / l), GROUND[kind], 0.97, v[0] / 8, v[1] / 8); }
+        for (const v of o) { const gx = (D(v[0] + e, v[1]) - D(v[0] - e, v[1])) / e / 2, gz = (D(v[0], v[1] + e) - D(v[0], v[1] - e)) / e / 2, N = [m[0] + gx, m[1], m[2] + gz], l = Math.hypot(...N); G.v(v[0], C.ground0(v[0] + x0, v[1] + z0) - D(v[0], v[1]), v[1], ...N.map(c => c / l), turf(C, kind, v[0] + x0, v[1] + z0), 0.97, v[0] / 8, v[1] / 8); }
         for (let k = 1; k + 1 < o.length; k++) ix.push(at, at + k, at + k + 1);
       }
     }
@@ -476,7 +478,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     c = 0;
     const at = C.trees, bark = BARK, green = cols('#a9ad84', '#9aa67c', '#b5b088', '#8f9c78'), clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
     for (const i of C.treeChunks.in(k)) {
-      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = i >= C.bigTrees ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(x + x0, z + z0) ? 0.45 : 1), g = green[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
+      const x = at[i] * u - x0, z = at[i + 1] * u - z0, y = C.floor(x + x0, z + z0), s = i >= C.bigTrees ? 1.65 + mix(i, 100) / 220 : (0.75 + mix(i, 100) / 130) * (C.smallTree(x + x0, z + z0) ? 0.45 : 1), g = (C.inLevel(x + x0, z + z0) || (i >= C.bigTrees && z + z0 > -88) ? SHADY : green)[mix(i + 3, 4)], kind = mix(i + 5, 2) / 2;
       // a trunk that leans a little and forks into limbs
       const rnd = n => mix(i * 31 + n, 1000) / 1000, limb = (a, b, r0, r1, n = 4) => {
         for (let q = 0; q < n; q++) {

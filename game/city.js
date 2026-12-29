@@ -82,6 +82,16 @@ const AVENUE = [[-4.6, 7], [4.3, 5.6], [-4.4, 13], [4.3, 14.5], [-4.3, 19.5], [4
 // the round path behind the arch, measured from it in the same way: the middle of its bed and how far out that goes; and the railings
 // by the playground behind it, starting at the gate (see circle.js)
 export const BED = [-1.3, 37.2, 3.5], RAILS = [[[-2.75, 46.2], [-8, 46], [-17, 43.2]], [[0.85, 46.2], [7, 46], [14.5, 44.3]]];
+// the round seats where the paths over the grass meet, in twos and threes between the paths: x, z, how wide and how high
+export function seats(C) {
+  const o = [];
+  for (let i = 0; i < 44; i++) {
+    const g = i * 0.1428, r = 0.5 + (i % 3 === 0 ? 0.12 : 0), x = 1681.2 + Math.cos(g) * 7.1, z = -6.3 + Math.sin(g) * 7.1;
+    if (i % 5 > 2 || (C.road(x, z)?.d ?? 9) < 0.5 + r || o.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.3)) continue;
+    o.push([x, z, r, 0.45 + (i % 2) * 0.08]);
+  }
+  return o;
+}
 // where the shrubs of the two rows stand: two deep, from the round path to the wall
 export function hedgerow() {
   const o = [];
@@ -280,7 +290,7 @@ export class City {
     for (let b = WALLED[1] + 5, i = 0; b < WALLED[2] - 1; b += 12.5, i++) if (Math.abs(b) > 4.5) big.push(roadside(b + mix(i * 7, 10) / 5, -3.2 - mix(i * 3, 5) / 2.5));
     this.bigTrees = keep.length;
     this.trees = Int16Array.from([...keep, ...big.flat().map(v => Math.round(v * this.unit))]);
-    // the other paths in the park are pale and sandy, and the walk along the hedges is wide
+    // the other paths in the park are of grey-brown grit. The walk along the hedges is wide, and those over the grass are narrower
     this.sandy = new Set();
     for (let r = 0; r < this.roadLen.length; r++) {
       const i = this.roadAt[r], e = this.roadAt[r + 1] - 1, k = this.roadKind[r] & 31;
@@ -289,6 +299,7 @@ export class City {
       if (!ok(i) || !ok(e) || !ok(m)) continue;
       this.sandy.add(r);
       if (this.names[this.roadName[r]] === 'Rose Walk') this.roadWide[r] = 55;
+      else if (this.roadWide[r] === 60) this.roadWide[r] = 42;
     }
     // the park has its own lamps, and the skatepark no seats
     for (const l of [this.lamps, this.things]) for (let i = 0; i < l.length; i += 2) if (near(l[i] * u, l[i + 1] * u) && (l === this.lamps ? within(PARK, l[i] * u, l[i + 1] * u) > 2 : within(SKATE, l[i] * u, l[i + 1] * u) > -1.5)) l[i] = l[i + 1] = -32000;
