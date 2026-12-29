@@ -9,6 +9,7 @@ import { Letters } from './signs.js';
 import { street } from './street.js';
 import { seawall, shoreMaterial } from './seawall.js';
 import { terrace, terraceMaterial } from './madeira.js';
+import { drawParkEdge } from './parkedgedraw.js';
 import { drawLondon, RED as REDLINE } from './londondraw.js';
 import { span } from './bridge.js';
 import { railway, GRAVEL, BANK, CUT } from './railview.js';
@@ -577,6 +578,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.base(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
     });
     drawLondon(C, k, x0, z0, S, R);
+    drawParkEdge(C, k, x0, z0, pens, R, this.light);
     R.tag = [PAINT, 128, 0, 0];
     yield* street(C, k, x0, z0, pens, R, this.light);
     const D = new Pen(true);

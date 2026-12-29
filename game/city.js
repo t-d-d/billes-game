@@ -7,6 +7,8 @@ import { hove } from './hovedata.js';
 import { hoveFronts } from './hovefronts.js';
 import { londonRoad } from './londonroad.js';
 import { marineParade } from './marineparade.js';
+import { parkRoads } from './parkroads.js';
+import { parkEdge } from './parkedge.js';
 import { kingsRoad } from './kingsroad.js';
 import { prestonRoad, prestonWide } from './prestonroad.js';
 import { prestonStreet } from './prestonstreet.js';
@@ -254,6 +256,7 @@ export class City {
     londonRoad(this);
     prestonRoad(this);
     marineParade(this);
+    this.parkLeft = parkRoads(this);
     this.kingsLeft = kingsRoad(this);
     hove(this);
     hoveFronts(this);
@@ -295,6 +298,7 @@ export class City {
       }
     this.lineChunks.done();
     this.flint = flint(this);
+    parkEdge(this);
     this.thingChunks = bins(CHUNK);
     for (let i = 0; i < this.thingKind.length; i++) this.thingChunks.add(i, this.things[i * 2] * u, this.things[i * 2 + 1] * u, this.things[i * 2] * u, this.things[i * 2 + 1] * u);
     this.thingChunks.done();

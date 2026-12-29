@@ -7,14 +7,14 @@ const BUFF = col('#cdbf9f'), SEA = col('#3fb3a6'), CREAM = col('#f3ecd8'), BULB 
 const WALL = ['#b98a72', '#d9d3c6', '#a56a52', '#e6e1d6', '#9b9588'].map(col);
 
 // a low flat bar along the top of a wall, a little wider than it
-function cope(S, ax, az, bx, bz, ya, yb, nx, nz, o, h, color) {
+export function cope(S, ax, az, bx, bz, ya, yb, nx, nz, o, h, color) {
   const V = (e, s, up) => [(e ? bx : ax) + nx * o * s, (e ? yb : ya) + up, (e ? bz : az) + nz * o * s];
   S.quad(V(1, 1, 0), V(0, 1, 0), V(0, 1, h), V(1, 1, h), color, 0.9);
   S.quad(V(0, -1, 0), V(1, -1, 0), V(1, -1, h), V(0, -1, h), color, 0.9);
   S.quad(V(1, 1, h), V(0, 1, h), V(0, -1, h), V(1, -1, h), color);
 }
 // a hedge: a solid dark middle with rounded shoulders, and leaves sticking out all over
-function leafy(F, S, ax, az, bx, bz, ya, yb, nx, nz, o, h, color, seed) {
+export function leafy(F, S, ax, az, bx, bz, ya, yb, nx, nz, o, h, color, seed) {
   const V = (e, s, up) => [(e ? bx : ax) + nx * o * s, (e ? yb : ya) + up, (e ? bz : az) + nz * o * s], ring = [[1, -0.2], [1, h * 0.78], [0.6, h], [-0.6, h], [-1, h * 0.78], [-1, -0.2]];
   for (let q = 0; q < 5; q++) { const [a, b] = [ring[q], ring[q + 1]]; S.quad(V(1, a[0], a[1]), V(0, a[0], a[1]), V(0, b[0], b[1]), V(1, b[0], b[1]), color, q === 2 ? 1.1 : 0.85); }
   const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 1.1));
@@ -29,7 +29,7 @@ export function* street(C, k, x0, z0, { W, S, F }, R, light) {
   let c = 0;
   for (const i of C.lineChunks.in(k)) {
     const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), kind = C.lineKind[C.lineOf[i]];
-    if (l < 0.1 || C.goneLines.has(C.lineOf[i]) || C.greenLines.has(C.lineOf[i])) continue; // drawn by corner.js
+    if (l < 0.1 || C.gonePieces?.has(i) || C.goneLines.has(C.lineOf[i]) || C.greenLines.has(C.lineOf[i])) continue; // drawn by corner.js
     if (kind > 4) {
       // a viaduct for trains. The other bridges come from railview.js
       const mx = (ax + bx) / 2 - x0, mz = (az + bz) / 2 - z0, high = C.rail?.tops.get(C.lineOf[i]), n = i - C.lineAt[C.lineOf[i]];

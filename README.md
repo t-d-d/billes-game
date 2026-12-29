@@ -49,10 +49,14 @@ A computer has no tilt sensor, so use the keys there.
 | `game/hovedata.js`, `game/hovedraw.js` | The i360, the West Pier's ruin, the Bandstand, the Peace Statue, the Upside Down House, and the lawns with their railings, benches, shelters, huts and the two flights of steps down to the promenade: where they stand, and how they are drawn |
 | `game/hovewall.js` | The face of the sea wall from the Bandstand to the i360: the brick arches with their doors and shops, the low white windows, and the glass front below the tower |
 | `game/londonroad.js` | The fronts of London Road and round Preston Circus, one by one: 113 buildings, their shops, heights and colours |
-| `game/kingsroad.js` | The fronts along King's Road and Grand Junction Road, from the i360 to the pier, one by one: 34 buildings |
+| `game/kingsroad.js` | The fronts along The roads round Preston Park are made from photographs, mostly of August 2024: 132 fronts with their heights, colours, bays and gables, their front walls and hedges, and the park's edge with its flint walls, hedges and open sides. Every real way in is open. Heights are judged by eye, to about a metre. Seven fronts stood behind scaffolding or trees or were blurred, and are guessed, and so is where each gate in a front wall is. The three new towers by the south end were still being built and have the place and look we expect of them.
+
+King's Road and Grand Junction Road, from the i360 to the pier, one by one: 34 buildings |
 | `game/hotels.js`, `game/hoteldata.js` | The five biggest buildings there, drawn by hand: the Metropole, the Grand, the Brighton Centre, the Odeon and the Leonardo hotel |
 | `game/arches.js`, `game/archesdata.js` | The shops, bars and doors in the face of the sea wall between the i360 and the pier, the boats and parasols in front, and Shelter Hall |
 | `game/frontage.js` | What such a front may have besides windows and doors: ledges, wide windows, arches, gables, words and paintings |
+| `game/parkroads.js` | The fronts round Preston Park: Preston Park Avenue, Stanford Avenue, Preston Drove and the west side of Preston Road, one by one |
+| `game/parkedge.js`, `game/parkedgedraw.js` | The front walls of those houses, the park's own edge with its ways in, and what stands on those roads and is painted on them: where it is, and how it is drawn |
 | `game/londonstreet.js`, `game/londondraw.js` | What stands on London Road and is painted on it: where the lamps, shelters, cycle stands and crossings are, and how they are drawn |
 | `game/prestonroad.js` | The fronts of Preston Road from Preston Circus to the park, one by one: 100 buildings, their shops, garden walls and steps, and the tall flats behind the circus |
 | `game/prestonstreet.js`, `game/prestondraw.js` | What stands on Preston Road and is painted on it: red and yellow lines, parking bays with cars, lamps, bollards, planters and hire bicycles, and how they are drawn |
