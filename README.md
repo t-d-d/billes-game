@@ -107,6 +107,8 @@ The Royal Pavilion is made by hand from photographs. Its domes, tent roofs and m
 
 The Pavilion's garden and the buildings on its north side are made by hand too. The paths, the pond and most trees are where the map has them, and the North Gate stands to about a metre of its real height. Which plant grows where, the exact places of lamps, seats and café tables, and the kinds of many trees are guesses from photographs. The backs of the houses on the south side are only roughly like the real ones.
 
+The beach is pebbles, as the real one is. The picture of them is our own, made by the game.
+
 Pavements stand 13 cm above the road, with the kerb lowered at crossings and where cycle paths meet the road. Where they are lowered is worked out, not taken from the map. A kerb knocks whatever you drive, harder the faster you go, but never turns it.
 
 The Palace Pier has its real outline, and its halls, huts and rides stand where they really do, from OpenStreetMap. Their heights and looks were judged from photographs of 2011 to 2024. Some rides change from year to year. The shapes of the roller coaster tracks, what the small shops sell and the smaller round rides are close, not exact. The deck is 1.3 m higher than before, so that it meets the paving at the street.

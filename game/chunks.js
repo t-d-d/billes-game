@@ -269,6 +269,12 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) { const q = at + b * (w + 1) + a; if (!even) { const h = b * 5 + a, v = [high[h], high[h + 1], high[h + 5], high[h + 6]]; if (Math.max(...v) - Math.min(...v) > 1 && C.rail.hole(X + a * 2 + 1 + x0, Z + b * 2 + 1 + z0)) continue; } ix.push(q, q + w + 1, q + 1, q + 1, q + w + 1, q + w + 2); }
     }
     add(G, this.mats.ground, ix);
+    // which of it is pebbles, for each point
+    if (group.children[0]) {
+      const p = G.p, stony = new Uint8Array(G.n);
+      for (let i = 0; i < G.n; i++) stony[i] = C.kindAt(p[i * 3] + x0, p[i * 3 + 2] + z0) === 4 ? 255 : 0;
+      group.children[0].geometry.setAttribute('stony', new THREE.BufferAttribute(stony, 1, true));
+    }
     yield;
     // roads: flat strips just above the ground, cut into lengths of up to 8 m to follow it
     const R = new Pen(true, true, true), P = C.roadPts;

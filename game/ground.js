@@ -1,7 +1,7 @@
 // What is underfoot: asphalt, paint, kerbs, paving and grass. All worked out for each dot on the screen from one small
 // picture of grit, so it stays sharp close up and costs nothing to download.
 import * as THREE from 'three';
-import { col } from './paint.js';
+import { col, paint } from './paint.js';
 
 // red: small stones, lit from one side. green: soft blotches. blue: cracks. alpha: fine speckle
 function grit(n = 512) {
@@ -152,10 +152,32 @@ diffuseColor.rgb = c * (k > 4.5 && k < 5.5 ? max(vColor.r, .0) / .36 : 1.);`);
   return m;
 }
 
+// The beach of Brighton is all pebbles: flints in brown, honey, grey and white, the big ones lying on the small. One picture of 2.6 m of
+// it, which joins up at its edges
+const FLINT = ['#a9845c', '#8f6a48', '#c09a6c', '#7a675a', '#b9a78f', '#6b625c', '#d6c9b4', '#9c7148', '#a8937b', '#5b4c43', '#c8ae88', '#8a7b70'];
+const pebbles = () => paint(512, 512, (g, w) => {
+  let s = 9;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#3a2f27';
+  g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 3600; i++) {
+    const k = i / 3600, r = i < 1500 ? 5 + rnd() * 3 : i < 3200 ? 6 + rnd() * 5 : 9 + rnd() * 6, f = 0.6 + rnd() * 0.3, a = rnd() * 3.14, x = rnd() * w, y = rnd() * w, c = FLINT[(rnd() * FLINT.length) | 0], d = rnd() * 0.25 + (1 - k) * 0.2;
+    for (const X of x < r ? [x, x + w] : x > w - r ? [x, x - w] : [x]) for (const Y of y < r ? [y, y + w] : y > w - r ? [y, y - w] : [y]) {
+      const e = (dx, dy, q, color) => { g.fillStyle = color; g.beginPath(); g.ellipse(X + dx, Y + dy, r * q, r * f * q, a, 0, 7); g.fill(); };
+      e(0.8, 1.6, 1.08, 'rgba(24,17,12,.55)'), e(0, 0, 1, c), e(0, 0, 1, `rgba(40,28,20,${d})`), e(-r * 0.16, -r * 0.2 * f, 0.6, 'rgba(255,240,215,.2)');
+    }
+  }
+});
+
+// stony: how much of a spot is pebbles, 0 to 1. A mesh without it has none
 export function groundMaterial() {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: GRIT, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3 });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: GRIT, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3 }), stones = pebbles();
+  stones.wrapS = stones.wrapT = THREE.RepeatWrapping;
   m.onBeforeCompile = s => {
+    s.uniforms.stones = { value: stones };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float stony; varying float vStony;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvStony = stony;');
     s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D stones; varying float vStony;')
       .replace('#include <map_fragment>', `
 vec2 w = vMapUv * 8.;
 vec4 near1 = texture2D(map, w / 1.7), wide = texture2D(map, w / 13.), vast = texture2D(map, w.yx / 71.);
@@ -164,6 +186,12 @@ float green = smoothstep(.0, .06, vColor.g - vColor.r * .96), blot = wide.g * .5
 vec3 c = vColor * mix(.5 + near1.r, .02 + 1.9 * near1.r * (.45 + near1.a), green) * (.42 + blot * .85);
 // grass: dry in places, lush in others
 c *= mix(vec3(1.), mix(vec3(1.42, 1.14, .95), vec3(.86, .92, .82), smoothstep(.3, .7, blot)), green);
+float shore = smoothstep(.4, .6, vStony + (near1.g - .5) * .25);
+if (shore > .01) {
+  // the same stones twice, turned and larger the second time, so that no pattern shows; and long darker banks that the sea has left
+  vec3 p = texture2D(stones, w / 2.1).rgb, q = texture2D(stones, vec2(w.x * .8 + w.y * .6, w.y * .8 - w.x * .6) / 4.7).rgb;
+  c = mix(c, (p * .8 + q * .2) * vec3(1.62, 1.6, 1.6) * (.7 + q.g * .8) * (.74 + blot * .5) * vColor / vec3(.45, .38, .245), shore);
+}
 diffuseColor.rgb = c;`);
   };
   return m;
