@@ -97,6 +97,7 @@ export const HOVE = [
 export const PLAIN = [
   [-1140.9, 731.1, 28, 9, '#a9583c', 'brick'], [-1090.4, 728.9, 25, 8, '#a98a66', 'brick', { lower: [1, WHITE] }], [-795.6, 662.2, 22, 7, '#8d8b88', 'flats'], [-760.6, 677.7, 21, 6, '#8d8b88', 'flats'], [-904.9, 660.6, 30, 10, '#7d4433', 'flats'],
   [-1205.3, 703.8, 14, 4, WHITE, 'regency'], [-1212.1, 702.6, 15, 4, CREAM, 'regency'], [-1196.2, 704.9, 15, 4, WHITE, 'regency'], [-1183, 698.3, 15, 4, CREAM, 'regency'], [-1175.4, 703.3, 16, 4, WHITE, 'regency'], [-1165, 701.9, 14, 4, WHITE, 'regency'],
+  [256.5, 1038.4, 3.2, 1, '#eee3bd', 'terrace', { flat: 0, roof: '#8fa79a' }], [313.6, 1044.1, 4.4, 1, '#c9cdd0', 'terrace'], // the huts by the pool, and the Beach Club
   [-1262.1, 629.1, 14, 4, '#9c5440', 'brick'], [293, 937.3, 15, 4, WHITE, 'regency'],
 ];
 const GONE = [[-550.3, 759.5]]; // on the map, and grass in the photographs

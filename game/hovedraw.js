@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { Pen } from './chunks.js';
 import { col, cols } from './paint.js';
 import { tools, TAU } from './pier.js';
-import { BANDSTAND, STATUE, UPSIDE, POOL, CASTLE, SHELTERS, STUMPS, RUSTIC, DECK, TILT } from './hovedata.js';
+import { shoreMaterial } from './seawall.js';
+import { wallFronts } from './hovewall.js';
+import { BANDSTAND, STATUE, UPSIDE, POOL, CASTLE, SHELTERS, STUMPS, RUSTIC, TILT } from './hovedata.js';
 
 const WHITE = col('#f2f1ec'), CREAM = col('#efe6cf'), DARK = col('#3a4650'), RUST = cols('#5b3a2a', '#6d4530', '#4b332a', '#7a5138'), STEEL = col('#b9c0c4'), SILVER = cols('#aeb6bb', '#c3cace', '#b6bec3'), LEAD = col('#8b9698'), STONE = col('#d9d0bb'), BRONZE = col('#4d5a4c'), GREEN = col('#2c4a3a'), LEAF = cols('#5d7a3a', '#6d8a44', '#4f6b36'), WOOD = col('#7f6446'), TURQ = col('#43b3a8'), BLUE = col('#4fb3d6'), RED = col('#c8452f'), ORANGE = col('#e08a35'), ROCK = cols('#6f6250', '#685b4a', '#766856', '#6c5f4e'), PANE = col('#5d7f8e'), IRON = col('#25292c'), GLASS = col('#86b4c4');
 
@@ -21,23 +23,18 @@ export function hoveSights(C, scene) {
     return m;
   };
 
-  // ---- the i360: a slim tower of steel cans full of holes, a ring of glass that goes up and down it, and a low glass building below
+  // ---- the i360: a slim tower of steel cans full of holes, a ring of glass that goes up and down it, and a low glass building below, which hovewall.js draws
   const [ix, iz] = C.places.i360, iy = fl(ix, iz);
   put(ix, iy, iz, 0, 0, ({ turned }) => {
     for (let h = 0; h < 160; h += 4) turned(0, h, 0, [[1.98, 0], [1.98, 3.86], [1.86, 3.88], [1.86, 4]], SILVER, 18, (h % 8) / 8);
     turned(0, 160, 0, [[1.98, 0], [1.98, 2], [0, 2.3]], STEEL, 18), turned(0, 162, 0, [[0.08, 0], [0.05, 3]], RED, 5);
     turned(0, 0, 0, [[3.4, 0], [3.4, 1.1], [2, 1.2]], STEEL, 18);
   });
-  put(0, 0, 0, 0, 0, ({ quad, S }) => {
-    const top = fl(...DECK[3]) + 1, low = Math.min(...DECK.map(q => fl(...q))) - 0.6;
-    DECK.forEach((a, i) => {
-      const b = DECK[(i + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 2.4), at = (t, y, o = 0) => { const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return [a[0] + (b[0] - a[0]) * t - d[1] * o, y, a[1] + (b[1] - a[1]) * t + d[0] * o]; };
-      quad(at(0, low), at(1, low), at(1, top), at(0, top), WHITE);
-      quad(at(0, top), at(1, top), at(1, top + 1), at(0, top + 1), GLASS), quad(at(1, top), at(0, top), at(0, top + 1), at(1, top + 1), GLASS);
-      if (i < 2) for (let k = 0; k < n; k++) quad(at((k + 0.04) / n, low + 0.8, 0.04), at((k + 0.96) / n, low + 0.8, 0.04), at((k + 0.96) / n, top - 0.5, 0.04), at((k + 0.04) / n, top - 0.5, 0.04), PANE, 0.85 + (k % 3) * 0.15);
-    });
-    S.quad(...[...DECK].reverse().map(q => [q[0], top, q[1]]), STONE), S.quad(...DECK.map(q => [q[0], top, q[1]]), STONE);
-  });
+  if (C.hove.wall) { // the shops and arches in the wall, and the glass front below the tower
+    const S = new Pen(false), F = new Pen(true);
+    wallFronts(C, S, F);
+    for (const m of [S.mesh(mat), F.mesh(shoreMaterial())]) (m.castShadow = false), (m.receiveShadow = true), scene.add(m), spots.push([m, 330, 1030, 700]);
+  }
   const pod = new THREE.Group(), shape = (p, m) => { const g = new THREE.Mesh(new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), 28), m); pod.add(g); return g; };
   shape([[2.3, -1.5], [6.2, -1.55], [8.4, -0.75], [9, 0.2], [8.6, 1.1], [7, 1.75], [5.2, 1.95]], new THREE.MeshPhongMaterial({ color: '#8fb6c8', emissive: '#2c4652', specular: '#ffffff', shininess: 140, side: THREE.DoubleSide }));
   shape([[5.4, 1.9], [4.6, 2.2], [2.3, 2.25], [2.3, -1.6], [4.2, -1.75], [6.3, -1.6]], new THREE.MeshPhongMaterial({ color: '#c8d0d4', shininess: 60, side: THREE.DoubleSide }));
@@ -109,9 +106,6 @@ export function hoveSights(C, scene) {
       turned(0, 3.9, 0, [[r, 0], [r - 0.7, 0.75], [r - 1.9, 1.6], [r - 3.4, 2.3], [1.1, 2.75], [0.85, 2.9]], [LEAD, col('#7f8b8e')], 16), turned(0, 3.5, 0, [[0, 0.3], [r - 0.3, 0.05]], CREAM, 8, 0.5);
       turned(0, 6.8, 0, [[0.8, 0], [0.8, 0.7], [1.05, 0.75], [0.85, 1.15], [0.3, 1.6], [0.1, 1.8], [0.05, 2.7], [0, 2.8]], [WHITE, WHITE], 8);
     });
-    // its level bridge from the promenade
-    const [bx, bz] = BANDSTAND.from, dx = x - bx, dz = z - bz, l = Math.hypot(dx, dz) - r + 0.4;
-    put(bx, deck, bz, Math.atan2(dx, dz), 700, ({ box, beam }) => { box(-1.3, 1.3, -0.35, 0, 0, l, STONE); for (const s of [-1.2, 1.2]) { beam([s, 1, 0], [s, 1, l], 0.07, WHITE), beam([s, 0.14, 0], [s, 0.14, l], 0.06, WHITE); for (let t = 0; t <= l; t += 0.42) beam([s, 0, t], [s, 1, t], t % 2.1 < 0.4 ? 0.08 : 0.035, WHITE); } for (const t of [l * 0.4, l * 0.8]) box(-1.1, 1.1, -3, -0.3, t - 0.25, t + 0.25, STONE); });
   }
 
   // ---- the Peace Statue on the line between Brighton and Hove: an angel in bronze with an olive branch, on a globe
