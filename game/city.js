@@ -4,6 +4,7 @@ import { fronts } from './fronts.js';
 import { steine } from './steinedata.js';
 import { steineFronts } from './steinefronts.js';
 import { londonRoad } from './londonroad.js';
+import { marineParade } from './marineparade.js';
 import { londonStreet } from './londonstreet.js';
 import { byHand, crescent, fences } from './crescentdata.js';
 import { garden, gate, isPavilion } from './paviliondata.js';
@@ -237,6 +238,7 @@ export class City {
     facing(this);
     steineFronts(this);
     londonRoad(this);
+    marineParade(this);
     fences(this);
     estateWalls(this);
     pavGardenWalls(this);

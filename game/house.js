@@ -52,6 +52,12 @@ export function rail(F, ax, az, bx, bz, y0, y1, high, color, v0, v1, per) {
 }
 const BALCONY = [0.012, 0.245];
 
+// a white column, eight sides, on a square foot and with a square top
+function column(S, v, y0, y1, r, c) {
+  const V = (i, k, y) => [v[0] + Math.cos(i * 0.7854) * k, y, v[1] + Math.sin(i * 0.7854) * k];
+  for (let i = 0; i < 8; i++) S.quad(V(i + 1, r, y0), V(i, r, y0), V(i, r * 0.86, y1), V(i + 1, r * 0.86, y1), c, 0.86 + 0.14 * Math.abs(Math.sin(i * 0.7854 + 0.4)));
+  S.box(v[0], y0, v[1], r * 2.4, 0.3, r * 2.4, c), S.box(v[0], y1 - 0.18, v[1], r * 2.5, 0.18, r * 2.5, c);
+}
 // a thin round thing seen from outside, as two sides of it: pipes on walls
 function pipe(S, x, z, d, n, y0, y1, r, color) {
   const P = (t, o, y) => [x + d[0] * t + n[0] * o, y, z + d[1] * t + n[1] * o];
@@ -312,15 +318,29 @@ function ownFront({ W, S, F }, { b, a, q, l, d, n, own, base, top, high, floors,
     for (let s = s0; s <= s1; s++) for (let k = 0; k < m; k++) if (k !== m - 1 || s % 2) { const u = t0 + 0.15 + ((t1 - t0 - 0.3) * k) / m, v = t0 + 0.15 + ((t1 - t0 - 0.3) * (k + 1)) / m; S.quad(P(v - 0.05, 0.62, Y(s) + 0.45), P(u + 0.05, 0.62, Y(s) + 0.45), P(u + 0.05, 0.62, Y(s + 1) - 0.4), P(v - 0.05, 0.62, Y(s + 1) - 0.4), PANE, 1.2 + mix(s + k * 3, 3) * 0.5); }
   }
   for (let k = 0, m = own.piers || 0; k < m; k++) { const t = 0.35 + ((l - 0.7) * k) / (m - 1); slab(t - 0.28, t + 0.28, base, top - base - high * 0.2, 0.14, color); }
-  if (own.balcony) {
-    const y = Y(1), o = 1.05, A = at(0.05), B = at(l - 0.05), A1 = at(0.05, o), B1 = at(l - 0.05, o);
+  for (const storey of own.balcony ? [1, ...(own.balcony.more || [])] : []) {
+    const y = Y(storey), o = own.balcony.out ?? 1.05, A = at(0.05), B = at(l - 0.05), A1 = at(0.05, o), B1 = at(l - 0.05, o);
     slab(0.05, l - 0.05, y - 0.14, 0.14, o, TRIM);
     rail(F, ...A1, ...B1, y, y, 1.02, IRON, ...BALCONY, 3.2), rail(F, ...A, ...A1, y, y, 1.02, IRON, ...BALCONY, 3.2), rail(F, ...B, ...B1, y, y, 1.02, IRON, ...BALCONY, 3.2);
-    if (own.balcony.hood) {
+    if (own.colonnade && storey === 1) for (let k = 0; k < own.colonnade; k++) column(S, at(0.3 + ((l - 0.6) * k) / (own.colonnade - 1), o - 0.24), base, y - 0.14, 0.2, TRIM);
+    if (own.balcony.hood && storey === 1) {
       const y2 = y + Math.min(2.7, high * 0.86), c = paintOf(own.balcony.hood), f = [P(l, o + 0.1, y2 - 0.3), P(0, o + 0.1, y2 - 0.3), P(0, 0, y2 + 0.3), P(l, 0, y2 + 0.3)];
       S.quad(...f, c), S.quad(...f.reverse(), c, 0.6);
       for (let k = 0; k <= 2; k++) { const v = at(0.1 + ((l - 0.2) * k) / 2, o - 0.04); S.box(v[0], y, v[1], 0.06, y2 - 0.3 - y, 0.06, IRON); }
     }
+  }
+  // a porch on two columns, with a railing round its flat top, or a room of glass there
+  for (const [f, room] of own.porticos || []) {
+    const w = Math.min(2.9, l * 0.42), t = Math.max(w / 2, Math.min(l - w / 2, f * l)), t0 = t - w / 2, t1 = t + w / 2, o = 2.1, y = Y(1);
+    for (const k of [t0 + 0.28, t1 - 0.28]) column(S, at(k, o - 0.28), base, y - 0.62, 0.23, TRIM);
+    slab(t0, t1, y - 0.62, 0.5, o, TRIM), slab(t0 - 0.1, t1 + 0.1, y - 0.14, 0.16, o + 0.12, TRIM);
+    const Q = [at(t0 + 0.05), at(t0 + 0.05, o), at(t1 - 0.05, o), at(t1 - 0.05)];
+    for (let k = 0; k < 3; k++) rail(F, ...Q[k], ...Q[k + 1], y, y, 1.02, IRON, ...BALCONY, 3.2);
+    if (!room) continue;
+    const y2 = y + Math.min(2.6, high * 0.82), R = [at(t0 + 0.12), at(t0 + 0.12, o - 0.1), at(t1 - 0.12, o - 0.1), at(t1 - 0.12)];
+    W.tag = [...CELL.glass, seed, SINGLE];
+    for (let k = 0; k < 3; k++) face(W, ...R[k], ...R[k + 1], y, y2, 0, 0.98, 0, 0.98, TRIM, 1);
+    slab(t0 - 0.12, t1 + 0.12, y2, 0.2, o + 0.12, TRIM);
   }
   if (own.pediment) {
     const w = own.pediment / 2, h = w * 0.42, m = l / 2, o = 0.3, T = [P(m + w, o, top), P(m - w, o, top), P(m, o, top + h)];

@@ -504,8 +504,10 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         hi = Math.max(hi, y);
         p.push([x - x0, z - z0]);
       }
-      house(pens, { b, p, ground, side: C.wallSide.subarray(s, e), lo, hi, look: C.looks[C.buildLook[b] & 15], shop: !!(C.buildLook[b] & 32), tall: C.buildTall[b] / 2, signs: C.signsOn.get(b), own: C.own.get(b), x: p[0][0] + x0, z: p[0][1] + z0 });
-      apron(p, C.wallSide.subarray(s, e), C.looks[C.buildLook[b] & 15]);
+      // a front that is drawn straight, though the map's outline goes round its bays (marineparade.js)
+      const own = C.own.get(b), keep = own?.keep, side = own?.sides ?? C.wallSide.subarray(s, e), q = keep ? keep.map(i => p[i]) : p, signs = C.signsOn.get(b);
+      house(pens, { b, p: q, ground: keep ? keep.map(i => ground[i]) : ground, side, lo, hi, look: C.looks[C.buildLook[b] & 15], shop: !!(C.buildLook[b] & 32), tall: C.buildTall[b] / 2, signs: keep ? signs?.map(v => [v[0], Math.max(0, keep.indexOf(v[1])), ...v.slice(2)]) : signs, own, x: p[0][0] + x0, z: p[0][1] + z0 });
+      apron(q, side, C.looks[C.buildLook[b] & 15]);
       if (++c % 2 === 0) yield;
     }
     yield;
