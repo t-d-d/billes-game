@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ARM, BED, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, RAILS, WALLED, doorway, roadside, unpack } from '../game/city.js';
+import { ARM, BED, BOLLARDS, BRIDGES, City, LEGS, MIDDLE, RAILS, WALLED, doorway, hedgerow, roadside, unpack } from '../game/city.js';
 import { Car } from '../game/car.js';
 import { DEEP, POOL, RIM, height, pipeAt, toXZ, within } from '../game/skate.js';
 import { PARK, PIT, PLAY, RAMPS } from '../game/leveldata.js';
@@ -173,5 +173,18 @@ test('the round path behind the arch is clear, and the gate behind it lets every
     const car = send(what, ...(way > 0 ? [x, z] : [X, Z]), way > 0 ? h : h + Math.PI, speed);
     for (let t = 0; t < 300 && Math.hypot(car.x - (way > 0 ? x : X), car.z - (way > 0 ? z : Z)) < 8; t++) car.update(1 / 60, { gas: 0.4 }), assert.ok(car.bump < 0.9, what);
     assert.ok(Math.hypot(car.x - (way > 0 ? x : X), car.z - (way > 0 ? z : Z)) >= 8, what);
+  }
+});
+
+test('the rows of shrubs go from the round path to the stone wall on both sides, and stand on no path', () => {
+  const row = hedgerow(), rows = [[], []];
+  row.forEach((p, i) => rows[i && (rows[1].length || p[2] < row[i - 1][2]) ? 1 : 0].push(p));
+  for (const q of rows) {
+    assert.ok(q.length > 35 && q.length < 90, 'length ' + q.length);
+    assert.ok(within(PIT, ...q.at(-1)) < 1.2 && city.pit.drop(...q.at(-1)) > 0.8, 'reaches the wall where it is a metre high');
+    for (const [x, z] of q) for (const [half, line] of RAMPS) for (let i = 0; i + 1 < line.length; i++) {
+      const [a, b] = line[i], dx = line[i + 1][0] - a, dz = line[i + 1][1] - b, k = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz)));
+      assert.ok(Math.hypot(x - a - dx * k, z - b - dz * k) > half + 0.7, `on a path at ${x} ${z}`);
+    }
   }
 });

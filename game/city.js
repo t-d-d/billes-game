@@ -82,6 +82,16 @@ const AVENUE = [[-4.6, 7], [4.3, 5.6], [-4.4, 13], [4.3, 14.5], [-4.3, 19.5], [4
 // the round path behind the arch, measured from it in the same way: the middle of its bed and how far out that goes; and the railings
 // by the playground behind it, starting at the gate (see circle.js)
 export const BED = [-1.3, 37.2, 3.5], RAILS = [[[-2.75, 46.2], [-8, 46], [-17, 43.2]], [[0.85, 46.2], [7, 46], [14.5, 44.3]]];
+// where the shrubs of the two rows stand: two deep, from the round path to the wall
+export function hedgerow() {
+  const o = [];
+  for (const s of [1, -1]) for (let i = 0; i < 90; i++) {
+    const d = BED[2] + 4.6 + i * 0.42, [x, z] = doorway(BED[0] + s * d, 37 + d * 0.15 + (i % 2) * 0.85);
+    if (within(PIT, x, z) < 0.45) break;
+    o.push([x, z, i]);
+  }
+  return o;
+}
 // the old wall along Union Road: b along it from its gateway (east first), a out of it towards the road. It starts at Park Crescent,
 // is of brick from the second number on, and ends by the houses in the east; the gateway is this far to each side (see unionroad.js)
 export const roadside = (b, a) => [1757.2855 + 0.9886 * b - 0.1507 * a, -93.48025 + 0.1507 * b + 0.9886 * a], WALLED = [-91.1, -77.75, 92.75], GATEWAY = 2.75;

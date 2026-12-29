@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { col, cols, mix } from './paint.js';
 import { toST } from './skate.js';
-import { BED, RAILS, doorway } from './city.js';
+import { BED, RAILS, doorway, hedgerow } from './city.js';
 
 const FLAGS = cols('#a3a19c', '#989691', '#aeaca6', '#9e9b94'), GREY = col('#9b9994'), EARTH = col('#4a3c30'), GRASS = cols('#9aa07e', '#aba588', '#868f6c', '#b7ad8c', '#7c8765', '#a2a78a'), DRY = cols('#c4b48c', '#b3a27a'), SILVER = cols('#a3ab93', '#b0b69f', '#959f84'), LAVENDER = cols('#8a84a4', '#9890b2', '#7a7492'),
   BUSH = cols('#35592a', '#2c4c24', '#42692f', '#4f7a37', '#3a6130'), ROCK = cols('#a89d88', '#978c78', '#b7ad98', '#8b8272'), BLACK = col('#1a1c1e'), MAST = col('#6b7074'), RAIL = col('#7c8388'), YELLOW = col('#eab52a'), BOARD = col('#2f7a4c'), WHITE = col('#eef0ee'), LOG = cols('#8c7355', '#7d664b', '#9a8162'), ROPE = col('#3c3f42'), SEAT = col('#24282b');
@@ -41,10 +41,12 @@ export function* circle({ C, S, piece, fill, tuft, leafy, group, brick, round, b
   // ---- dark shrubs at both corners of the paving and round the outside of the ring, with a few rough stones set on edge
   const off = (x, z) => Math.min(...[[-1, 42, -0.8, 52], [-1, 24, -1, 36], [...toDoor(1630, 170), ...toDoor(1590, 155.9)], [...toDoor(1603, 163), ...toDoor(1590, 168)]].map(([p, q, u, v]) => { const [b, a] = toDoor(x, z), t = Math.min(1, Math.max(0, ((b - p) * (u - p) + (a - q) * (v - q)) / ((u - p) ** 2 + (v - q) ** 2))); return Math.hypot(b - p - (u - p) * t, a - q - (v - q) * t); }));
   for (let i = 0; i < 100; i++) {
-    const g = i * 0.0628 + mix(i, 9) / 90, r = R + 3.75 + mix(i * 3, 11) / 6, x = cx + Math.cos(g) * r, z = cz + Math.sin(g) * r, big = 0.5 + mix(i * 5, 9) / 24, [b, a] = toDoor(x, z);
+    const g = i * 0.0628 + mix(i, 9) / 90, r = R + 3.8 + (i % 2) * 0.85, x = cx + Math.cos(g) * r, z = cz + Math.sin(g) * r, big = 0.68 + mix(i * 5, 9) / 90, [b, a] = toDoor(x, z);
     if (a > 43 || off(x, z) < 1.7 + big || (a < A - 3 && Math.abs(b + 0.3) < 4.3 + big)) continue;
     leafy(x, C.floor(x, z) - 0.12, z, big, 14, BUSH[mix(i * 7, 5)]);
   }
+  // from there an even row of the same shrubs goes on, on each side, up to the stone wall. They give way, like the others
+  for (const [x, z, i] of hedgerow()) leafy(x, C.floor(x, z) - 0.12, z, 0.68 + mix(i * 5, 9) / 90, 14, BUSH[mix(i * 7, 5)]);
   for (const s of [1, -1]) {
     const e = s > 0 ? 3.1 : -4.2;
     fill([...[0, 1].map(k => doorway(e + s * 1.2, 32.4)[k] - 2.2), ...[0, 1].map(k => doorway(e + s * 1.2, 32.4)[k] + 2.2)], (x, z) => { const [b, a] = toDoor(x, z); return 1 - Math.hypot((b - e - s * 1.3) / 1.5, (a - 32.3) / 1.7); }, 0.05, EARTH, undefined, 0.5);
