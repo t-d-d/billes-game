@@ -30,7 +30,7 @@ test('nothing stands in the way on those streets, and what is beside them is on 
   for (let s = RUN.james[0] + 6; s < RUN.george[1]; s += 1) for (const o of [-2.6, -1, 1, 2.6]) { const p = along(s, o); let n = 0; C.solid(p.x, p.z, 0.75, () => n++); assert.equal(n, 0, `something solid ${o} m from the middle at ${s} m`); }
   for (let s = 8; s < 1740; s += 1) for (const o of [-2.6, -1, 1, 2.6]) { const p = along(s, o, EAST); let n = 0; C.solid(p.x, p.z, 0.75, () => n++); assert.equal(n, 0, `Edward Street and Eastern Road: something solid ${o} m from the middle at ${s} m`); }
   const n = k => C.kemp.at.filter(q => q.sort === k);
-  assert.ok(n('lamp').length > 80 && n('stop').length > 4 && n('bollard').length > 10 && n('flint').length > 20 && n('lane').length === 3);
+  assert.ok(n('lamp').length > 80 && n('stop').length > 4 && n('bollard').length > 10 && n('flint').length > 20 && n('lane').filter(q => q.z > 0).length === 3); // Lewes Road, north of z 0, has its own bus lanes
   for (const q of [...n('lamp'), ...n('stop'), ...n('hoop'), ...n('bollard')]) assert.ok(C.road(q.x, q.z, 9).d > 0, `${q.sort} at ${q.x}, ${q.z}`);
   for (const q of [...n('words'), ...n('round'), ...n('shut'), ...n('lane')]) assert.ok(C.road(q.x, q.z, 9).d < 0, `${q.sort} at ${q.x}, ${q.z}`);
 });

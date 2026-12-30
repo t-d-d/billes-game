@@ -9,6 +9,7 @@ import { NORTHART } from './northlaineart.js';
 import { NORTHROADART } from './northart.js';
 import { LANEART } from './lanesart.js';
 import { LEWESART } from './lewesart.js';
+import { LEWESNORTHART } from './lewesnorthart.js';
 
 const kept = new Map(), C = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h));
 export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top, seed, color }) {
@@ -151,6 +152,7 @@ const ART = {
   ...NORTHART, ...NORTHROADART,
   ...LANEART,
   ...LEWESART,
+  ...LEWESNORTHART,
   // squares cut in two, each half another colour
   cubes(p, y0, y1, f0 = 0, f1 = 1) {
     const X = ['#d8508c', '#3f7fc4', '#f0a03c', '#26262c', '#7a58a8', '#e8e2da', '#e2564a', '#58b4c8', '#26262c'], w = 0.95;

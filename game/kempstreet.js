@@ -49,7 +49,7 @@ const TWO = {
 };
 
 export function kempStreet(C) {
-  C.kemp = { at: [], red: new Set(), mid: new Set(), walls: [], gone: [] };
+  C.kemp = { at: [], red: new Set(), verge: new Set(), mid: new Set(), walls: [], gone: [] };
   lewesLines(C);
   for (const list of [ONE, TWO, ...NORTHSTREETS, ...LEWESSTREETS]) furnish(C, list);
 }

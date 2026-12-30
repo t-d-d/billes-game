@@ -186,7 +186,7 @@ class Pen {
   }
 }
 
-const BLOCKS = col('#a3947c'), RUSTY = col('#8d7168'), REDDISH = col('#a5806f'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
+const BLOCKS = col('#a3947c'), RUSTY = col('#8d7168'), REDDISH = col('#a5806f'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc'), VERGE = col('#7f8f55');
 export const FAR = [260, 420]; // metres from which parts under 10 cm, and those under 20 cm, are left out
 export class World {
   constructor(city, scene) {
@@ -420,7 +420,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     // Pavements: a kerb and paving stones, cut away where another road comes through. A cell has corners [x, z, d, t, f]: d how far
     // it is from the kerb of its own road, t how far along, f how far outside all the others
     const TOP = [0, 0.7, 1.4, ...PAVED], FEW = [0, ...PAVED], base = 0.1, lie = h => base + h * 1.2;
-    let stone = PAVE; // Hanover Crescent has small buff blocks
+    let stone = PAVE, grassy = false; // Hanover Crescent has small buff blocks. grassy: beside a wide road out of town there is grass behind the kerb
     const cell4 = (q, sink, flat) => {
       let cut = false;
       if (z0 > 400 && (C.shore.over(q[0][0], q[0][1], q[2][0], q[2][1]) || C.shore.over(q[1][0], q[1][1], q[3][0], q[3][1]))) return; // it would hang down the sea wall
@@ -437,7 +437,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       }
       let area = 0;
       const V = q.map((v, i) => { const w = q[(i + 1) % q.length], d = Math.max(0, Math.min(v[2], v[4])), g = (v[6] ??= C.base(v[0], v[1])); area += v[0] * w[1] - w[0] * v[1]; return [v[0] - x0, g + (v[2] >= PAVED[1] ? 0.02 : lie(flat ? KERB : (v[5] ??= C.raise(v[0], v[1], true))) - sink), v[1] - z0, d, v[3], g]; });
-      const put = (v, y, d, n, k) => { R.tag = [SLABS, 128 + d * 8, 0, v[4]]; R.v(v[0], y, v[2], ...n, stone, k, (v[0] + x0) / 6, (v[2] + z0) / 6); };
+      const put = (v, y, d, n, k) => { const g = grassy && n[1] === 1; R.tag = [g ? PLAIN : SLABS, 128 + d * 8, 0, v[4]]; R.v(v[0], y, v[2], ...n, g ? VERGE : stone, k, (v[0] + x0) / 6, (v[2] + z0) / 6); };
       for (let i = 1; i + 1 < V.length; i++) for (const j of area > 0 ? [0, i + 1, i] : [0, i, i + 1]) put(V[j], V[j][1], V[j][3] + 0.07, [0, 1, 0], 1);
       // the face of the kerb, towards the road
       for (let i = 0; i < V.length; i++) {
@@ -513,7 +513,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.path(r) ? 4 : 8)));
       const car = kind < C.drive, walk = C.walks[r], grit = C.pavGarden.paths.has(r), brick = C.bricks.red.has(r) ? REDS : C.bricks.brown.has(r) ? BROWNS : null, tarred = C.bricks.tar.has(r), color = brick ? brick : tarred ? ASPHALT : grit ? GRITTY : C.parkland.looks.has(r) ? PRESTON[C.parkland.looks.get(r)] : C.sandy.has(r) ? BUFF : car ? (kind === 7 ? (C.laine.brick.has(r) ? REDDISH : PAVE) : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
         lift = brick ? (brick === BROWNS ? 0.19 : 0.14) + mix(r, 8) * 0.0003 : car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = brick ? BRICKS : tarred ? LANES : car && !grit ? (kind === 7 ? (C.laine.brick.has(r) ? BRICKS : PLAIN) : LANES) : TRACK;
-      stone = r === C.crescent.road ? BLOCKS : C.queens.red.has(r) || C.laine.red.has(r) ? RUSTY : PAVE;
+      grassy = C.kemp.verge.has(r), stone = r === C.crescent.road ? BLOCKS : C.queens.red.has(r) || C.laine.red.has(r) ? RUSTY : PAVE;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
