@@ -187,7 +187,7 @@ class Pen {
   }
 }
 
-const BLOCKS = col('#a3947c'), RUSTY = col('#8d7168'), REDDISH = col('#a5806f'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc');
+const BLOCKS = col('#a3947c'), RUSTY = col('#8d7168'), REDDISH = col('#a5806f'), PLUM = col('#6e3848'), BUFF = col('#a99b90'), PALEST = col('#c9c6bc'), VERGE = col('#7f8f55');
 export const FAR = [260, 420]; // metres from which parts under 10 cm, and those under 20 cm, are left out
 export class World {
   constructor(city, scene) {
@@ -421,7 +421,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     // Pavements: a kerb and paving stones, cut away where another road comes through. A cell has corners [x, z, d, t, f]: d how far
     // it is from the kerb of its own road, t how far along, f how far outside all the others
     const TOP = [0, 0.7, 1.4, ...PAVED], FEW = [0, ...PAVED], base = 0.1, lie = h => base + h * 1.2;
-    let stone = PAVE; // Hanover Crescent has small buff blocks
+    let stone = PAVE, grassy = false; // Hanover Crescent has small buff blocks. grassy: beside a wide road out of town there is grass behind the kerb
     const cell4 = (q, sink, flat) => {
       let cut = false;
       if (z0 > 400 && (C.shore.over(q[0][0], q[0][1], q[2][0], q[2][1]) || C.shore.over(q[1][0], q[1][1], q[3][0], q[3][1]))) return; // it would hang down the sea wall
@@ -438,7 +438,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       }
       let area = 0;
       const V = q.map((v, i) => { const w = q[(i + 1) % q.length], d = Math.max(0, Math.min(v[2], v[4])), g = (v[6] ??= C.base(v[0], v[1])); area += v[0] * w[1] - w[0] * v[1]; return [v[0] - x0, g + (v[2] >= PAVED[1] ? 0.02 : lie(flat ? KERB : (v[5] ??= C.raise(v[0], v[1], true))) - sink), v[1] - z0, d, v[3], g]; });
-      const put = (v, y, d, n, k) => { R.tag = [SLABS, 128 + d * 8, 0, v[4]]; R.v(v[0], y, v[2], ...n, stone, k, (v[0] + x0) / 6, (v[2] + z0) / 6); };
+      const put = (v, y, d, n, k) => { const g = grassy && n[1] === 1; R.tag = [g ? PLAIN : SLABS, 128 + d * 8, 0, v[4]]; R.v(v[0], y, v[2], ...n, g ? VERGE : stone, k, (v[0] + x0) / 6, (v[2] + z0) / 6); };
       for (let i = 1; i + 1 < V.length; i++) for (const j of area > 0 ? [0, i + 1, i] : [0, i, i + 1]) put(V[j], V[j][1], V[j][3] + 0.07, [0, 1, 0], 1);
       // the face of the kerb, towards the road
       for (let i = 0; i < V.length; i++) {
@@ -514,7 +514,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const ax = P[i * 2] * u, az = P[i * 2 + 1] * u, bx = P[i * 2 + 2] * u, bz = P[i * 2 + 3] * u, l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / (C.path(r) ? 4 : 8)));
       const car = kind < C.drive, walk = C.walks[r], grit = C.pavGarden.paths.has(r), brick = C.bricks.red.has(r) ? REDS : C.bricks.brown.has(r) ? BROWNS : null, tarred = C.bricks.tar.has(r), color = brick ? brick : tarred ? ASPHALT : grit ? GRITTY : C.parkland.looks.has(r) ? PRESTON[C.parkland.looks.get(r)] : C.sandy.has(r) ? BUFF : car ? (kind === 7 ? (C.laine.brick.has(r) ? REDDISH : PAVE) : ASPHALT) : PATH, // a smaller road lies a hair over a bigger one, so that it opens the kerb and the lines where it joins. A way for people on foot goes under any road that it crosses
         lift = brick ? (brick === BROWNS ? 0.19 : 0.14) + mix(r, 8) * 0.0003 : car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = brick ? BRICKS : tarred ? LANES : car && !grit ? (kind === 7 ? (C.laine.brick.has(r) ? BRICKS : PLAIN) : LANES) : TRACK;
-      stone = r === C.crescent.road ? BLOCKS : C.queens.red.has(r) || C.laine.red.has(r) ? RUSTY : PAVE;
+      grassy = C.kemp.verge.has(r), stone = r === C.crescent.road ? BLOCKS : C.queens.red.has(r) || C.laine.red.has(r) ? RUSTY : PAVE;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
       for (let q = 0; q < m; q++) {
         const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
@@ -522,6 +522,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         if (z0 > 400 && !car) { const n = l / m || 1, W = C.path(r) === 1 && !C.ring.has(r) ? 2.6 : w, ex = (-(Z1 - Z0) / n) * W * 0.5, ez = ((X1 - X0) / n) * W * 0.5; if (C.shore.over(X0 - ex, Z0 - ez, X0 + ex, Z0 + ez) || C.shore.over(X1 - ex, Z1 - ez, X1 + ex, Z1 + ez) || C.shore.over(X0 - ex, Z0 - ez, X1 + ex, Z1 + ez) || C.shore.over(X0 + ex, Z0 + ez, X1 - ex, Z1 - ez)) continue; } // half of it would hang over the edge of the wall
         const clear = (!first || q > 0) && (!last || q < m - 1);
         const bike = C.roadBike[r];
+        const red = C.london.red.has(r) || C.kemp.red.has(r); // double red lines
         if (bike === 64) { // a crossing for bicycles: two rows of white squares over the road
           const len = l / m, dx = (X1 - X0) / len, dz = (Z1 - Z0) / len;
           for (let t = 0.3; t < len - 0.3; t += 1) for (const o of [-1.2, 1.2]) strip(X0 + dx * t, Z0 + dz * t, X0 + dx * (t + 0.5), Z0 + dz * (t + 0.5), 0.45, 0.17, WHITE, 1, o, 1);
@@ -558,13 +559,14 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
             const dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), way = one || s < 0 ? 1 : -1, b = e - 0.78;
             if (l / m > 4 && mix(i * 16 + q, 5) === 0) bicycle((X0 + X1) / 2 - dz * s * b, (Z0 + Z1) / 2 + dx * s * b, dx * way, dz * way, 0.135);
           }
+          if (red) for (const q of [0.16, 0.34]) strip(X0, Z0, X1, Z1, 0.09, 0.15, REDLINE, 1, s * (e - q), 1);
           if (walk) pave(i, X0, Z0, X1, Z1, s, e);
         }
         else if (walk) pave(i, X0, Z0, X1, Z1, 1, w / 2), pave(i, X0, Z0, X1, Z1, -1, w / 2);
         // where a way for people on foot crosses a road it stops at the kerb
         const cut = (kind === 7 && Array.from({ length: Math.ceil(l / m / 0.5) }, (_, g, n = Math.ceil(l / m / 0.5)) => [g / n, (g + 1) / n, C.crossed(X0 + ((X1 - X0) * (g + 0.5)) / n, Z0 + ((Z1 - Z0) * (g + 0.5)) / n)])) || [];
         if (cut.some(g => g[2])) { for (const [a, b, gone] of cut) if (!gone) strip(X0 + (X1 - X0) * a, Z0 + (Z1 - Z0) * a, X0 + (X1 - X0) * b, Z0 + (Z1 - Z0) * b, w, lift, color, 1, 0, 2, sort, w / 2); }
-        else strip(X0, Z0, X1, Z1, w, lift, C.london.red.has(r) ? REDLINE : color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 && !(bike & 3) && !C.preston.mid.has(r) ? EDGED : LANES, w / 2);
+        else strip(X0, Z0, X1, Z1, w, lift, red ? REDLINE : color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 && !(bike & 3) && !C.preston.mid.has(r) ? EDGED : LANES, w / 2);
         // drains at the kerb, and iron covers in the road
         if (car && kind < 6 && l / m > 3) {
           const id = mix(i * 16 + q, 12), dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
@@ -575,7 +577,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         if (car && kind < 6 && clear) {
           const mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2, f = 0.22;
           if (w > 6.4 && kind !== 4) strip(mx + (X0 - mx) * f * 2, mz + (Z0 - mz) * f * 2, mx + (X1 - mx) * f * 2, mz + (Z1 - mz) * f * 2, 0.16, 0.16, WHITE, 1, -(C.preston.mid.get(r)?.dash ?? 0), 1);
-          if (kind < 2 && !one && !C.london.red.has(r)) for (const s of [-1, 1]) strip(mx + (X0 - mx) * 0.4, mz + (Z0 - mz) * 0.4, mx + (X1 - mx) * 0.4, mz + (Z1 - mz) * 0.4, 0.1, 0.16, WHITE, 1, (s * w) / 4, 1);
+          if (kind < 2 && !one && !red) for (const s of [-1, 1]) strip(mx + (X0 - mx) * 0.4, mz + (Z0 - mz) * 0.4, mx + (X1 - mx) * 0.4, mz + (Z1 - mz) * 0.4, 0.1, 0.16, WHITE, 1, (s * w) / 4, 1);
         }
       }
       if (C.roadBike[r] > 31) {

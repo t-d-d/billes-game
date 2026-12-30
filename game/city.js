@@ -15,6 +15,8 @@ import { laneBricks } from './lanesground.js';
 import { laneStreet } from './lanesstreet.js';
 import { kempStreet } from './kempstreet.js';
 import { northRoad, walled } from './northroad.js';
+import { lewesRoad } from './lewesroad.js';
+import { lewesNorth, strays } from './lewesnorth.js';
 import { northLaineStreet } from './northlainestreet.js';
 import { paveTown } from './pavedtown.js';
 import { parkEdge } from './parkedge.js';
@@ -259,7 +261,7 @@ export class City {
       const mx = ((x0 + x1) / 2) * u,
         mz = ((z0 + z1) / 2) * u;
       this.buildChunks.add(b, mx, mz, mx, mz);
-      if (!(this.buildLook[b] & 16)) this.wallBins.add(b, x0 * u, z0 * u, x1 * u, z1 * u);
+      if (!(this.buildLook[b] & 16) && !strays(this.buildPts[this.buildAt[b] * 2] * u, this.buildPts[this.buildAt[b] * 2 + 1] * u)) this.wallBins.add(b, x0 * u, z0 * u, x1 * u, z1 * u);
     }
     this.wallBins.done();
     this.buildChunks.done();
@@ -288,6 +290,7 @@ export class City {
     this.kempLeft = kemptown(this);
     this.laineLeft = northLaine(this);
     this.northLeft = northRoad(this);
+    this.lewesLeft = [...lewesRoad(this), ...lewesNorth(this)];
     this.lanesLeft = lanes(this);
     laneBricks(this);
     this.freshLeft = freshfield(this);
