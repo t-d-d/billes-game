@@ -19,6 +19,8 @@ import { northLaineStreet } from './northlainestreet.js';
 import { paveTown } from './pavedtown.js';
 import { parkEdge } from './parkedge.js';
 import { queensRoads } from './queensroads.js';
+import { newEngland } from './newengland.js';
+import { carPark, deckAt } from './carpark.js';
 import { queensEdge } from './queensedge.js';
 import { freshfield } from './freshfield.js';
 import { freshStreet } from './freshfieldstreet.js';
@@ -275,6 +277,8 @@ export class City {
     steine(this);
     facing(this);
     steineFronts(this);
+    carPark(this);
+    this.newLeft = newEngland(this);
     londonRoad(this);
     prestonRoad(this);
     marineParade(this);
@@ -554,6 +558,7 @@ export class City {
   }
   // what a car stands on. from: how high it is, so that it can also be below the pier
   surface(x, z, from = 1e9) {
+    if (this.deck) { const y = deckAt(this, x, z); if (y !== null) return y; }
     if (this.skate && x > 1630 && x < 1710 && z > 0 && z < 50) {
       const y = this.skate.y(x, z);
       if (y !== null) return y;

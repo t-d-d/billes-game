@@ -1,5 +1,6 @@
 // Turns the map into things to look at, one square of 256 m at a time, near the car. The rest of the city is a rough shape far away.
 import { PARK } from './leveldata.js';
+import { drawCarPark } from './carparkdraw.js';
 import * as THREE from 'three';
 import { CHUNK, KERB, PAVED } from './city.js';
 import { col, cols, mix, paint } from './paint.js';
@@ -632,6 +633,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       for (const j of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, z] = q[j]; R.v(x - x0, C.base(x, z) + 0.165, z - z0, 0, 1, 0, yellow ? YELLOW : WHITE, 1, x / 6, z / 6); }
     });
     drawLondon(C, k, x0, z0, S, R);
+    if (k === C.treeChunks.cell(1345, -65)) drawCarPark(C, x0, z0, pens);
     for (const E of [C.edge, C.queensEdge, C.fresh]) drawParkEdge(C, k, x0, z0, pens, R, this.light, E);
     drawSquareEdge(C, k, x0, z0, pens, this.light);
     R.tag = [PAINT, 128, 0, 0];

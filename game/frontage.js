@@ -3,6 +3,7 @@
 // the right as you face it; heights are metres above the pavement. londonroad.js uses them.
 import { col, mix } from './paint.js';
 import { CELL, SINGLE } from './walls.js';
+import { NEWART } from './newart.js';
 import { gaps } from './prestonroad.js';
 import { KEMPART } from './kemptownart.js';
 import { NORTHART } from './northlaineart.js';
@@ -10,6 +11,8 @@ import { NORTHROADART } from './northart.js';
 import { LANEART } from './lanesart.js';
 
 const kept = new Map(), C = h => kept.get(h) ?? (kept.set(h, col(h)), kept.get(h));
+// the pictures a grid of windows can have, each one window wide and one storey high (walls.js)
+const KIND = { pane: CELL.pane, tall: CELL.tall, band: CELL.band, glass: CELL.glass, blank: CELL.blank, lancet: CELL.church, garage: CELL.garage, sash: [1, 3], small: [5, 3], wide: [3, 2], door: [1, 0], metal: [6, 3] };
 export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top, seed, color }) {
   const P = (t, o, y) => [a[0] + d[0] * t + n[0] * o, y, a[1] + d[1] * t + n[1] * o];
   const flat = (t0, t1, y0, y1, o, c, k = 1) => S.quad(P(t1, o, y0), P(t0, o, y0), P(t0, o, y1), P(t1, o, y1), c, k);
@@ -35,6 +38,27 @@ export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top
   };
   (O.slabs || []).forEach(([f0, f1, y0, y1, o, c]) => block(f0 * l, f1 * l, base + y0, base + y1, o, c ? C(c) : color));
   (O.glass || []).forEach(([f0, f1, y0, y1, nx = 1, ny = 1, frame = '#e9e7e0', o = 0.03], i) => { if (o > 0.1) block(f0 * l - 0.12, f1 * l + 0.12, base + y0 - 0.15, base + y1 + 0.15, o - 0.01, C(frame)); glass(f0 * l, f1 * l, base + y0, base + y1, nx, ny, frame, o, i); });
+  // one picture again and again over a piece of a flat side, only two triangles however many windows there are. q: its corners from the lower one on the
+  // right as you face it, m: which way it looks, nx, ny: how many windows across and up
+  const papered = (q, m, nx, ny, kind, c, id) => { W.tag = [...KIND[kind], (seed + id * 37) % 251, SINGLE]; const uv = [[0, 0], [nx, 0], [nx, ny], [0, ny]]; for (const j of [0, 1, 2, 0, 2, 3]) W.v(...q[j], m[0], 0, m[1], c, 1, ...uv[j]); };
+  // [from, to, foot, top, how many across, how many up, picture, colour, how far out]
+  (O.grid || []).forEach(([f0, f1, y0, y1, nx, ny, kind = 'pane', c, o = 0.02], i) => { const t0 = f0 * l, t1 = f1 * l; papered([P(t1, o, base + y0), P(t0, o, base + y0), P(t0, o, base + y1), P(t1, o, base + y1)], n, nx, ny, kind, c ? C(c) : color, i); });
+  // what stands on the roof or in front, with windows on all its sides. f: from and to along the wall, d: from and to behind it, y: foot and top, n: windows
+  // along it, behind it and up. peak: how high its pointed roof is, over: how far the roof stands out
+  (O.tops || []).forEach(({ f, d: [d0, d1], y: [y0, y1], c, k = 'blank', n: [nw, nd, ny] = [1, 1, 1], peak = 0, rc = '#77797a', over = 0, words = [] }, i) => {
+    const t0 = f[0] * l, t1 = f[1] * l, u = C(c), r = C(rc), a = base + y0, b = base + y1, V = [[t1, -d0], [t0, -d0], [t0, -d1], [t1, -d1]], N = [n, [-d[0], -d[1]], [-n[0], -n[1]], d];
+    for (let j = 0; j < 4; j++) { const v = V[j], w = V[(j + 1) % 4]; papered([P(...v, a), P(...w, a), P(...w, b), P(...v, b)], N[j], j % 2 ? nd : nw, ny, k, u, i * 5 + j); }
+    const e = [[t1 + over, -d0 + over], [t0 - over, -d0 + over], [t0 - over, -d1 - over], [t1 + over, -d1 - over]], h = over ? 0.3 : 0, at = (v, y) => P(v[0], v[1], y);
+    if (over) { for (let j = 0; j < 4; j++) { const v = e[j], w = e[(j + 1) % 4]; S.quad(at(v, b), at(w, b), at(w, b + h), at(v, b + h), r, 0.9); } S.quad(at(e[1], b), at(e[0], b), at(e[3], b), at(e[2], b), r, 0.6); }
+    if (!peak) S.quad(...e.map(v => at(v, b + h)), r);
+    else {
+      const x = t1 - t0 + over * 2, z = d1 - d0 + over * 2, long = x > z, s = Math.min(x, z) / 2, m = long ? [(d0 + d1) / -2, (d0 + d1) / -2] : [-d0 + over - s, -d1 - over + s], g = long ? [t1 + over - s, t0 - over + s] : [(t0 + t1) / 2, (t0 + t1) / 2], R = [P(g[0], m[0], b + h + peak), P(g[1], m[1], b + h + peak)], E = e.map(v => at(v, b + h));
+      if (long) S.quad(E[0], E[1], R[1], R[0], r), S.tri(E[1], E[2], R[1], r, 0.92), S.quad(E[2], E[3], R[0], R[1], r), S.tri(E[3], E[0], R[0], r, 0.92);
+      else S.tri(E[0], E[1], R[0], r), S.quad(E[1], E[2], R[1], R[0], r, 0.92), S.tri(E[2], E[3], R[1], r), S.quad(E[3], E[0], R[0], R[1], r, 0.92);
+    }
+    // letters on a side: which one (0 the front, then round to the left as you face it), how far along from its right, how high, how big, colour
+    for (const [s, j, g, y, big, ink] of words) { const v = V[j], w = V[(j + 1) % 4], m = N[j], q = P(v[0] + (w[0] - v[0]) * g, v[1] + (w[1] - v[1]) * g, base + y); letters.write(T, s, [q[0] + m[0] * 0.12, q[1], q[2] + m[1] * 0.12], [m[1], -m[0]], m, big, 60, C(ink)); }
+  });
   // a box anywhere in front of the wall or in its roof: along, how far out, how high
   const box = (t0, t1, o0, o1, y0, y1, c, k = 1) => {
     flat(t0, t1, y0, y1, o1, c, k), flat(t1, t0, y0, y1, o0, c, k * 0.9), S.quad(P(t1, o0, y0), P(t1, o1, y0), P(t1, o1, y1), P(t1, o0, y1), c, k * 0.86), S.quad(P(t0, o1, y0), P(t0, o0, y0), P(t0, o0, y1), P(t0, o1, y1), c, k * 0.86);
@@ -140,14 +164,14 @@ export function extras({ W, S, F, T, letters, rail }, { O, a, d, n, l, base, top
     }
   }
   for (const [s, f, y, big, ink, room = 0.96, o = 0.05] of O.text || []) letters.write(T, s, P(f * l, o, base + y), [-d[0], -d[1]], n, big, room * l, C(ink));
-  for (const [what, ...more] of O.art || []) ART[what]?.({ P, S, flat, shape, line, block, l, base, top, seed }, ...more);
+  for (const [what, ...more] of O.art || []) ART[what]?.({ P, S, W, d, n, flat, shape, line, block, l, base, top, seed }, ...more);
 }
 
 const dot = (p, x, y, r, o, c, n = 6) => p.shape(Array.from({ length: n }, (_, i) => [x + Math.cos((i * 6.2832) / n) * r, y + Math.sin((i * 6.2832) / n) * r]), o, C(c));
 // The real walls have paintings by local artists. These are not copies of them: only our own simple pictures in the same colours
 const ART = {
   ...KEMPART,
-  ...NORTHART, ...NORTHROADART,
+  ...NORTHART, ...NORTHROADART, ...NEWART,
   ...LANEART,
   // squares cut in two, each half another colour
   cubes(p, y0, y1, f0 = 0, f1 = 1) {

@@ -10,7 +10,7 @@ const N = 256;
 export const STYLE = { regency: 0, terrace: 1, brick: 2, suburb: 3, flats: 4, back: 5, works: 6, pavilion: 7 };
 // what a wall is, besides houses: a number for the shader
 export const PLAIN = 0, SHOP = 1, SINGLE = 2, PAINTED = 3; // PAINTED: the same as SINGLE, and never taken for brick. SINGLE: one picture all over, column in the first number, row in the second
-export const CELL = { shop: [0, 5], bow: [0, 6], bay: [2, 6], suburbBay: [4, 6], tallBay: [6, 6], blank: [0, 7], hut: [1, 7], church: [2, 7], garage: [3, 7], brickwork: [4, 7], tiles: [5, 7], glass: [6, 7], arches: [7, 7] };
+export const CELL = { shop: [0, 5], bow: [0, 6], bay: [2, 6], suburbBay: [4, 6], pane: [5, 6], tall: [6, 6], band: [7, 6], blank: [0, 7], hut: [1, 7], church: [2, 7], garage: [3, 7], brickwork: [4, 7], tiles: [5, 7], glass: [6, 7], arches: [7, 7] };
 
 function sheets() {
   const pair = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = N * 8; return c.getContext('2d', { willReadFrequently: true }); }), [A, B] = pair;
@@ -158,6 +158,10 @@ function sheets() {
   cell(2, 6, t => (t.stucco(), t.box('#e9e4d9', 14, 36, 228, 12), t.shade(14, 48, 228, 5), t.sash(38, 62, 180, 130, { bars: 0 }), t.box('rgba(255,255,255,.25)', 0, 212, N, 44, null), t.shade(0, 208, N, 4)));
   cell(3, 6, t => (t.bricks(), t.box('#e2d9c6', 14, 36, 228, 16), t.shade(14, 52, 228, 5), t.sash(38, 66, 180, 126, { bars: 0 })));
   cell(4, 6, t => { t.stucco(); t.box('#f2f1ec', 10, 54, 236, 136); for (let i = 0; i < 3; i++) t.glass(20 + i * 74, 62, 66, 34), t.glass(20 + i * 74, 102, 66, 80); for (let y = 196; y < N; y += 15) for (let x = (y & 1) * 10; x < N; x += 20) t.box('#7b4332', x, y, 18, 13), t.shade(x, y + 11, 18, 3, 0.4); });
+  // newer buildings, one window to a square: a dark one with a narrow light beside it, one down to the floor, and glass from side to side over a coloured strip
+  cell(5, 6, t => (t.stucco(), t.shade(66, 54, 124, 6), t.box('#3d4246', 70, 58, 116, 138), t.glass(77, 65, 66, 124), t.glass(149, 65, 30, 124), t.box('#c9c5bb', 64, 196, 128, 6), t.shade(64, 202, 128, 5)));
+  cell(6, 6, t => (t.stucco(), t.shade(50, 14, 156, 6), t.box('#3d4246', 54, 18, 148, 230), t.glass(61, 25, 64, 216), t.glass(131, 25, 64, 216), t.box('#3d4246', 61, 176, 134, 5)));
+  cell(7, 6, t => { t.box('#ffffff', 0, 0, N, N, 255), t.shade(0, 0, N, 3, 0.3), t.glass(0, 12, N, 152); for (const x of [0, 126]) t.box('#b9bdbb', x, 0, 6, N), t.shade(x + 6, 0, 3, N, 0.35); t.box('#b9bdbb', 0, 6, N, 7), t.box('#b9bdbb', 0, 160, N, 7), t.box('#8f9592', 0, 62, N, 4); });
   // row 7: the rest
   cell(0, 7, t => t.stucco());
   cell(1, 7, t => { for (let y = 0; y < N; y += 20) t.shade(0, y, N, 3, 0.2); t.box('#f3efe4', 40, 30, 176, 226); t.box('#ffffff', 50, 42, 75, 214, 0); t.box('#ffffff', 131, 42, 75, 214, 0); for (let x = 50; x < 206; x += 15) t.shade(x, 42, 2, 214, 0.18); });

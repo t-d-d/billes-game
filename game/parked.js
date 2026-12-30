@@ -1,6 +1,7 @@
 // Parked cars along the side streets, half on the kerb. The same street always has the same ones, and they are only
 // worked out for the squares near the player. Numbers only, no drawing.
 import { CHUNK, mix } from './city.js';
+import { keepClear } from './carpark.js';
 
 const PITCH = 5.9; // metres from one to the next
 export class Parked {
@@ -40,7 +41,7 @@ export class Parked {
         const id = i * 64 + q * 2 + (s > 0 ? 1 : 0);
         if (mix(id, 100) >= full || (!both && s !== this.side(r))) continue;
         const t = 0.5 + PITCH * (q + 0.5) + (l2 - 1 - n * PITCH) / 2 + (mix(id + 5, 100) - 50) / 160, o = w / 2 + 0.1 + (mix(id + 9, 10) - 5) / 60, x = ax + dx * t + dz * o * s, z = az + dz * t - dx * o * s;
-        if (B.cell(x, z) !== k || !this.free(x, z) || C.fresh?.lined(x, z)) continue;
+        if (B.cell(x, z) !== k || !this.free(x, z) || C.fresh?.lined(x, z) || (C.deck && keepClear(x, z))) continue;
         const on = C.road(x, z);
         if (!on || on.road !== r || C.indoors(x + dz * s, z - dx * s)) continue;
         if (C.posts.length && (C.postBins.get(C.roadBins.cell(x, z)) || []).some(p => Math.hypot(C.posts[p][0] - x, C.posts[p][1] - z) < 2.1)) continue;

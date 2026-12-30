@@ -160,7 +160,7 @@ export function house({ W, S, F, T, letters, light }, { b, p, side, lo, hi, look
     }
     if (l > 3 && look !== 'pavilion' && look !== 'church') {
       // what a wall gathers: a pipe down from the gutter, the gutter, a dish, an alarm
-      const at = mix(b * 3 + i, 2) ? 0.16 : l - 0.16, c = PIPE[mix(b * 5, 4)], flat = look === 'regency' || look === 'flats' || look === 'crescent' || look === 'metropole';
+      const at = mix(b * 3 + i, 2) ? 0.16 : l - 0.16, c = PIPE[mix(b * 5, 4)], flat = own?.tidy || look === 'regency' || look === 'flats' || look === 'crescent' || look === 'metropole';
       if (faces || mix(b + i, 2)) {
         pipe(S, a[0] + d[0] * at, a[1] + d[1] * at, d, n, base, top - (flat ? 0.7 : 0.1), 0.045, c);
         if (!faces && mix(b, 2)) pipe(S, a[0] + d[0] * (at < 1 ? at + 0.5 : at - 0.5), a[1] + d[1] * (at < 1 ? at + 0.5 : at - 0.5), d, n, base, base + high * 1.4, 0.055, c);
