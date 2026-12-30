@@ -15,6 +15,7 @@ import { laneBricks } from './lanesground.js';
 import { laneStreet } from './lanesstreet.js';
 import { kempStreet } from './kempstreet.js';
 import { northRoad, walled } from './northroad.js';
+import { lewesRoad } from './lewesroad.js';
 import { northLaineStreet } from './northlainestreet.js';
 import { paveTown } from './pavedtown.js';
 import { parkEdge } from './parkedge.js';
@@ -284,6 +285,7 @@ export class City {
     this.kempLeft = kemptown(this);
     this.laineLeft = northLaine(this);
     this.northLeft = northRoad(this);
+    this.lewesLeft = lewesRoad(this);
     this.lanesLeft = lanes(this);
     laneBricks(this);
     this.freshLeft = freshfield(this);

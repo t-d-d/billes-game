@@ -360,21 +360,23 @@ function level(C, c, pts, main, base) {
   for (const [i, w] of Object.entries(c.walls || {})) { const [D, E] = [pts[i], pts[(+i + 1) % pts.length]]; if (!w.shops && lower(C, w, D, E, base)) continue; uphill(C, w, D, E, base, Math.max(0, Math.min(middle(C, D, E, base), c.high - 0.2 - highest(w)))); }
 }
 const SHEDS = [[1085.2, 368.6], [1096.8, 332.2], [1084.4, 283.2], [1089.8, 274.6], [1089.6, 267.6], [1068, 276.4]];
-// finds them on the map and gives each its height, its kind and its names. What is not found comes back (see kemptown.js)
-export function northRoad(C) {
-  const u = 1 / C.unit, left = [...NORTH];
+// the same for any list of fronts written like the one above (lewesroad.js has another). SW: the number they get. The rest of a front may be a
+// function of how long the front is on the map
+export function place(C, list, SW, [X0, X1, Z0, Z1]) {
+  const u = 1 / C.unit, left = [...list];
   for (let b = 0; b < C.buildLen.length; b++) {
     const s = C.buildAt[b], n = C.buildAt[b + 1] - s, x0 = C.buildPts[s * 2] * u, z0 = C.buildPts[s * 2 + 1] * u;
-    if (x0 < 900 || x0 > 1560 || z0 < 60 || z0 > 900 || C.byHand.has(b) || C.own.has(b)) continue;
+    if (x0 < X0 || x0 > X1 || z0 < Z0 || z0 > Z1 || C.byHand.has(b) || C.own.has(b)) continue;
     const p = Array.from({ length: n }, (_, k) => [C.buildPts[(s + k) * 2] * u, C.buildPts[(s + k) * 2 + 1] * u]), x = p.reduce((m, v) => m + v[0] / n, 0), z = p.reduce((m, v) => m + v[1] / n, 0), i = left.findIndex(f => Math.hypot(x - f[0], z - f[1]) < 0.4);
     if (i < 0) continue;
-    const f = left.splice(i, 1)[0], { side, split, solid, ...more } = f[7] ?? {}, way = (f[2] * Math.PI) / 180, d = [Math.sin(way), -Math.cos(way)], looks = k => turn(p[k], p[(k + 1) % n], way), wall = k => dist(p[k], p[(k + 1) % n]);
+    const f = left.splice(i, 1)[0], way = (f[2] * Math.PI) / 180, d = [Math.sin(way), -Math.cos(way)], looks = k => turn(p[k], p[(k + 1) % n], way), wall = k => dist(p[k], p[(k + 1) % n]);
     let keep = straight(p, way), main = 0;
     const [a, q] = [p[keep[0]], p[keep[1]]], line = (a[0] * d[0] + a[1] * d[1] + q[0] * d[0] + q[1] * d[1]) / 2, yard = dist(a, q) < 3 || p.some((v, k) => !keep.includes(k) && v[0] * d[0] + v[1] * d[1] < line - 2.2);
     if (yard) (keep = p.map((_, k) => k)), (main = keep.reduce((m, k) => (looks(k) > 0.8 && wall(k) > (m < 0 ? 0 : wall(m)) ? k : m), -1)), main < 0 && (main = keep.reduce((m, k) => (looks(k) * wall(k) > looks(m) * wall(m) ? k : m), 0));
     const pts = keep.map(k => p[k]), N = keep.length, A = pts[main], B = pts[(main + 1) % N], long = dist(A, B), sides = keep.map((k, j) => (j === main || (yard && looks(k) > 0.8) ? 1 : C.wallSide[s + k])), party = [];
+    const { side, split, solid, ...more } = (typeof f[7] === 'function' ? f[7](long) : f[7]) ?? {};
     sides.forEach((v, j) => { if (v === 2) party.push(j), (sides[j] = 0); });
-    const o = { ...kempFront([...f.slice(0, 7), more], long), swept: SWEPT, main, keep, sides, party };
+    const o = { ...kempFront([...f.slice(0, 7), more], long), swept: SW, main, keep, sides, party };
     sideOn(o, pts, main, side, f[3], f[4], f[5]);
     const base = Math.min(C.ground0(...A), C.ground0(...B)) - 0.05;
     if (!split) level(C, o, pts, main, base);
@@ -385,7 +387,7 @@ export function northRoad(C) {
       const e = [(B[0] - A[0]) / long, (B[1] - A[1]) / long], m = [e[1], -e[0]], deep = Math.max(...pts.map(v => (A[0] - v[0]) * m[0] + (A[1] - v[1]) * m[1]));
       o.parts = split.map(([f0, f1, high, floors, color, units, w = {}]) => {
         const { side: more2, at, open = [1, 1, 1, 1], deep: far = deep, ...rest } = w, P = (t, b) => [A[0] + e[0] * t * long - m[0] * b, A[1] + e[1] * t * long - m[1] * b], p = at ?? [P(f0, 0), P(f1, 0), P(f1, far), P(f0, far)];
-        const c = { ...kempFront([0, 0, f[2], high, floors, color, units, rest], dist(p[0], p[1])), swept: SWEPT, main: 0, p, side: at ? open.slice() : [1, f1 > 0.99 ? sides[(main + 1) % N] : 0, 0, f0 < 0.01 ? sides[(main + N - 1) % N] : 0], party: [], keep: null };
+        const c = { ...kempFront([0, 0, f[2], high, floors, color, units, rest], dist(p[0], p[1])), swept: SW, main: 0, p, side: at ? open.slice() : [1, f1 > 0.99 ? sides[(main + 1) % N] : 0, 0, f0 < 0.01 ? sides[(main + N - 1) % N] : 0], party: [], keep: null };
         c.sides = c.side, sideOn(c, p, 0, more2, high, floors, color), level(C, c, p, 0, base);
         if (!c.shops) c.store = 0;
         shops.push(...(c.shops || []), ...Object.values(c.walls || {}).flatMap(w => w.shops || [])), text.push(...(c.text || []));
@@ -402,6 +404,19 @@ export function northRoad(C) {
     C.signsOn.delete(b), (C.wallSide[s + keep[main]] = 1);
     for (const t of [...shops.map(v => v.name), ...text.map(v => v[0])]) if (t) C.signs.push([b, keep[main], 50, 1, t]);
   }
+  // the wall between two houses is not drawn on the map. Beside these fronts it has to be, because next door is lower or further back
+  const cell = (x, z) => Math.round(x / 16) * 4096 + Math.round(z / 16), by = new Set();
+  for (const [b, o] of C.own) if (o.swept === SW) for (const v of [-1, 0, 1]) for (const h of [-1, 0, 1]) by.add(cell(C.buildPts[C.buildAt[b] * 2] * u + v * 16, C.buildPts[C.buildAt[b] * 2 + 1] * u + h * 16));
+  for (let b = 0; b < C.buildLen.length; b++) {
+    const s = C.buildAt[b];
+    if (C.own.has(b) || C.byHand.has(b) || !by.has(cell(C.buildPts[s * 2] * u, C.buildPts[s * 2 + 1] * u))) continue;
+    for (let k = s; k < s + C.buildLen[b]; k++) if (C.wallSide[k] === 2) C.wallSide[k] = 0;
+  }
+  return left;
+}
+// finds them on the map and gives each its height, its kind and its names. What is not found comes back (see kemptown.js)
+export function northRoad(C) {
+  const u = 1 / C.unit, left = place(C, NORTH, SWEPT, [900, 1560, 60, 900]);
   // a fence on the map that is not there in real life: it hid the front of the sorting office
   for (let l = 0, i = 0; l < C.lineLen.length; i += C.lineLen[l++]) if (Math.hypot(C.linePts[i * 2] * u - 1138.2, C.linePts[i * 2 + 1] * u - 558.6) < 0.5) C.goneLines.add(l);
   // ground the map does not know is drawn as grass. Beside these streets it is paved
@@ -414,13 +429,5 @@ export function northRoad(C) {
   }
   // six bus shelters that the map has as small buildings. The glass ones beside them are the real ones
   for (let b = 0; b < C.buildLen.length; b++) if (SHEDS.some(q => Math.hypot(C.buildPts[C.buildAt[b] * 2] * u - q[0], C.buildPts[C.buildAt[b] * 2 + 1] * u - q[1]) < 0.3)) C.byHand.add(b), (C.buildLook[b] |= 16);
-  // the wall between two houses is not drawn on the map. Beside these fronts it has to be, because next door is lower or further back
-  const cell = (x, z) => Math.round(x / 16) * 4096 + Math.round(z / 16), by = new Set();
-  for (const [b, o] of C.own) if (o.swept === SWEPT) for (const v of [-1, 0, 1]) for (const h of [-1, 0, 1]) by.add(cell(C.buildPts[C.buildAt[b] * 2] * u + v * 16, C.buildPts[C.buildAt[b] * 2 + 1] * u + h * 16));
-  for (let b = 0; b < C.buildLen.length; b++) {
-    const s = C.buildAt[b];
-    if (C.own.has(b) || C.byHand.has(b) || !by.has(cell(C.buildPts[s * 2] * u, C.buildPts[s * 2 + 1] * u))) continue;
-    for (let k = s; k < s + C.buildLen[b]; k++) if (C.wallSide[k] === 2) C.wallSide[k] = 0;
-  }
   return left;
 }
