@@ -194,7 +194,8 @@ export class Bypass {
   }
   // Trees and bushes stand close on both sides for most of the way. Told as x, z and kind, for the list of the map
   green() {
-    const C = this.city, u = 1 / C.unit, P = C.roadPts, o = [], roads = new Map(), put = (k, v) => { const l = roads.get(k); l ? l.push(v) : roads.set(k, [v]); };
+    const C = this.city, u = 1 / C.unit, P = C.roadPts, o = [], roads = new Map(), near = new Set(), put = (k, v) => { if (!near.has(k)) return; const l = roads.get(k); l ? l.push(v) : roads.set(k, [v]); };
+    for (const r of [...this.main, ...this.slips]) for (let i = C.roadAt[r]; i + 1 < C.roadAt[r + 1]; i++) { const q = [0, 1, 2, 3].map(k => P[i * 2 + k] * u), n = Math.ceil(Math.hypot(q[2] - q[0], q[3] - q[1]) / 30) || 1; for (let j = 0; j <= n; j++) { const a = Math.floor((q[0] + ((q[2] - q[0]) * j) / n) / 64), b = Math.floor((q[1] + ((q[3] - q[1]) * j) / n) / 64); for (let e = -1; e < 2; e++) for (let f = -1; f < 2; f++) near.add((a + e) * 4096 + b + f); } } // only what is near the bypass, to save memory
     for (let r = 0; r < C.roadLen.length; r++) { const w = C.roadWide[r] / 20; for (let i = C.roadAt[r]; i + 1 < C.roadAt[r + 1]; i++) { const q = [0, 1, 2, 3].map(k => P[i * 2 + k] * u); if (q[1] > -1500 && q[3] > -1500) continue; for (let a = Math.floor((Math.min(q[0], q[2]) - 9) / 64); a <= (Math.max(q[0], q[2]) + 9) / 64; a++) for (let b = Math.floor((Math.min(q[1], q[3]) - 9) / 64); b <= (Math.max(q[1], q[3]) + 9) / 64; b++) put(a * 4096 + b, [...q, w, r]); } }
     const clear = (x, z) => { let e = 99; for (const [a, b, c, d, w, r] of roads.get(Math.floor(x / 64) * 4096 + Math.floor(z / 64)) || []) { const X = c - a, Z = d - b, t = clamp(((x - a) * X + (z - b) * Z) / (X * X + Z * Z || 1)); e = Math.min(e, Math.hypot(x - a - X * t, z - b - Z * t) - w - (this.main.has(r) ? 1.6 : 0)); } return e; };
     this.clear = clear;

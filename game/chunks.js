@@ -338,7 +338,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const even = !C.rail.rough(no), by = even ? 4 : 1;
       for (let b = 0; b < 5; b += by) for (let a = 0; a < 5; a += by) {
         const px = X + a * 2, pz = Z + b * 2, q = b * 5 + a, nx = (y(px - 1, pz) - y(px + 1, pz)) / 2, nz = (y(px, pz - 1) - y(px, pz + 1)) / 2, l = Math.hypot(nx, 1, nz), kind = C.cover[Math.min(C.nz - 1, gj + j + (b > 2)) * C.nx + Math.min(C.nx - 1, gi + i + (a > 2))], steep = l > 1.75;
-        G.v(px, high[q], pz, nx / l, 1 / l, nz / l, sorts[q] || C.rail.under(px + x0, pz + z0) ? GRAVEL : steep ? CUT : l > 1.08 && no <= C.rail.own ? BANK : turf(C, kind, px + x0, pz + z0), 0.96, px / 8, pz / 8);
+        G.v(px, high[q], pz, nx / l, 1 / l, nz / l, sorts[q] || C.rail.under(px + x0, pz + z0) ? GRAVEL : steep ? (no > C.rail.own ? BANK : CUT) : l > 1.08 && no <= C.rail.own ? BANK : turf(C, kind, px + x0, pz + z0), 0.96, px / 8, pz / 8);
       }
       const w = 4 / by;
       for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) { const q = at + b * (w + 1) + a; if (!even) { const h = b * 5 + a, v = [high[h], high[h + 1], high[h + 5], high[h + 6]]; if (Math.max(...v) - Math.min(...v) > 1 && (C.rail.hole(X + a * 2 + 1 + x0, Z + b * 2 + 1 + z0) || C.bypass?.hole(X + a * 2 + 1 + x0, Z + b * 2 + 1 + z0))) continue; } ix.push(q, q + w + 1, q + 1, q + 1, q + w + 1, q + w + 2); }
