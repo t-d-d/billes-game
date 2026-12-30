@@ -584,6 +584,8 @@ function frame(now) {
   const step = 150 / sun.shadow.mapSize.x, ahead = on ? 38 : 0;
   spotAt.set(car.x + Math.sin(eye.h) * ahead, car.y, car.z - Math.cos(eye.h) * ahead);
   const a = Math.round(spotAt.dot(right) / step) * step, b = Math.round(spotAt.dot(upward) / step) * step, c = spotAt.dot(SUN);
+  // no sun in the tunnel of the bypass
+  sun.intensity = damp(sun.intensity, city.bypass?.inside(car.x, car.z, car.y) ? 0.5 : 3.7, 5, dt);
   sun.target.position.set(0, 0, 0).addScaledVector(right, a).addScaledVector(upward, b).addScaledVector(SUN, c);
   sun.position.copy(sun.target.position).addScaledVector(SUN, 220);
   if (now > miniAt) {

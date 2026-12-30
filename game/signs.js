@@ -39,10 +39,13 @@ export class Letters {
     // letters are easier to read than their light would make them, on the shady side of a street
     this.material.onBeforeCompile = s => (s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * .22;\n#include <opaque_fragment>'));
   }
+  // how wide a text is in such a face, with capitals as high as big
+  wide(text, big, sort) { return ([...text].reduce((s, c) => s + (this.at[sort].get(c)?.[2] || 0), 0) * big) / 34; }
   // text in the middle of a wall: m the middle of it, d along the wall as it is read, n out of the wall, big the height of a
   // capital, room how wide it may be
-  write(pen, text, m, d, n, big, room, color) {
-    const id = hash(text), face = this.at[id % FACES.length], k = big / 34, all = [...text].reduce((s, c) => s + (face.get(c)?.[2] || 0), 0) * k;
+  // sort: which of the four faces, or one that goes with the name
+  write(pen, text, m, d, n, big, room, color, sort) {
+    const id = hash(text), face = this.at[sort ?? id % FACES.length], k = big / 34, all = [...text].reduce((s, c) => s + (face.get(c)?.[2] || 0), 0) * k;
     let sx = Math.min(1, room / all), sy = 1;
     if (sx < 0.62) (sy = sx / 0.62); // squeezed a little, then smaller
     let x = (-all * sx) / 2;

@@ -1,5 +1,6 @@
 // Other cars. They keep left, follow the real roads, turn at junctions and slow down behind each other. Numbers only, no drawing.
 import { clamp } from './tilt.js';
+import { FAST } from './bypass.js';
 import { inBay } from './cornerdata.js';
 
 export const SORTS = [
@@ -53,7 +54,7 @@ export class Traffic {
     const [ax, az] = this.pt(c.i), [bx, bz] = this.pt(c.i + c.way), len = Math.hypot(bx - ax, bz - az) || 0.01;
     const r = this.city.roadOf[c.i], w = this.city.roadWide[r] / 10, kind = this.city.roadKind[r] & 31, one = this.city.roadKind[r] & 32;
     const lanes = this.city.preston?.mid.get(r)?.lanes ?? this.lanes(kind, w, one, this.lined(r, w, c.way));
-    return { ax, az, bx, bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, lanes, off: lanes[c.lane] ?? lanes[0], kerb: 0, one, m: 0, limit: (kind < 2 ? 15.5 : kind < 4 ? 13 : 9) * c.mood };
+    return { ax, az, bx, bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, lanes, off: lanes[c.lane] ?? lanes[0], kerb: 0, one, m: 0, limit: (this.city.bypass?.main.has(r) ? FAST : kind < 2 ? 15.5 : kind < 4 ? 13 : 9) * c.mood };
   }
   // how far left of the middle: by the kerb, and on wide roads by the middle too
   lanes(kind, w, one, lined = true) {
@@ -175,7 +176,18 @@ export class Traffic {
     c.x = x - c.dx * L * 0.5;
     c.z = z - c.dz * L * 0.5;
     c.h = Math.atan2(c.dx, -c.dz);
+    this.rank(c);
   }
+  // Where one road lies over another it matters how high a car is: tier is true there, and c.y is kept up to date
+  rank(c) {
+    const B = this.city.bypass;
+    if (!B?.near(c.x, c.z)) return void (c.tier = false);
+    const y = c.tier ? c.y : B.level(c.bus ? this.city.road(c.x, c.z)?.road : this.city.roadOf[c.i], c.x, c.z);
+    c.y = this.city.surface(c.x, c.z, (y ?? this.city.floor(c.x, c.z)) + 1.5);
+    c.tier = true;
+  }
+  // is q above or below c, on another road?
+  apart(c, q) { return c.tier && Math.abs((q.y ?? c.y) - c.y) > 3; }
   // a bus on one of the real routes that come by here
   spawnBus(px, pz, near = NEAR, h = null) {
     const a = h !== null && this.random() < 0.65 ? h - Math.PI / 2 + (this.random() - 0.5) * 1.1 : this.random() * 6.283, d = near + this.random() * (FAR - 40 - near), here = this.by.get(this.square(px + Math.cos(a) * d, pz + Math.sin(a) * d));
@@ -232,7 +244,7 @@ export class Traffic {
         const [ax, az] = this.pt(i), [bx, bz] = this.pt(i + way), l = Math.hypot(bx - ax, bz - az) || 1, cos = ((bx - ax) * c.g.dx + (bz - az) * c.g.dz) / l;
         if (cos < -0.5 || ((bx - ax) * back.x + (bz - az) * back.z) / l < -0.45) continue; // no turning back, in one corner or in two
         // seldom into a dead end, and not round and round the same block
-        const far = way > 0 ? A[q + 1] - 1 : A[q], w = (cos + 0.6) ** 3 * WEIGHT[this.city.roadKind[q] & 31] * ((this.meet.get(P[far * 2] * 65536 + P[far * 2 + 1]) || []).length < 2 ? 0.003 : 1) * (c.been?.includes(q) ? 0.04 : 1);
+        const far = way > 0 ? A[q + 1] - 1 : A[q], w = (cos + 0.6) ** 3 * WEIGHT[this.city.roadKind[q] & 31] * (this.city.bypass?.main.has(q) ? 4 : 1) * ((this.meet.get(P[far * 2] * 65536 + P[far * 2 + 1]) || []).length < 2 ? 0.003 : 1) * (c.been?.includes(q) ? 0.04 : 1);
         opts.push([i, way, w]);
         sum += w;
       }
@@ -266,12 +278,13 @@ export class Traffic {
         if (c.loose > 12 && far > 90) c.dead = true;
       } else {
         // slows for whatever is in front, in its own lane
-        let room = 60, ease = 99;
+        const sight = c.v > 17 ? 125 : 60;
+        let room = sight, ease = 99;
         const look = (x, z, l) => {
           const dx = x - c.x, dz = z - c.z, a = dx * c.dx + dz * c.dz, b = Math.abs(dx * c.dz - dz * c.dx);
-          if (a > 0 && a < 60 && b < 1.9) room = Math.min(room, a - (l + size.long) / 2);
+          if (a > 0 && a < sight && b < 1.9) room = Math.min(room, a - (l + size.long) / 2);
         };
-        for (const q of this.cars) if (q !== c && Math.abs(q.x - c.x) < 60 && Math.abs(q.z - c.z) < 60) {
+        for (const q of this.cars) if (q !== c && Math.abs(q.x - c.x) < sight && Math.abs(q.z - c.z) < sight && !this.apart(c, q)) {
           const along = q.dx * c.dx + q.dz * c.dz;
           // when two wait for each other, the one that was there first goes
           if (q.loose || (along > -0.3 && !(c.push > 0 && along < 0.8 && c.n < q.n))) look(q.x, q.z, SORTS[q.sort].long);
@@ -287,7 +300,7 @@ export class Traffic {
           }
         }
         for (const p of people) if (p.onRoad && Math.abs(p.x - c.x) < 40 && Math.abs(p.z - c.z) < 40) look(p.x, p.z, 1);
-        if (me.vx * c.dx + me.vz * c.dz > -3) look(me.x, me.z, 4.6);
+        if (me.vx * c.dx + me.vz * c.dz > -3 && !this.apart(c, me)) look(me.x, me.z, 4.6);
         if (this.city.rail) room = Math.min(room, this.city.rail.hold(c.x + (c.dx * size.long) / 2, c.z + (c.dz * size.long) / 2, c.dx, c.dz) + 2.5);
         if ((c.tick -= dt) <= 0) (c.tick = 0.1), this.extend(c), this.plan(c);
         let pull = 0, swing = 0.16, side = c.signal;
@@ -309,7 +322,7 @@ export class Traffic {
         // where the road ends it stops, and is gone when nobody is near
         if (c.end) { room = Math.min(room, Math.max(0, c.end - c.s - 1) * 0.6 + 3); if (c.end - c.s < 2.5 && (far > 160 || (far > 60 && (c.x - me.x) * mx + (c.z - me.z) * mz < 0))) { c.dead = true; continue; } }
         c.side = side;
-        const v = Math.min(c.limit, c.safe, ease, Math.max(0, (room - 3) * 0.7)), dv = clamp(v - c.v, -9 * dt, 2.5 * dt);
+        const v = Math.min(c.limit, c.safe, ease, Math.max(0, (room - 3) * 0.7), sight > 60 ? Math.sqrt(13 * Math.max(0, room - 5)) + 3 : 99), dv = clamp(v - c.v, -9 * dt, 2.5 * dt);
         c.brake = dv < -1.5 * dt || c.v < 0.2 ? 1 : 0;
         c.v = Math.max(0, c.v + dv);
         c.wait = c.v < 0.4 && !c.stands && !c.done && !this.city.rail?.gates.some(g => g.shut && Math.hypot(g.x - c.x, g.z - c.z) < 90) ? c.wait + dt : 0;

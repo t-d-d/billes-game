@@ -19,7 +19,6 @@ RAIL, PLATFORM = 37.05, .95                    # the rails in Brighton station; 
 OVER, UNDER = 5.6, 4.9                         # rail above a road that goes under it, and below one that goes over it
 BED, DEEP, GAP = 3., .45, 2.7                  # half the bed of one track; how far the ground is under the rails; the pavement beside a road
 BANK, CUT = .62, 1.                            # how steep the sides are
-MAP = shapely.box(-5112, -3832, 5112, 3832)
 CAR = {'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street'}
 local = lambda g: shapely.transform(g, lambda p: np.c_[(p[:, 0] - LON) * MX, (LAT - p[:, 1]) * MZ])
 shapes = lambda t: local(shapely.from_wkb(t['geometry'].to_numpy(zero_copy_only=False)))
@@ -34,6 +33,7 @@ n = 4 + int.from_bytes(b[:4], 'little')
 head = json.loads(b[4:n])
 A = {k: np.frombuffer(b, t if t[-1] == '1' else '<' + t, c, n + o) for k, t, o, c in head['arrays']}
 X0, Z0, NX, NZ, U = (head[k] for k in ('x0', 'z0', 'nx', 'nz', 'unit'))
+MAP = shapely.box(X0 + 8, Z0 + 8, X0 + NX * 8 - 16, Z0 + NZ * 8 - 16)
 high = A['ground'].reshape(NZ, NX).astype(int).cumsum(1) / 10
 
 
@@ -141,8 +141,8 @@ def rule(lo, hi, *terms): rules.append((lo, hi, terms))
 def about(v, x, c): a, b = var(c, 0), var(c, 0); rule(x, x, (v, 1), (a, 1), (b, -1))
 
 
-NAMES = ('London Road', 'Moulsecoomb', 'Preston Park', 'Hove', 'Aldrington', 'Portslade', 'Fishersgate', 'Falmer')
-STATIONS = [((1500, -655), 90), ((2667, -1728), 70), ((125, -1670), 120), ((-960, -468), 130), ((-1740, -596), 60), ((-3310, -540), 90), ((-4394, -365), 50), ((4894, -3436), 90)]
+NAMES = ('London Road', 'Moulsecoomb', 'Preston Park', 'Hove', 'Aldrington', 'Portslade', 'Fishersgate', 'Falmer', 'Southwick')
+STATIONS = [((1500, -655), 90), ((2667, -1728), 70), ((125, -1670), 120), ((-960, -468), 130), ((-1740, -596), 60), ((-3310, -540), 90), ((-4394, -365), 50), ((4894, -3436), 90), ((-5647, -161), 90)]
 nodes = {}
 for k, l in line.items():
     n = int(l.length // 10)
@@ -455,7 +455,7 @@ stops = {}
 for k, p in routes.items():
     l, stops[k] = shapely.LineString(p[:, [0, 2]]), []
     for c, n in zip([s[0] for s in STATIONS], NAMES):
-        on = [l.project(shapely.Point(x)) for g, main, _ in platforms if not main and g.distance(l) < 2.6 and g.distance(shapely.Point(c)) < 150 for x in g.exterior.coords if l.distance(shapely.Point(x)) < 3.2]
+        on = [l.project(shapely.Point(x)) for g, main, _ in platforms if not main and g.distance(l) < (3.7 if n == 'Southwick' else 2.6) and g.distance(shapely.Point(c)) < 150 for x in g.exterior.coords if l.distance(shapely.Point(x)) < (4.3 if n == 'Southwick' else 3.2)]
         if on: stops[k].append([n, round(min(on), 1), round(max(on), 1)])
     print(k, round(l.length), stops[k])
 

@@ -12,7 +12,7 @@ from PIL import Image
 
 RELEASE = '2026-12-16.0'
 BUCKET = 'https://overturemaps-us-west-2.s3.amazonaws.com'
-W, S, E, N = -0.232, 50.796, -0.082, 50.866
+W, S, E, N = -0.250, 50.796, -0.082, 50.877
 RAW = pathlib.Path(__file__).parent.parent / 'raw'
 KINDS = ['buildings/type=building', 'transportation/type=segment', 'base/type=water', 'base/type=land',
          'base/type=land_use', 'base/type=infrastructure', 'places/type=place']

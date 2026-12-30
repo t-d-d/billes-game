@@ -6,17 +6,19 @@
 The file is gzip. Inside: a 4 byte length, a JSON header, then plain number arrays, each at a multiple of 4 bytes.
 Places are metres from the middle of the map, x to the east and z to the south, kept in fifths of a metre.
 """
-import gzip, heapq, json, math, pathlib, re, sys
+import gzip, heapq, json, math, os, pathlib, re, sys
 import numpy as np, pyarrow.parquet as pq, shapely, shapely.ops
 import paths, rails as railings, signs
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = pathlib.Path(__file__).parent.parent
-RAW = HERE / 'raw'
+RAW = pathlib.Path(os.environ.get('RAW') or HERE / 'raw')
 LON, LAT = -0.157, 50.831            # the middle of the map
 MX, MZ = 111320 * math.cos(math.radians(LAT)), 111200
-CELL, NX, NZ = 8, 1281, 961          # the ground: a height every 8 m, 10.2 by 7.7 km
-X0, Z0 = -(NX - 1) * CELL / 2, -(NZ - 1) * CELL / 2
+CELL, NX, NZ = 8, 1441, 1089         # the ground: a height every 8 m, 11.5 by 8.7 km
+X0, Z0 = -6400., -4864.              # its corner in the north-west: whole squares of 256 m from the middle
+X1, Z1 = X0 + (NX - 1) * CELL, Z0 + (NZ - 1) * CELL
+OUT = pathlib.Path(os.environ.get('OUT') or HERE / 'data')
 U = 5                                # units in a metre
 rng = np.random.default_rng(1)
 
@@ -25,7 +27,7 @@ local = lambda g: shapely.transform(g, lambda p: np.c_[(p[:, 0] - LON) * MX, (LA
 shapes = lambda t: local(shapely.from_wkb(t['geometry'].to_numpy(zero_copy_only=False)))
 name = lambda r: (r['names'] or {}).get('primary') or ''
 at = lambda lon, lat: ((lon - LON) * MX, (LAT - lat) * MZ)
-EDGE = shapely.box(X0 + 20, Z0 + 20, -X0 - 20, -Z0 - 20)
+EDGE = shapely.box(X0 + 20, Z0 + 20, X1 - 20, Z1 - 20)
 
 
 def polygons(g):
@@ -178,13 +180,13 @@ def write(head, arrays):
     h = json.dumps(head, separators=(',', ':'), ensure_ascii=False).encode()
     h += b' ' * (-len(h) % 4)
     out = gzip.compress(len(h).to_bytes(4, 'little') + h + body, 9, mtime=0)
-    (HERE / 'data').mkdir(exist_ok=True)
-    (HERE / 'data/city.bin').write_bytes(out)
+    OUT.mkdir(exist_ok=True)
+    (OUT / 'city.bin').write_bytes(out)
     print(f'data/city.bin {len(out) / 1e6:.2f} MB, {len(body) / 1e6:.1f} MB unpacked')
 
 
 if 'paths' in sys.argv:
-    b = gzip.decompress((HERE / 'data/city.bin').read_bytes())
+    b = gzip.decompress((OUT / 'city.bin').read_bytes())
     n = 4 + int.from_bytes(b[:4], 'little')
     head = json.loads(b[4:n])
     arrays = {k: np.frombuffer(b, t if t[-1] == '1' else '<' + t, c, n + o) for k, t, o, c in head['arrays']}
@@ -476,11 +478,11 @@ print(len(festoon), 'seafront lamps,', round(sum(shapely.LineString(r).length fo
 lines_ = []
 for q in rails: lines_ += [(0, g) for g in free(shapely.LineString(q).simplify(.4))]
 SORT = dict(wall=1, retaining_wall=1, fence=2, guard_rail=2, hedge=3, breakwater=4)
-view = shapely.box(X0 + 60, Z0 + 60, -X0 - 60, -Z0 - 60)
+view = shapely.box(X0 + 60, Z0 + 60, X1 - 60, Z1 - 60)
 for g, r in zip(ig, ir):
     if g.geom_type != 'LineString': continue
     k = SORT.get(r['class'])
-    if r['class'] == 'pier' and 25 < g.length < 260 and any(cover_at(*np.clip(c, [X0, Z0], [-X0, -Z0])) == 4 for c in g.coords) and -0.22 < LON + g.centroid.x / MX < -0.11: k = 4
+    if r['class'] == 'pier' and 25 < g.length < 260 and any(cover_at(*np.clip(c, [X0, Z0], [X1, Z1])) == 4 for c in g.coords) and -0.22 < LON + g.centroid.x / MX < -0.11: k = 4
     if k is None or not view.contains(g) or g.length < 1.5: continue
     lines_ += [(k, c) for c in free(g.simplify(.3))]
 
@@ -567,4 +569,4 @@ write(head, arrays)
 if (RAW / 'buses.json').exists():
     from routes import fit
     nodes = {r['sources'][0]['record_id'][1:].split('@')[0]: g.coords[0] for g, r in zip(ig, ir) if r['class'] == 'bus_stop' and g.geom_type == 'Point'}
-    fit([r for r in roads if r['k'] < DRIVE], nodes, json.loads((RAW / 'buses.json').read_text()), HERE / 'data/buses.json', U)
+    fit([r for r in roads if r['k'] < DRIVE], nodes, json.loads((RAW / 'buses.json').read_text()), OUT / 'buses.json', U)

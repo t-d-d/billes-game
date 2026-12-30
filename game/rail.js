@@ -11,7 +11,7 @@ export class Rail {
   constructor(buf, city) {
     const n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), A = {};
     for (const [k, t, off, size] of h.arrays) A[k] = new TYPES[t](buf, 4 + n + off, size);
-    Object.assign(this, { city, decks: h.decks, mouths: h.mouths, foot: h.foot, arches: h.viaducts, level: h.level, names: h.names, rise: A.rise, sort: A.sort });
+    Object.assign(this, { city, decks: h.decks, mouths: h.mouths, foot: h.foot, arches: h.viaducts, level: h.level, names: h.names, own: h.own ?? 1e9, rise: A.rise, sort: A.sort });
     const { nx, nz } = city;
     this.nx = nx;
     // the squares of the ground that have changed: which number each has, and 25 heights in it
@@ -195,7 +195,7 @@ export function where(r, t) {
 
 export const ROUND = 900;
 // platform, or which way through; how many coaches; how long it stands in Brighton; and when it comes onto the map
-export const PLAN = /* plan */[["north 4",8,150,0],["north 5",12,170,260],["north 3",8,150,450],["north 6",12,170,676],["west 1",4,130,60],["west 2",4,130,364],["west 1",4,130,636],["east 7",4,130,120],["east 8",4,130,420],["east 7",4,130,720],["spur west",4,0,360],["spur north",4,0,780]]/* end */;
+export const PLAN = /* plan */[["north 4",8,150,0],["north 5",12,170,258],["north 3",8,150,450],["north 6",12,170,676],["west 1",4,130,60],["west 2",4,130,358],["west 1",4,130,660],["east 7",4,130,120],["east 8",4,130,420],["east 7",4,130,720],["spur west",4,0,272],["spur north",4,0,780]]/* end */;
 const FAST = { north: 34, west: 27, east: 25, spur: 25 }, STOP = 200; // where its front stops in Brighton: this far south, a little before the end of the rails
 
 export class Trains {

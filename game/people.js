@@ -42,6 +42,7 @@ export class People {
     if (b === undefined) {
       const [ax, az] = this.pt(i), [bx, bz] = this.pt(i + 1), n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4) + 1;
       b = !!this.city.rail?.shut.has(i); // a path that would run over the rails
+      b ||= az < -1600 && !!this.city.bypass?.closed(i, ax, az, bx, bz);
       if (az > 600) for (let k = 0; k < n && !b; k++) b = !!this.city.shore?.over(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, ax + ((bx - ax) * (k + 1)) / n, az + ((bz - az) * (k + 1)) / n); // over the edge of the sea wall
       for (let k = 0; k <= n && !b; k++) b = this.city.indoors(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
       this.closed.set(i, b);

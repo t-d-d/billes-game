@@ -20,6 +20,7 @@ import { drawLondon, RED as REDLINE } from './londondraw.js';
 import { span } from './bridge.js';
 import { railway, GRAVEL, BANK, CUT } from './railview.js';
 import { Marks } from './marks.js';
+import { drawBypass, roadLines, words } from './bypassdraw.js';
 import { tree } from './trees.js';
 import { SUN } from './sky.js';
 import { within } from './skate.js';
@@ -194,7 +195,7 @@ export class World {
     this.city = city;
     this.scene = scene;
     this.live = new Map();
-    this.letters = new Letters([...city.signs.map(s => s[4]), ...(city.rail?.names || [])]);
+    this.letters = new Letters([...city.signs.map(s => s[4]), ...(city.rail?.names || []), ...(city.bypass ? words : [])]);
     this.marks = new Marks(city);
     this.job = null;
     this.reach = 3.4;
@@ -337,10 +338,10 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
       const even = !C.rail.rough(no), by = even ? 4 : 1;
       for (let b = 0; b < 5; b += by) for (let a = 0; a < 5; a += by) {
         const px = X + a * 2, pz = Z + b * 2, q = b * 5 + a, nx = (y(px - 1, pz) - y(px + 1, pz)) / 2, nz = (y(px, pz - 1) - y(px, pz + 1)) / 2, l = Math.hypot(nx, 1, nz), kind = C.cover[Math.min(C.nz - 1, gj + j + (b > 2)) * C.nx + Math.min(C.nx - 1, gi + i + (a > 2))], steep = l > 1.75;
-        G.v(px, high[q], pz, nx / l, 1 / l, nz / l, sorts[q] || C.rail.under(px + x0, pz + z0) ? GRAVEL : steep ? CUT : l > 1.08 ? BANK : turf(C, kind, px + x0, pz + z0), 0.96, px / 8, pz / 8);
+        G.v(px, high[q], pz, nx / l, 1 / l, nz / l, sorts[q] || C.rail.under(px + x0, pz + z0) ? GRAVEL : steep ? CUT : l > 1.08 && no <= C.rail.own ? BANK : turf(C, kind, px + x0, pz + z0), 0.96, px / 8, pz / 8);
       }
       const w = 4 / by;
-      for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) { const q = at + b * (w + 1) + a; if (!even) { const h = b * 5 + a, v = [high[h], high[h + 1], high[h + 5], high[h + 6]]; if (Math.max(...v) - Math.min(...v) > 1 && C.rail.hole(X + a * 2 + 1 + x0, Z + b * 2 + 1 + z0)) continue; } ix.push(q, q + w + 1, q + 1, q + 1, q + w + 1, q + w + 2); }
+      for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) { const q = at + b * (w + 1) + a; if (!even) { const h = b * 5 + a, v = [high[h], high[h + 1], high[h + 5], high[h + 6]]; if (Math.max(...v) - Math.min(...v) > 1 && (C.rail.hole(X + a * 2 + 1 + x0, Z + b * 2 + 1 + z0) || C.bypass?.hole(X + a * 2 + 1 + x0, Z + b * 2 + 1 + z0))) continue; } ix.push(q, q + w + 1, q + 1, q + 1, q + w + 1, q + w + 2); }
     }
     // by the sea wall: squares of 2 m. One that the wall goes through is cut along it, and each part has the height of its own side
     for (const [i, j] of cliffs) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
@@ -516,8 +517,9 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         lift = brick ? (brick === BROWNS ? 0.19 : 0.14) + mix(r, 8) * 0.0003 : car ? (kind === 7 ? 0.1 : 0.115 + kind * 0.003) + mix(r, 8) * 0.0003 : 0.08, sort = brick ? BRICKS : tarred ? LANES : car && !grit ? (kind === 7 ? (C.laine.brick.has(r) ? BRICKS : PLAIN) : LANES) : TRACK;
       grassy = C.kemp.verge.has(r), stone = r === C.crescent.road ? BLOCKS : C.queens.red.has(r) || C.laine.red.has(r) ? RUSTY : PAVE;
       const here = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
-      for (let q = 0; q < m; q++) {
-        const t0 = q / m, t1 = (q + 1) / m, X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
+      const loose = z0 < -1400 && C.bypass?.parts(i, m), own = C.bypass?.main.has(r) || C.bypass?.slips.has(r); // on a bridge of the bypass or in its tunnel bypassdraw.js draws it
+      for (let q = 0, e = loose ? loose.length : m; q < e; q++) {
+        const [t0, t1] = loose ? loose[q] : [q / m, (q + 1) / m], X0 = ax + (bx - ax) * t0, Z0 = az + (bz - az) * t0, X1 = ax + (bx - ax) * t1, Z1 = az + (bz - az) * t1;
         if (!here((X0 + X1) / 2, (Z0 + Z1) / 2) || C.station.inside((X0 + X1) / 2, (Z0 + Z1) / 2) || (z0 > 400 && C.shore.over(X0, Z0, X1, Z1))) continue; // the station has its own floor
         if (z0 > 400 && !car) { const n = l / m || 1, W = C.path(r) === 1 && !C.ring.has(r) ? 2.6 : w, ex = (-(Z1 - Z0) / n) * W * 0.5, ez = ((X1 - X0) / n) * W * 0.5; if (C.shore.over(X0 - ex, Z0 - ez, X0 + ex, Z0 + ez) || C.shore.over(X1 - ex, Z1 - ez, X1 + ex, Z1 + ez) || C.shore.over(X0 - ex, Z0 - ez, X1 + ex, Z1 + ez) || C.shore.over(X0 + ex, Z0 + ez, X1 - ex, Z1 - ez)) continue; } // half of it would hang over the edge of the wall
         const clear = (!first || q > 0) && (!last || q < m - 1);
@@ -566,7 +568,8 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         // where a way for people on foot crosses a road it stops at the kerb
         const cut = (kind === 7 && Array.from({ length: Math.ceil(l / m / 0.5) }, (_, g, n = Math.ceil(l / m / 0.5)) => [g / n, (g + 1) / n, C.crossed(X0 + ((X1 - X0) * (g + 0.5)) / n, Z0 + ((Z1 - Z0) * (g + 0.5)) / n)])) || [];
         if (cut.some(g => g[2])) { for (const [a, b, gone] of cut) if (!gone) strip(X0 + (X1 - X0) * a, Z0 + (Z1 - Z0) * a, X0 + (X1 - X0) * b, Z0 + (Z1 - Z0) * b, w, lift, color, 1, 0, 2, sort, w / 2); }
-        else strip(X0, Z0, X1, Z1, w, lift, red ? REDLINE : color, 1, 0, 2, sort !== LANES ? sort : !clear ? TAR : kind < 4 && !(bike & 3) && !C.preston.mid.has(r) ? EDGED : LANES, w / 2);
+        else strip(X0, Z0, X1, Z1, w, lift, red ? REDLINE : color, 1, 0, 2, sort !== LANES ? sort : own || !clear ? TAR : kind < 4 && !(bike & 3) && !C.preston.mid.has(r) ? EDGED : LANES, w / 2);
+        if (own) { roadLines(C, strip, r, C.bypass.along(i) + t0 * l, X0, Z0, X1, Z1); continue; }
         // drains at the kerb, and iron covers in the road
         if (car && kind < 6 && l / m > 3) {
           const id = mix(i * 16 + q, 12), dx = (X1 - X0) / (l / m), dz = (Z1 - Z0) / (l / m), mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
@@ -586,7 +589,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
         continue;
       }
       if (!first && (walk || C.roadBike[r] & 3) && here(ax, az)) bend(i, ax, az, w, r, walk);
-      const shown = (x, z) => here(x, z) && !C.station.inside(x, z) && !(kind === 7 && C.crossed(x, z));
+      const shown = (x, z) => here(x, z) && !(loose && C.bypass.level(r, x, z) !== null) && !C.station.inside(x, z) && !(kind === 7 && C.crossed(x, z));
       if (shown(ax, az)) disc(ax, az, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && (first || turnAt(i - 1, i) < 0.99) && corner(ax, az, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
       if (last && shown(bx, bz)) disc(bx, bz, w / 2, lift - 0.006, color, car && sort === LANES ? TAR : sort), walk && corner(bx, bz, w / 2 + Math.max(C.lane(r, 1), C.lane(r, -1)));
       if (++c % 4 === 0) yield;
@@ -640,6 +643,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     drawSquareEdge(C, k, x0, z0, pens, this.light);
     R.tag = [PAINT, 128, 0, 0];
     yield* street(C, k, x0, z0, pens, R, this.light);
+    if (C.bypass) yield* drawBypass(C, k, x0, z0, pens, R, this.light);
     const D = new Pen(true);
     seawall(C, x0, z0, D);
     const A = new Pen(true);

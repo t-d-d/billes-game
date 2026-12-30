@@ -14,7 +14,7 @@ In the file, treeKind has a number for each tree: how tall (0 not known, then th
 import collections, gzip, json, math, pathlib, re, sys, requests
 
 LAYERS = 'https://gis.brighton-hove.gov.uk/server/rest/services/City_Parks/CityParks_TreeRiskZones_Sep26/MapServer/%d/query'
-W, S, E, N = -0.232, 50.796, -0.082, 50.866
+W, S, E, N = -0.250, 50.796, -0.082, 50.877
 RAW = pathlib.Path(__file__).parent.parent / 'raw'
 
 

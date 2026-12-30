@@ -54,6 +54,7 @@ import { pierMap, pierWalls } from './pierdata.js';
 import { Shore, shoreLines } from './seawalldata.js';
 import { LEVELS } from './seawalllevels.js';
 import { madeira } from './madeiradata.js';
+import { Bypass } from './bypass.js';
 export const CHUNK = 256;
 // the same number always gives the same choice out of n
 export const mix = (h, n) => { h = Math.imul(h ^ (h >>> 15), 2654435761); h ^= h >>> 13; return ((h = Math.imul(h, 1597334677)) >>> 0) % n; };
@@ -191,6 +192,8 @@ export class City {
     this.treeKind ??= new Uint8Array(this.trees.length / 2);
     this.mapTrees ??= this.treeKind.length;
     this.level();
+    this.bypass = h.bypass ? new Bypass(this) : null; // a map on which tools/bypass.py has not been run has none
+    if (this.bypass) this.bushes(this.bypass.green());
     buried(this);
     walled(this);
     prestonWide(this);
@@ -307,11 +310,16 @@ export class City {
     pierWalls(this);
     if (this.shore) shoreLines(this), arches(this);
     for (const l of this.terrace?.fences ?? []) this.goneLines.add(l);
+    for (const l of this.bypass?.twice() ?? []) this.goneLines.add(l);
     for (let i = 0; i + 1 < BOARDED.length; i++) this.barriers.push([...toXZ(...BOARDED[i]), ...toXZ(...BOARDED[i + 1]), 0.06]);
     for (const [s, t, long, a] of BENCHES) this.barriers.push([...toXZ(s - (Math.cos(a) * long) / 2, t - (Math.sin(a) * long) / 2), ...toXZ(s + (Math.cos(a) * long) / 2, t + (Math.sin(a) * long) / 2), 0.28]);
     // Bille: these young trees on the lawn beside the flag are not there in real life. Moved off the map, so that every other tree stays the same
     for (let i = 0; i < this.bigTrees; i += 2) if (CLEARED.some(([x, z]) => Math.hypot(this.trees[i] * u - x, this.trees[i + 1] * u - z) < 1)) this.trees[i] = this.trees[i + 1] = -32000;
     if (this.rail) for (let i = 0; i < this.trees.length; i += 2) if (this.rail.near(this.trees[i] * u, this.trees[i + 1] * u, 3.4)) this.trees[i] = this.trees[i + 1] = -32000;
+    this.bypass?.finish();
+    // no tree where it would hide a sign of the bypass from whoever drives up to it
+    if (this.bypass) for (let i = 0; i < this.bigTrees; i += 2) if (this.trees[i + 1] * u < -1600 && this.bypass.hides(this.trees[i] * u, this.trees[i + 1] * u)) this.trees[i] = this.trees[i + 1] = -32000;
+    if (this.bypass) for (let i = this.bypass.first; i < this.bigTrees; i += 2) if (this.wallNear(this.trees[i] * u, this.trees[i + 1] * u, 3) < 3 || this.indoors(this.trees[i] * u, this.trees[i + 1] * u)) this.trees[i] = this.trees[i + 1] = -32000;
     this.treeChunks = bins(CHUNK);
     for (let i = 0; i < this.trees.length; i += 2) {
       const x = this.trees[i] * u, z = this.trees[i + 1] * u;
@@ -376,6 +384,18 @@ export class City {
     this.pierBox = [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))];
     const land = p.reduce((a, b) => (b[1] < a[1] ? b : a));
     this.pierHigh = Math.max(4, this.floor(land[0], land[1])) + 0.15;
+  }
+  // Bushes and trees along the bypass: before the big ones of The Level, which stay last. And none stand on it any more
+  bushes(list) {
+    const u = 1 / this.unit, B = this.bypass, n = this.bigTrees, keep = [], kinds = [];
+    for (let i = 0; i < n; i += 2) { const x = this.trees[i] * u, z = this.trees[i + 1] * u; z < -1600 && (B.clear(x, z) < 1.5 || B.here(x, z)?.some(d => !d.tube && B.on(d, x, z, 2) !== null)) ? keep.push(-32000, -32000) : keep.push(this.trees[i], this.trees[i + 1]); kinds.push(this.treeKind[i / 2]); }
+    // the bypass has its own tall lamps, drawn by bypassdraw.js
+    for (let i = 0; i < this.lamps.length; i += 2) if (this.lamps[i + 1] * u < -1600 && B.beside(this.lamps[i] * u, this.lamps[i + 1] * u)) this.lamps[i] = this.lamps[i + 1] = -32000;
+    B.first = keep.length;
+    for (let i = 0; i < list.length; i += 3) keep.push(Math.round(list[i] * this.unit), Math.round(list[i + 1] * this.unit)), kinds.push(list[i + 2]);
+    this.trees = Int16Array.from([...keep, ...this.trees.subarray(n)]);
+    this.treeKind = Uint8Array.from([...kinds, ...this.treeKind.subarray(n / 2)]);
+    this.bigTrees = keep.length;
   }
   // The Level: one wide path all the way round it, shared by bicycles and people, with big trees on both sides that meet overhead
   level() {
@@ -512,7 +532,7 @@ export class City {
   // road that is not on the map
   tarred(x, z) { return this.added(x, z) < 0 || this.parkland.track(x, z); }
   // how far a spot is outside it, or 9 where there is none near
-  added(x, z) { return Math.min(inCorner(x, z) ? offTar(x, z) : 9, this.crescent.bay(x, z), -this.station.edge(x, z), this.fresh ? this.fresh.out(x, z) : 9); }
+  added(x, z) { return Math.min(z < -1600 && this.bypass ? this.bypass.added(x, z) : 9, inCorner(x, z) ? offTar(x, z) : 9, this.crescent.bay(x, z), -this.station.edge(x, z), this.fresh ? this.fresh.out(x, z) : 9); }
   car(r) {
     return (this.roadKind[r] & 31) < this.drive;
   }
@@ -570,6 +590,7 @@ export class City {
     f += this.parkland.rise(x, z, f) + this.queens.rise(x, z, f);
     if (this.rail && !this.station.inside(x, z)) f = this.rail.stand(x, z, f, from);
     if (z > 600 && this.shore && from < 1e9) f = this.shore.stand(x, z, f, from);
+    if (z < -1600 && this.bypass) f = this.bypass.stand(x, z, f, from);
     return from > this.pierHigh - 1.5 && this.onPier(x, z) ? Math.max(f, this.pierHigh) : f;
   }
   // how high the way over an arch bridge stands above the ground
@@ -613,6 +634,7 @@ export class City {
       if (d < r + w && d > 1e-6) hit(nx / d, nz / d, r + w - d);
     }
     if (z > 600) this.shore?.solid(x, z, r, hit, y);
+    if (z < -1600) this.bypass?.solid(x, z, r, hit, y);
     this.parkland.solid(x, z, r, hit, y);
     this.queens.solid(x, z, r, hit);
     if (this.station.near(x, z, 3)) for (const [ax, az, bx, bz, w] of this.station.walls) {

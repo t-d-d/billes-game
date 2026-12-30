@@ -31,14 +31,15 @@ export class Car {
     this.ride = RIDES.car;
     this.put(0, 0, 0);
   }
-  put(x, z, h) {
+  // from: how high it is, for a place on a bridge or in the tunnel of the bypass
+  put(x, z, h, from) {
     Object.assign(this, { x, z, h, vx: 0, vz: 0, vy: 0, steer: 0, yaw: 0, hold: 1, wheelie: false, lift: 0, idle: 0, still: 0, slip: 0, bump: 0, wet: 0, air: 0, rate: [0, 0, 0], armed: 0, flight: null, lip: null, left: 0, on: 'road', along: 0, side: 0, gas: 0 });
     // kerbs: how high each wheel stands on a pavement, front left and right, then back; what the springs do with it; and how hard the last knock was
     const up = this.city.raise?.(x, z) || 0;
     Object.assign(this, { wheels: [up, up, up, up], over: [up, up], calmed: [0, 0], rise: up, bob: 0, bobV: 0, tip: 0, tipV: 0, jolt: 0 });
-    this.y = this.city.surface(x, z) + up;
+    this.y = this.city.surface(x, z, from) + up;
     this.street ??= '';
-    this.safe = { x, z, h };
+    this.safe = { x, z, h, y: this.y };
   }
   // change to another vehicle, on the spot
   become(name) {
@@ -118,7 +119,7 @@ export class Car {
       dx = r.dx * same,
       dz = r.dz * same,
       off = one ? 0 : this.city.roadWide[r.road] / 40;
-    this.put(r.x + dz * off, r.z - dx * off, Math.atan2(dx, -dz));
+    this.put(r.x + dz * off, r.z - dx * off, Math.atan2(dx, -dz), (this.city.bypass?.level(r.road, r.x, r.z) ?? 1e9) + 1);
   }
   update(dt, inp) {
     this.bump = 0;
@@ -317,7 +318,7 @@ export class Car {
     }
     this.y += this.rise;
     if (this.y - this.rise < -0.15 && c.floor(this.x, this.z) < -0.1) this.wet = dt;
-    if (onRoad && !this.air && this.y > 0.5) this.safe = { x: this.x, z: this.z, h: this.h };
+    if (onRoad && !this.air && this.y > 0.5) this.safe = { x: this.x, z: this.z, h: this.h, y: this.y };
   }
   // a knock from below: hard is 1 for a kerb at speed
   knock(hard, way = 1) {

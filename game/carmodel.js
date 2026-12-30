@@ -554,7 +554,7 @@ if(zb<.62&&zb>.06)line=max(line,.35*(1.-smoothstep(.003,.009,abs(fract(zb*17.)-.
   tint(c) { return c.sort === 2 ? VANS[(c.tint * VANS.length) | 0] : TINTS[(c.tint * TINTS.length) | 0]; }
   // puts this.o where the car is, on the slope of the ground
   stand(c, long) {
-    const sx = Math.sin(c.h), sz = -Math.cos(c.h), d = long * 0.32, a = this.city.surface(c.x + sx * d, c.z + sz * d), b = this.city.surface(c.x - sx * d, c.z - sz * d);
+    const sx = Math.sin(c.h), sz = -Math.cos(c.h), d = long * 0.32, from = c.tier ? c.y + 1.5 : 1e9, a = this.city.surface(c.x + sx * d, c.z + sz * d, from), b = this.city.surface(c.x - sx * d, c.z - sz * d, from);
     c.y = (a + b) / 2;
     if ((c.spot || c.v === undefined) && c.kx !== c.x) {
       // parked with two wheels on the pavement

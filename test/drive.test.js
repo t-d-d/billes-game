@@ -202,7 +202,7 @@ test('the railway goes over the roads: nothing of a bridge stands in the way of 
       }
     }
   }
-  assert.equal(seen, 10);
+  assert.equal(seen, 15);
 });
 test('the wheel right over turns in a small circle, and a small tilt stays calm', () => {
   const circle = (ride, mph, steer) => {
