@@ -4,6 +4,7 @@
 import { NORTHSTREETS } from './northstreet.js';
 import { NEWSTREETS } from './newenglandstreet.js';
 import { LEWESSTREETS, lewesLines } from './lewesstreet.js';
+import { DITCHLINGSTREETS, ditchlingLines } from './ditchlingstreet.js';
 
 // the middle of the road from Old Steine to Eaton Place: St James's Street, Upper St James's Street, Bristol Road, St George's Road
 export const WAY = [[1436.6, 1099.6], [1444.6, 1101], [1457, 1104.6], [1510.4, 1113.6], [1539, 1117], [1554.4, 1119.6], [1573.4, 1123.8], [1613.4, 1132.8], [1675.2, 1145.2], [1701.2, 1150.6], [1727, 1156.8], [1751.2, 1163.8], [1753.6, 1164.4], [1774, 1170.6], [1789.2, 1175], [1799.2, 1178], [1816.4, 1183.6], [1838.6, 1188.4], [1844.2, 1188.6], [1852.4, 1188], [1888.8, 1197.4], [1901.4, 1203.4], [1949.2, 1217.2], [1970.2, 1223.4], [1975.2, 1226], [1978.6, 1229.4], [1985.8, 1238.8], [1993.2, 1246.6], [1999.8, 1251.2], [2005.8, 1254.2], [2017.2, 1257.8], [2035.2, 1262.2], [2051.8, 1267], [2088.8, 1278], [2101.2, 1282.2], [2131, 1290.6], [2148.6, 1296.6], [2168, 1303], [2195.6, 1311.8], [2219.4, 1318.6], [2230, 1320.2], [2238.4, 1319.6], [2244.2, 1318.2], [2248.2, 1316.8], [2256.2, 1313.2], [2265.2, 1307.4], [2280.4, 1295.6], [2287.2, 1292.4], [2293, 1290.4], [2297.4, 1289.8], [2300.8, 1289.8], [2304.6, 1290], [2307.8, 1290.6], [2328.6, 1298.6], [2364.2, 1314], [2410, 1334], [2416.8, 1338.8], [2423.6, 1346.4], [2426.6, 1350.6], [2430.6, 1353.8], [2509.8, 1388.6], [2534, 1398.4], [2565.8, 1412], [2601.4, 1425.2], [2622.2, 1433.4], [2669, 1453], [2699.6, 1465.6], [2701.6, 1466.4], [2759.6, 1489.2], [2800.2, 1506.6], [2808, 1509.2], [2813.6, 1510.6], [2834.8, 1512.6], [2850.6, 1512.2], [2854.4, 1512.6]];
@@ -52,7 +53,8 @@ const TWO = {
 export function kempStreet(C) {
   C.kemp = { at: [], red: new Set(), verge: new Set(), mid: new Set(), walls: [], gone: [] };
   lewesLines(C);
-  for (const list of [ONE, TWO, ...NORTHSTREETS, ...NEWSTREETS, ...LEWESSTREETS]) furnish(C, list);
+  ditchlingLines(C);
+  for (const list of [ONE, TWO, ...NORTHSTREETS, ...NEWSTREETS, ...LEWESSTREETS, ...DITCHLINGSTREETS]) furnish(C, list);
 }
 function furnish(C, { way, names, lamps, stops, hoops, rings, posts, shut, lanes, walls, cycle }) {
   const u = 1 / C.unit, K = C.kemp, on = (s, o) => along(s, o, way), put = (sort, q, more) => K.at.push({ sort, ...q, ...more });

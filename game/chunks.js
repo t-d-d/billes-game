@@ -639,7 +639,7 @@ if (vMapUv.y > .5 && texture2D(grit, vBeam / 5.).g * .5 + texture2D(grit, vBeam.
     });
     drawLondon(C, k, x0, z0, S, R);
     if (k === C.treeChunks.cell(1345, -65)) drawCarPark(C, x0, z0, pens);
-    for (const E of [C.edge, C.queensEdge, C.fresh]) drawParkEdge(C, k, x0, z0, pens, R, this.light, E);
+    for (const E of [C.edge, C.queensEdge, C.fresh, C.ditchling]) drawParkEdge(C, k, x0, z0, pens, R, this.light, E);
     drawSquareEdge(C, k, x0, z0, pens, this.light);
     R.tag = [PAINT, 128, 0, 0];
     yield* street(C, k, x0, z0, pens, R, this.light);

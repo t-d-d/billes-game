@@ -17,6 +17,8 @@ import { kempStreet } from './kempstreet.js';
 import { northRoad, walled } from './northroad.js';
 import { lewesRoad } from './lewesroad.js';
 import { lewesNorth, strays } from './lewesnorth.js';
+import { ditchlingRoad } from './ditchling.js';
+import { ditchlingEdge } from './ditchlingstreet.js';
 import { northLaineStreet } from './northlainestreet.js';
 import { paveTown } from './pavedtown.js';
 import { parkEdge } from './parkedge.js';
@@ -294,6 +296,7 @@ export class City {
     this.laineLeft = northLaine(this);
     this.northLeft = northRoad(this);
     this.lewesLeft = [...lewesRoad(this), ...lewesNorth(this)];
+    this.ditchlingLeft = ditchlingRoad(this);
     this.lanesLeft = lanes(this);
     laneBricks(this);
     this.freshLeft = freshfield(this);
@@ -352,6 +355,7 @@ export class City {
     this.flint = flint(this);
     parkEdge(this);
     queensEdge(this);
+    ditchlingEdge(this);
     squareEdge(this);
     freshStreet(this);
     for (const i of this.kemp.gone) this.gonePieces.add(i);
